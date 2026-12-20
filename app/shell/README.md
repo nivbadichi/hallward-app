@@ -3,8 +3,9 @@
 A small native shell (Tauri 2) that opens the approved page in a window of its own, on Windows.
 The direction is [ADR-0039](../../docs/adr/0039-the-app-on-the-persons-own-computer.md); this is its
 first built pieces: the window, the team behind it, and the owner's yes. When the app opens, its core starts the door and
-the engine on a sample town with stand-in agents, and the page shows that town. Nothing here can start
-Claude, and no money is spent.
+the engine on a sample town with stand-in agents, and the page shows that town. With Claude installed and
+signed in to a plan, each sentence given to Douglas is a real run on that plan, within one dollar a run and the
+daily limit; otherwise the agents are stand-ins and nothing is spent.
 
 ## What the page may do
 

@@ -8144,9 +8144,9 @@ function gsSetupParts(){var app=gsApp(),n=gsSetupCount(),off=GSU.p!==undefined&&
   return{rows:gsSetupRows().map(gsSetupRowHtml).join(''),btn:app?(GSU.busy?'Checking':'Check again'):null,
     cnt:app?(GSU.p===undefined||GSU.busy?'Checking':n+' of 4 ready'):'Not checked here',
     lead:!app?'<p class="gs-lead">This is a browser page, and it cannot read your computer. The checks run in the HallWard app.</p>'
-      :GSU.p===undefined?'':n===4?'<p class="gs-lead">All four are ready. Real work is not switched on yet.</p>'
+      :GSU.p===undefined?'':n===4?'<p class="gs-lead">All four are ready. A job you give Douglas runs on your own Claude plan. If you signed in just now, close HallWard and open it again.</p>'
       :off?'<p class="gs-lead">Real work is not switched on yet, so Claude is not looked for. You can go on.</p>'
-      :'<p class="gs-lead">You can go on without them. Today the town\'s agents are stand-ins, so nothing needs them yet. When real work is switched on, it needs Claude, a sign-in and a limit.</p>'}}
+      :'<p class="gs-lead">You can go on without them. Without Claude installed and signed in, the town\'s agents are stand-ins and nothing is spent. With it, a job you give Douglas is real work.</p>'}}
 function gsSetup(){var P=gsSetupParts();return gsHead('Part 3 of 6 · Set-up check','What is ready, and what is missing')+
   gsSay('<p>'+(gsApp()?'I look at this computer. Each missing thing has one step. I change nothing by myself: every step waits for your click.':'The checks look at this computer, so they run only in the HallWard app.')+'</p>')+
   '<div class="gs-su"><div id="gs-su-rows" class="gs-stack">'+P.rows+'</div>'+
@@ -8197,8 +8197,8 @@ var GSXT=[
    say:'<p>A job is one thing you ask for, in one sentence. I pass it to the agent who fits, another agent may check the work, and it ends as a result or as a plain reason it stopped.</p>',
    vis:'<div class="gs-chain" role="img" aria-label="A job in four stops: your sentence, an owner, a check where one fits, an end"><span class="gs-n">Your sentence</span><i class="gs-ar"></i><span class="gs-n">An owner</span><i class="gs-ar"></i><span class="gs-n">A check, where one fits</span><i class="gs-ar"></i><span class="gs-n">An end</span></div>'},
   {t:'What it costs, and who pays',when:'Shown once, the next time you open Budget.',
-   say:'<p>When real work is switched on, it runs on your own Claude plan and counts against it. The dollars are then Claude\'s own estimate of use, not a charge. Today the town\'s agents are stand-ins and nothing is spent. When today\'s limit is used up, the next run does not start.</p>',
-   vis:gsXRow('off','Pays for the work','When real work is on: your own Claude plan','You')+gsXRow('off','Counts the use','Then Claude\'s own estimate, in dollars','Estimate')+gsXRow('on','Stops the next run','Your daily limit, which you set in Budget','You')+gsXRow('off','Today','The town\'s agents are stand-ins; nothing is spent','Now')},
+   say:'<p>With Claude installed and signed in, a job you give Douglas runs on your own Claude plan and counts against it. The dollars are then Claude\'s own estimate of use, not a charge. Without it the town\'s agents are stand-ins and nothing is spent. When today\'s limit is used up, the next run does not start.</p>',
+   vis:gsXRow('off','Pays for the work','Your own Claude plan, when signed in','You')+gsXRow('off','Counts the use','Then Claude\'s own estimate, in dollars','Estimate')+gsXRow('on','Stops the next run','Your daily limit, which you set in Budget','You')+gsXRow('off','Without Claude','The town\'s agents are stand-ins; nothing is spent','Else')},
   {t:'What the team may and may never do',when:'Shown once, the next time a job asks for your yes.',
    say:'<p>The team may read, plan and check on its own. Some work it does and then shows you, such as a draft, a calendar entry or a filed document. It stops for your yes before it sends, posts or releases. Deleting, moving money and changing a security setting are never a job: the engine does not do them for anyone.</p>',
    vis:gsXRow('on','May: read, plan, check','','No yes needed')+gsXRow('on','Does, then shows you','A draft, a calendar entry, a filed document, a change request','You see it')+gsXRow('ask','Asks first: send, post, release','','Your yes')+gsXRow('never','Never: delete, move money, change security','','Never')},
@@ -8855,14 +8855,14 @@ function hwInit(){AG.forEach(function(a){if(!a.tag)a.tag=hwWho(a)});if(!FS&&!DM)
 /* ---------- first start (2026-12-06): the nine stages; in a browser only behind ?start, in the app (2026-12-09) as the front door: stages 1 to 4, the person's Claude plan at stage 5, the daily limit at stage 6, then stages 7, 8 and 9 ----------
    One talk with Douglas inside the city. The city starts quiet and dim and fills as the person goes on; a count stands where
    the day line was. Each finished stage is saved under one key; ?start comes back to the first open stage, ?start=new forgets it.
-   After stage 9 the person has their own quiet daily screen and nothing of the first start shows again. Everything is stand-in:
-   nothing leaves the page. Every word on screen outside a bubble is a sign, a number or one word. */
+   After stage 9 the person has their own quiet daily screen and nothing of the first start shows again. In the app, with Claude signed in, the job of stage 8 and every
+   sentence after it are real runs; otherwise everything is stand-in. Every word on screen outside a bubble is a sign, a number or one word. */
 /* Stage 7 in the app (2026-12-09): the only true thing to say is that links come later, so it shows the two rows a link would allow,
    "Nothing goes out without your yes." and one button, "To my town"; never Connect, "Connecting" or "Linked". A person cannot reach it by the talk yet
    (stage 6 as a stage is not built): only a saved record that stands at stage 7 opens it. The city is not switched on in the app until the first start ends.
    Its one button now reads "Next" and leads on to stage 8 in the same talk.
    Stage 8 in the app (2026-12-09) is a real job through the town: one sentence of the person's, 200 characters at most, goes to Douglas by the path the daily
-   screen uses (the core's say_to_lead, never with "real"), under one key made once and saved with the sentence before anything is sent; a second press, a retry or
+   screen uses (the core's say_to_lead; the core asks for a real run when the team is on the plan), under one key made once and saved with the sentence before anything is sent; a second press, a retry or
    a reopen sends the same key, so the town makes nothing new. The job is seen as the town reports it (the figures work from the running jobs; no percent, no
    checker, no state word the town did not give), followed from the reads the page already makes when the line says something changed (no clock). A job that
    stops, waits for money or waits for a yes is said or asked in the town's words; a done job opens the talk with the result the town recorded (the cost of a run with
@@ -8902,7 +8902,7 @@ var FSPL1='Your team thinks with your own Claude plan.',FSPL2='Sign in to Claude
   FSPLWAIT='Checking Claude.',FSPLOK='Signed in. Next, your daily limit.';
 /* the app, stage 6 and what follows it (2026-12-13): the limit is set through the core; "Your team is on" is said only when the core says real runs are on */
 var FSBUDLATE='No answer came. Your limit may not be set. Try again.',FSBUDDOWN='The town is out of reach. Set the limit when it is back.',
-  FSON='Your team is on.',FSOFF='Your team switches on with your first real job.';
+  FSON='Your team is on.',FSOFF='Signed in to Claude? Close HallWard and open it again to switch your team on.';
 /* the app, stage 7: nothing can link a service yet, so the one line says so (ADR-0043 decision 5) */
 var FSLINK='Links come later. I ask when a job needs one.';
 /* the app, stage 8: Douglas's words and the box's, in one place (ADR-0043 decision 6) */
@@ -9399,7 +9399,7 @@ function fsTkLater(){if(!FS||FS.stage!==8||DM.sending)return;
   fsTkFinish()}
 /* stage 9 in the app: the record is saved finished (stage 9, no set-aside stage, the job as it stands), then the page becomes the town's daily screen with its three tools rising */
 function fsTkFinish(){if(!FS||!fsAppMode()||FS.stage!==8)return;FS.stage=9;FS.fin=true;FS.parked=0;FS.mode='';FS.busy=false;FS.need=false;fsSave();fsLeave(true);gsOpenAfter()}
-/* the sentence goes by the path the daily screen uses (/sentence, with say for the core), never with real */
+/* the sentence goes by the path the daily screen uses (/sentence, with say for the core); the core decides whether the run is real */
 function fsTkSend(){var J=FS.job,c=fsTkCur(),chg=!!(J&&J.chg);if(!c||DM.sending)return;
   if(FS.unk){fsTkTown();if(FS.job!==J)return}   /* the town is looked at again; while it is not known nothing is sent */
   if(FS.unk){FS.mode=chg?'tc':'tk';if(chg)FS.cx=c.text;else FS.tx=c.text;fsTkWait(null,FSTKUNK);return}
@@ -9689,6 +9689,7 @@ function dmToolHtml(k){var o=HW.open,d=DM.data||{},J=dmJobs(),h;
     return'<div class="hw-h"><button class="hw-back" type="button" data-hw-back aria-label="Back">'+hwSvg('back')+'</button><h2 id="hw-pt">Job '+esc(j.id)+'</h2>'+hwX()+'</div>'+
       '<ul class="hw-ul">'+dmKV('Status',dmWord(j.status))+dmKV('Kind',kw(j.kind))+dmKV('Agent',an(j.agent))+dmKV('Made',tm(j.created))+(dmT(j.finished)?dmKV('Done',tm(j.finished)):'')+
       (typeof j.attempts==='number'?dmKV('Tries',j.attempts+(typeof j.max_attempts==='number'?' of '+j.max_attempts:'')):'')+(e?dmKV('Error',e):'')+'</ul>'+
+      (j.result&&typeof j.result.text==='string'?'<p class="hw-sub">Answer</p><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto">'+esc(j.result.text.slice(0,4000))+'</p>':'')+
       (R.length?'<p class="hw-sub">Runs</p><ul class="hw-ul">'+R.map(function(r){var s=r.outcome==null?'work':r.outcome==='failed'?'stop':'done';
         return'<li class="hw-li">'+hwSign(s)+'<b>'+esc('Try '+(r.attempt!=null?r.attempt:''))+'</b><span>'+esc((r.outcome==null?'Running':DMRUN[r.outcome]||kw(r.outcome))+' · '+dmM(r.cost_usd))+'</span></li>'}).join('')+'</ul>':'')}
   h='<div class="hw-h"><h2 id="hw-pt">'+uc(k)+'</h2>'+hwX()+'</div>';

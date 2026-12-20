@@ -578,11 +578,11 @@ test('21. each tab says only what the engine and the page can back up', { skip }
   assert.match(tab(p, 0), /one thing you ask for, in one sentence/);
   assert.match(tab(p, 0), /another agent may check/);
   // 2 cost: the plan way is built and switched off, so the text says "built to"; the dollars are estimates; the limit stops the next run
-  assert.match(tab(p, 1), /When real work is switched on, it runs on your own Claude plan and counts against it/);
+  assert.match(tab(p, 1), /With Claude installed and signed in, a job you give Douglas runs on your own Claude plan and counts against it/);
   assert.match(tab(p, 1), /Claude's own estimate of use, not a charge/);
-  assert.match(tab(p, 1), /Today the town's agents are stand-ins and nothing is spent/);
-  assert.match(tab(p, 1), /Today The town's agents are stand-ins; nothing is spent/, 'the rows say the same, conditionally');
-  assert.match(tab(p, 1), /When real work is on: your own Claude plan/);
+  assert.match(tab(p, 1), /Without it the town's agents are stand-ins and nothing is spent/);
+  assert.match(tab(p, 1), /Without Claude The town's agents are stand-ins; nothing is spent/, 'the rows say the same, conditionally');
+  assert.match(tab(p, 1), /Your own Claude plan, when signed in/);
   assert.match(tab(p, 1), /next run does not start/);
   assert.doesNotMatch(tab(p, 1), /your week|busy day/i);
   // 3 the table of kinds, from the engine itself
@@ -691,7 +691,7 @@ test('25. a hint is shown once at its moment, stays until it is taken away, and 
   const r = page({ store }); // a reload
   assert.equal(hint(r, 'job', true), '', 'not after a reload');
   assert.match(hint(r, 'budget', true), /hintbox="budget"/, 'the other hints are their own');
-  assert.match(text(hint(r, 'budget', true)), /When real work is switched on, it runs on your own Claude plan/);
+  assert.match(text(hint(r, 'budget', true)), /With Claude installed and signed in, a job you give Douglas runs on your own Claude plan/);
   assert.match(text(hint(r, 'yes', true)), /stops for your yes/);
   const s = JSON.parse(store.get('hallward.hints'));
   assert.deepEqual(s.towns['log T1'].sort(), ['budget', 'job', 'yes']);
@@ -830,7 +830,7 @@ test('30. the tabs move by click and by the arrow keys, Home and End; the focus 
   assert.equal(tabs[0].getAttribute('aria-selected'), 'false');
   assert.equal(tabs[1].getAttribute('tabindex'), '0');
   assert.equal(tabs[0].getAttribute('tabindex'), '-1');
-  assert.match(panel.innerHTML, /When real work is switched on/);
+  assert.match(panel.innerHTML, /With Claude installed and signed in/);
   assert.equal(panel.getAttribute('aria-labelledby'), 'gs-xt1');
   assert.match(t.els['gs-note'].innerHTML, /Answer 2 of 4/);
   const go = (key, from) => { const ev = t.key(key, false, tabs[from]); assert.equal(ev.prevented, true, key); return run(t.p, 'GS.x'); };
@@ -1204,8 +1204,8 @@ test('41. the count is the number of ready rows, and the note under it matches',
     assert.match(inner, new RegExp('\\b' + n + ' of 4 ready'), JSON.stringify(o));
     assert.equal(run(t.p, 'gsSetupCount()'), n);
     assert.equal(rows(t.p).filter((r) => r.st === 'ok').length, n);
-    if (n === 4) assert.match(inner, /All four are ready\. Real work is not switched on yet/);
-    else assert.match(inner, /Today the town's agents are stand-ins, so nothing needs them yet/);
+    if (n === 4) assert.match(inner, /All four are ready\. A job you give Douglas runs on your own Claude plan/);
+    else assert.match(inner, /Without Claude installed and signed in, the town's agents are stand-ins and nothing is spent/);
   }
 });
 

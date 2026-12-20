@@ -1,9 +1,9 @@
 // A real job on the person's own Claude plan (ADR-0045): the main way of real runs.
 //
-// BUILT AND SWITCHED OFF, IN EVERY BUILD. `switch` is nothing: there is no environment variable,
-// no path and no setting that turns the plan way on, so the door is started as before, no Claude
-// is started by it and nothing is used of the person's plan. Only the app's own tests switch it
-// on, by calling `Team::start_with` themselves, with the stand-in for Claude from the engine's tests.
+// SWITCHED ON since 2026-12-20, on the owner's yes. `switch` names the Claude program found on the
+// path; no environment variable and no setting changes it. On a computer with no Claude program,
+// or with nobody signed in to a Claude plan, the team still starts, with stand-ins and nothing
+// spent. Signed in, a sentence the owner gives the lead asks for a real run.
 //
 // When it is switched on, the core first asks the Claude program whether it is signed in to a
 // Claude plan; only then does it start the door with `--own-computer --plan --work <folder>
@@ -104,13 +104,15 @@ pub fn answer_of(said: Option<State>) -> Answer {
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct Plan {
     pub claude: String,
+    /// Without a sign-in to a plan the team starts with stand-ins instead of not starting.
+    pub or_stand_ins: bool,
     pub status: fn(&Plan, &Path, Duration) -> Option<State>,
 }
 
 #[cfg_attr(not(test), allow(dead_code))]
 impl Plan {
     pub fn new(claude: impl Into<String>) -> Plan {
-        Plan { claude: claude.into(), status: status_of_plan }
+        Plan { claude: claude.into(), or_stand_ins: false, status: status_of_plan }
     }
 }
 
@@ -127,10 +129,10 @@ impl std::fmt::Debug for Plan {
     }
 }
 
-/// The switch of the plan way for the app as the owner runs it: nothing, in every build. It reads
-/// no environment variable and no file.
+/// The switch of the plan way for the app as the owner runs it: on, with the `claude` of the path,
+/// and stand-ins where there is none or nobody is signed in. It reads no environment variable.
 pub fn switch() -> Option<Plan> {
-    None
+    Some(Plan { or_stand_ins: true, ..Plan::new("claude") })
 }
 
 /// Which way real runs go, when any: the plan way when it is on, the key way only when the plan
@@ -340,23 +342,21 @@ mod tests {
     const SIGNED_IN: &str = "Signed in\nLogin method: Claude Max account\nEmail: someone@example.org\nOrganization ID: 00000000-0000-0000-0000-000000000000\nToken: sk-ant-oat01-made-up-for-tests\nSign-in ends: 2027-01-08\n";
 
     #[test]
-    fn the_plan_switch_is_nothing_in_every_build_whatever_the_surroundings_say() {
-        std::env::set_var("HALLWARD_PLAN", "on");
+    fn the_plan_switch_is_the_claude_of_the_path_whatever_the_surroundings_say() {
+        std::env::set_var("HALLWARD_PLAN", "off");
         let got = switch();
         std::env::remove_var("HALLWARD_PLAN");
-        assert_eq!(got, None);
+        let got = got.expect("the plan way is off");
+        assert_eq!(got.claude, "claude");
+        assert!(got.or_stand_ins, "a computer without Claude would get no town at all");
     }
 
     #[test]
-    fn the_page_may_say_the_agents_are_stand_ins_only_while_no_switch_turns_real_runs_on() {
-        // The page tells the person "Today the town's agents are stand-ins" (Getting started, part 2 and
-        // part 3, and the cost tab). That is true only while both switches of real runs are nothing
-        // (ADR-0045). The test fails the day one of them names a way: whoever does that changes the
-        // page's words in the same piece of work, and this test goes with them.
+    fn the_page_says_both_what_is_real_and_what_is_a_stand_in() {
         let page = include_str!("../../design/arena.src.html");
-        assert!(page.contains("agents are stand-ins"), "the page no longer says it: this test can go");
-        assert!(switch().is_none(), "the plan way is switched on, and the page still says the agents are stand-ins");
-        assert!(crate::gate::switch().is_none(), "the key way is switched on, and the page still says the agents are stand-ins");
+        assert!(page.contains("runs on your own Claude plan"));
+        assert!(page.contains("agents are stand-ins"));
+        assert!(crate::gate::switch().is_none(), "the key way is switched on, and the page does not speak of a key's bill");
     }
 
     #[test]
@@ -366,9 +366,9 @@ mod tests {
         assert!(any_way_on(&Some(1u8), &None::<u8>));
         assert!(any_way_on(&None::<u8>, &Some(1u8)));
         assert!(any_way_on(&Some(1u8), &Some(1u8)));
-        // As the app is built today, both are off, and with no program configured nothing is looked for.
-        assert!(!any_way_on(&switch(), &crate::gate::switch()));
-        assert_eq!(status_when(None, any_way_on(&switch(), &crate::gate::switch())), (OFF, false, None));
+        // As the app is built today the plan way is on; with neither, nothing would be looked for.
+        assert!(any_way_on(&switch(), &crate::gate::switch()));
+        assert_eq!(status_when(None, any_way_on(&None::<u8>, &None::<u8>)), (OFF, false, None));
         // The key way alone is a way: with no program the answer is "not installed", never "off".
         assert_eq!(status_when(None, any_way_on(&None::<u8>, &Some(1u8))).0, NOT_INSTALLED);
         // status() asks both ways: the source says so.
@@ -383,8 +383,8 @@ mod tests {
         assert_eq!(choose(Some(plan.clone()), Some(7)), (Some(plan), None));
         assert_eq!(choose(None, Some(7)), (None, Some(7)));
         assert_eq!(choose::<u8>(None, None), (None, None));
-        // As the app is built today, both are off.
-        assert_eq!(choose(switch(), crate::gate::switch()), (None, None));
+        // As the app is built today, the plan way alone.
+        assert_eq!(choose(switch(), crate::gate::switch()), (switch(), None));
     }
 
     #[test]
@@ -509,11 +509,10 @@ mod tests {
     }
 
     #[test]
-    fn nothing_configured_answers_not_found() {
+    fn nothing_named_in_debug_asks_for_the_claude_of_the_path() {
         // A release build never reads the value; a test build reads it only when it is set, and it is not.
         std::env::remove_var(PROGRAM_IN_DEBUG);
-        assert_eq!(configured(), None);
-        assert_eq!(status(), (OFF, false, None), "real work is off in this build: nothing was looked for, so it is not \"not installed\"");
+        assert_eq!(configured(), resolve("claude", None, std::env::var_os("PATH")));
     }
 
     #[test]

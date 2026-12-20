@@ -4,7 +4,7 @@ A small town of seven agents that works for one person. You tell the lead what y
 
 ![The HallWard town](docs/pictures/town.png)
 
-> **Early.** The Windows app runs, starts its team and walks you through getting started. Real work by Claude is built but not yet switched on: today the team answers with stand-ins and nothing is spent.
+> **Early.** The Windows app runs, starts its team and walks you through getting started. With Claude Code installed and signed in to a Claude plan, a job you give the lead runs on your own plan, within $1 a run and your daily limit; without it the team answers with stand-ins and nothing is spent.
 
 ## Download
 
@@ -29,7 +29,7 @@ With Docker running: `sh scripts/test-in-container.sh` for the engine and the do
 
 ## Money and privacy
 
-Your town and its data stay on your computer. Real runs, when switched on, use your own Claude account under a daily limit you set.
+Your town and its data stay on your computer. Real runs use your own Claude plan under a daily limit you set.
 
 ## Licence
 
