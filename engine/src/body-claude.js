@@ -295,7 +295,7 @@ function projectUser(workDir, folder, first) {
 // A compiled agent file as the object Claude's --agents takes: its words after the header, and the
 // header's tools, model and number of steps.
 function definitionOf(compiled, description) {
-  const [, head, prompt] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(compiled);
+  const [, head, prompt] = compiled.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   const line = (name) => (new RegExp(`^${name}: (.+)$`, 'm').exec(head) || [])[1];
   const made = { description, prompt: prompt.trim(), tools: line('tools').split(', ') };
   if (line('model')) made.model = line('model');
