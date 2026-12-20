@@ -564,7 +564,7 @@ html.hw-first #cv{transition:filter .9s ease}
 @media (prefers-reduced-motion:reduce){.fs-pl .hw-s{transition:none}.fs-wt .hw-s{animation:none}.hw-tool.fs-rise,.hw-day.fs-rise{animation:none}.fs-stp button{transition:none}}
 /* an agent's answer on a job's page (mdHtml) */
 .md{max-height:40vh;overflow:auto;overflow-wrap:anywhere}.md>*{margin:0 0 8px;text-align:start}.md h3{font-size:14px}.md ul,.md ol{padding-inline-start:20px}
-.md-t{overflow-x:auto}.md table{border-collapse:collapse;width:100%}.md th,.md td{border:1px solid rgba(43,36,29,.25);padding:3px 6px;text-align:start;vertical-align:top}
+.md-t{overflow-x:auto}.md table{border-collapse:collapse;width:100%;color:inherit;font:inherit}.md th,.md td{overflow-wrap:break-word}.md th,.md td{border:1px solid rgba(43,36,29,.25);padding:3px 6px;text-align:start;vertical-align:top}
 .md pre{overflow-x:auto;background:rgba(43,36,29,.07);padding:6px}
 /* ---------- door mode (2026-12-08): the same screen, its data read from the door; only behind #door=...&token=... ---------- */
 html.dm-wait .hw-tools,html.dm-wait .hw-day{display:none!important}
@@ -9691,6 +9691,8 @@ function dmKV(k,v){return'<li class="hw-li dm-kv"><span>'+esc(k)+'</span><b>'+es
    marks become elements: no link, no picture, no tag of the text's own. Each block takes its own direction (Hebrew). */
 function mdHtml(text){
   function inl(t){return esc(t).replace(/`([^`]+)`/g,'<code dir="ltr">$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
+  /* a list or a table takes its direction from its first letter; dir="auto" would skip the items that carry their own */
+  function way(t){return/^[^A-Za-z\u0590-\u05FF]*[\u0590-\u05FF]/.test(t)?'rtl':'ltr'}
   function cells(l){return l.trim().replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim()})}
   var L=String(text).replace(/\r/g,'').split('\n'),h='',i=0,m,tag,items,rows,buf;
   while(i<L.length){var l=L[i];
@@ -9698,10 +9700,10 @@ function mdHtml(text){
     if(/^\s*```/.test(l)){buf=[];for(i++;i<L.length&&!/^\s*```/.test(L[i]);i++)buf.push(L[i]);i++;h+='<pre dir="ltr">'+esc(buf.join('\n'))+'</pre>';continue}
     if(m=/^\s*#{1,6}\s+(.*)$/.exec(l)){h+='<h3 dir="auto">'+inl(m[1])+'</h3>';i++;continue}
     if(/^\s*\|/.test(l)&&/^\s*\|?\s*:?-{2,}/.test(L[i+1]||'')){rows=[cells(l)];for(i+=2;i<L.length&&/^\s*\|/.test(L[i]);i++)rows.push(cells(L[i]));
-      h+='<div class="md-t"><table dir="'+(/^[^A-Za-z\u0590-\u05FF]*[\u0590-\u05FF]/.test(rows.join(' '))?'rtl':'ltr')+'">'+rows.map(function(r,n){var c=n?'td':'th';return'<tr>'+r.map(function(x){return'<'+c+' dir="auto">'+inl(x)+'</'+c+'>'}).join('')+'</tr>'}).join('')+'</table></div>';continue}
+      h+='<div class="md-t"><table dir="'+way(rows.join(' '))+'">'+rows.map(function(r,n){var c=n?'td':'th';return'<tr>'+r.map(function(x){return'<'+c+' dir="auto">'+inl(x)+'</'+c+'>'}).join('')+'</tr>'}).join('')+'</table></div>';continue}
     if(m=/^\s*([-*]|\d+[.)])\s+/.exec(l)){tag=/\d/.test(m[1])?'ol':'ul';items=[];
       while(i<L.length&&(m=/^\s*([-*]|\d+[.)])\s+(.*)$/.exec(L[i]))&&(/\d/.test(m[1])?'ol':'ul')===tag){items.push(m[2]);i++}
-      h+='<'+tag+' dir="auto">'+items.map(function(x){return'<li dir="auto">'+inl(x)+'</li>'}).join('')+'</'+tag+'>';continue}
+      h+='<'+tag+' dir="'+way(items.join(' '))+'">'+items.map(function(x){return'<li dir="auto">'+inl(x)+'</li>'}).join('')+'</'+tag+'>';continue}
     buf=[l];for(i++;i<L.length&&L[i].trim()&&!/^\s*(```|#{1,6}\s|\||[-*]\s|\d+[.)]\s)/.test(L[i]);i++)buf.push(L[i]);
     h+='<p dir="auto">'+buf.map(inl).join('<br>')+'</p>'}
   return h}
