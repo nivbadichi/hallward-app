@@ -1,0 +1,20 @@
+{
+  "name": "hallward-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The HallWard engine: a town of agents kept as checked records, compiled into agent files, and changed only through all-or-nothing operations; events stored once, and triggers that turn them into jobs that wait. No dependencies.",
+  "type": "commonjs",
+  "bin": {
+    "hallward": "bin/hallward.js"
+  },
+  "scripts": {
+    "check": "node --check bin/hallward.js && node --check src/record.js && node --check src/job-kinds.js && node --check src/town.js && node --check src/checker.js && node --check src/compiler.js && node --check src/agent-files.js && node --check src/transaction.js && node --check src/operations.js && node --check src/store.js && node --check src/jobs.js && node --check src/data-folder.js && node --check src/triggers.js && node --check src/events.js && node --check src/runs.js && node --check src/pinned-agent.js && node --check src/guard.js && node --check src/worker.js && node --check src/stand-in.js && node --check src/watchdog.js && node --check src/body-claude.js && node --check src/hand-overs.js && node --check src/limits.js && node --check src/supervisor.js && node --check src/questions.js && node --check src/archive.js && node --check src/seed.js && node --check src/backup.js && node --check src/letterbox.js && node --check src/act-guard.js && node --check src/act-hook.js && node --check src/own-computer.js && node --check src/real-run.js && node --check src/starter-pack.js &&node --check gatekeeper/gatekeeper.js && node --check scripts/gate-rehearsal.js && node --check scripts/projects-rehearsal.js && node --check scripts/first-real-run.js && node --check scripts/first-real-project.js &&node --check scripts/tour.js",
+    "test": "node --test test/*.test.js",
+    "check-town": "node bin/hallward.js check sample-town",
+    "compile-town": "node bin/hallward.js compile sample-town --out compiled/sample-town",
+    "tour": "node scripts/tour.js"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

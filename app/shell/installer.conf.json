@@ -1,0 +1,28 @@
+{
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../../door/bin/": "door/bin/",
+      "../../door/src/": "door/src/",
+      "../../door/package.json": "door/package.json",
+      "../../engine/bin/": "engine/bin/",
+      "../../engine/src/": "engine/src/",
+      "../../engine/gatekeeper/": "engine/gatekeeper/",
+      "../../engine/sample-town/": "engine/sample-town/",
+      "../../engine/package.json": "engine/package.json",
+      "target/installer-tools/node/node.exe": "node/node.exe",
+      "target/installer-tools/node/LICENSE": "node/LICENSE"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

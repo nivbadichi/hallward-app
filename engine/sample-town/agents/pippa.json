@@ -1,0 +1,83 @@
+{
+  "id": "pippa",
+  "name": "Pippa",
+  "description": "People. Give her posts, messages, the content plan, launches, career material, and how a plan will be received.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "People: content, messages, career, launches",
+  "goal": "What the owner shows the world sounds like him and lands well",
+  "district": "people",
+  "reports_to": "douglas",
+  "checks_for": [
+    "reception"
+  ],
+  "persona": "personas/pippa.md",
+  "instructions": "instructions/pippa.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search",
+    "write_files"
+  ],
+  "skills": [
+    "voice-check",
+    "launch-plan",
+    "content-calendar",
+    "linkedin-career",
+    "career-ops",
+    "marketing-psychology",
+    "agent-reach"
+  ],
+  "apps": {
+    "mail": {
+      "read": true,
+      "write": false
+    },
+    "files": {
+      "read": true,
+      "write": true
+    },
+    "design_tools": {
+      "read": true,
+      "write": true
+    }
+  },
+  "max_level": "ask",
+  "job_kinds": [
+    "draft_post",
+    "content_plan",
+    "voice_check",
+    "launch_plan",
+    "career_draft",
+    "check_reception",
+    "research",
+    "send_or_post"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:people",
+    "agent:pippa",
+    "project"
+  ],
+  "writes": [
+    "agent:pippa",
+    "project"
+  ],
+  "hands_to": [
+    "douglas"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "drafts_per_week",
+    "contacts_kept_warm",
+    "response_per_post"
+  ]
+}

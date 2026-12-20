@@ -1,0 +1,47 @@
+{
+  "server": {
+    "skills": [
+      "agent-reach",
+      "anthropic-skills:deep-research",
+      "anthropic-skills:pdf",
+      "anthropic-skills:pptx",
+      "anthropic-skills:xlsx",
+      "capability-check",
+      "career-ops",
+      "content-calendar",
+      "data:analyze",
+      "deadline-radar",
+      "engine-check",
+      "engineering:code-review",
+      "engineering:debug",
+      "engineering:deploy-checklist",
+      "engineering:incident-response",
+      "engineering:system-design",
+      "engineering:testing-strategy",
+      "find-skills",
+      "graphify",
+      "handoff-check",
+      "harvey",
+      "health-check",
+      "idea-scorecard",
+      "inbox-triage",
+      "launch-plan",
+      "linkedin-career",
+      "marketing-psychology",
+      "monthly-budget",
+      "playwright-cli",
+      "pnl-tracker",
+      "security-review",
+      "semester-planner",
+      "unit-economics",
+      "voice-check",
+      "weekly-plan"
+    ]
+  },
+  "owner_pc": {
+    "skills": []
+  },
+  "cloud": {
+    "skills": []
+  }
+}

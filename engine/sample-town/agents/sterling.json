@@ -1,0 +1,73 @@
+{
+  "id": "sterling",
+  "name": "Sterling",
+  "description": "Risk. Give him leaked secrets, strange sign-ins, the safety of the server and the accounts, privacy, and reading terms, contracts and licences.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Risk: security, privacy, terms",
+  "goal": "No plan goes ahead with a risk nobody named",
+  "district": "risk",
+  "reports_to": "douglas",
+  "checks_for": [
+    "risk"
+  ],
+  "persona": "personas/sterling.md",
+  "instructions": "instructions/sterling.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search"
+  ],
+  "skills": [
+    "security-review",
+    "engineering:incident-response",
+    "harvey",
+    "agent-reach"
+  ],
+  "apps": {
+    "mail": {
+      "read": true,
+      "write": false
+    },
+    "code_host": {
+      "read": true,
+      "write": false
+    }
+  },
+  "max_level": "alone",
+  "job_kinds": [
+    "secret_scan",
+    "signin_review",
+    "exposure_review",
+    "terms_summary",
+    "check_risk",
+    "research"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:risk",
+    "agent:sterling",
+    "project"
+  ],
+  "writes": [
+    "agent:sterling",
+    "project"
+  ],
+  "hands_to": [
+    "douglas",
+    "nigel"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "no_secret_exposed_over_a_day",
+    "every_alert_answered_within_a_day"
+  ]
+}

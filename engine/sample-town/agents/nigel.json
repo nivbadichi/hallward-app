@@ -1,0 +1,84 @@
+{
+  "id": "nigel",
+  "name": "Nigel",
+  "description": "Code. Give him programming, repositories, requests for change, reviews, bugs, releases and the health of the server and the apps.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Code, repositories, releases, the server's health",
+  "goal": "What is built works, is tested, and can be undone",
+  "district": "code",
+  "reports_to": "douglas",
+  "checks_for": [
+    "feasibility"
+  ],
+  "persona": "personas/nigel.md",
+  "instructions": "instructions/nigel.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search",
+    "write_files",
+    "run_commands"
+  ],
+  "skills": [
+    "health-check",
+    "engineering:debug",
+    "engineering:code-review",
+    "engineering:testing-strategy",
+    "engineering:system-design",
+    "engineering:deploy-checklist",
+    "graphify",
+    "playwright-cli"
+  ],
+  "apps": {
+    "code_host": {
+      "read": true,
+      "write": true
+    },
+    "files": {
+      "read": true,
+      "write": true
+    }
+  },
+  "max_level": "ask",
+  "job_kinds": [
+    "build_slice",
+    "open_change_request",
+    "code_review",
+    "debug",
+    "health_check",
+    "cost_watch",
+    "check_feasibility",
+    "research",
+    "release"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:code",
+    "agent:nigel",
+    "project"
+  ],
+  "writes": [
+    "agent:nigel",
+    "project"
+  ],
+  "hands_to": [
+    "douglas",
+    "pippa",
+    "rupert"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "services_up",
+    "no_change_request_waiting_over_3_days",
+    "no_surprise_bill"
+  ]
+}

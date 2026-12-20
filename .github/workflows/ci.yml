@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (Node)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The engine has no dependencies: nothing is installed, the tests run on Node alone.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.22.3
+      - run: npm run check
+      - run: npm test
+      - run: npm run check-town
+      - run: npm run compile-town
+      - name: The compiled sample town matches the stored expected files
+        run: diff -r compiled/sample-town test/expected/sample-town
+      - name: Every command that manages a town, once, on a throwaway copy
+        run: npm run tour
+
+  door:
+    name: Door (Node)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: door
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # The door has no dependencies: nothing is installed. It requires the engine's files beside it.
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.22.3
+      - run: npm run check
+      # The data folders of the tests are made under the system's temporary folder, outside the checkout.
+      - run: npm test
+
+  shell:
+    name: App shell (Windows)
+    runs-on: windows-2025
+    defaults:
+      run:
+        working-directory: app/shell
+    env:
+      # the Rust the owner's computer builds with
+      RUST_VERSION: 1.100.1
+    steps:
+      # The build runs other people's build steps: the checkout's token is not left on disk for them.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.22.3
+      # Before anything is downloaded or built: every package in the locked list against the known advisories.
+      - name: The locked list of packages has no open security advisory
+        run: node check-advisories.mjs
+      - name: The same Rust as on the owner's computer
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update
+          echo "RUSTUP_TOOLCHAIN=$RUST_VERSION" >> "$GITHUB_ENV"
+      # --locked: the build fails if it would use any package or version that is not in Cargo.lock.
+      - name: The core's tests
+        run: cargo test --locked
+      # The real door and engine, started as the app starts them, on a new sample town in the machine's
+      # temporary folder: the token and the port, the three operations, no token file, and that the
+      # team ends with its group while its input is still open. Stand-in agents only; no Claude.
+      - name: The core starts the real team and ends it
+        run: cargo test --locked -- --ignored
+      - name: The window builds
+        run: cargo build --release --locked
+      - name: The built program exists
+        shell: bash
+        run: test -f target/release/hallward.exe
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,12 @@
+# Nothing personal and nothing secret may enter an image. Start from "nothing", then allow.
+*
+!engine/
+!door/
+!app/design/arena.src.html
+engine/node_modules/
+**/.env
+**/token.txt
+engine/compiled/
+engine/data/
+door/node_modules/
+door/data/

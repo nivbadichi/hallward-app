@@ -1,0 +1,502 @@
+<title>HallWard · the town</title>
+<meta name="color-scheme" content="dark">
+<style>
+:root{--bg:#1e1e2e;--deep:#14141f;--panel:#262637;--panel2:#30304a;--line:#52527a;--ink:#ecebf7;--mute:#a9a8c4;--amber:#f2b632;--amberD:#8a6410;--green:#49c26d;--red:#ef5d52;--blue:#62b0ee;--shadow:#0b0b14;--mono:"Cascadia Mono","Consolas","Menlo","DejaVu Sans Mono",ui-monospace,monospace;--gut:max(16px,env(safe-area-inset-left))}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:14px;line-height:1.45}
+button,input{font:inherit;color:inherit}
+.app{display:flex;flex-direction:column;gap:10px;padding:12px var(--gut) 8px;max-width:1500px;margin:0 auto}
+.px{background:var(--panel);border:2px solid var(--line);box-shadow:3px 3px 0 var(--shadow)}
+.cap{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.btn{background:var(--panel2);border:2px solid var(--line);box-shadow:2px 2px 0 var(--shadow);padding:6px 12px;cursor:pointer;text-transform:uppercase;letter-spacing:.08em;font-size:12px;transition:transform .12s cubic-bezier(.23,1,.32,1)}
+.btn:hover{border-color:var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:none}
+.btn:focus-visible,input:focus-visible,.chip:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.btn.amber{background:var(--amber);border-color:#fff1a8;color:#241a02;font-weight:700}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+
+/* the game bar */
+.bar{display:grid;grid-template-columns:auto minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:8px 12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font-size:18px;letter-spacing:.22em}
+.pill{font-size:10px;letter-spacing:.14em;padding:2px 7px;border:2px solid var(--green);color:var(--green)}
+.pill.off{border-color:var(--mute);color:var(--mute)}
+.mission{min-width:0}
+.mrow{display:flex;align-items:center;gap:10px;min-width:0}
+#mname{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mcount{flex:none;color:var(--mute);font-size:12px}
+.steps{display:flex;gap:3px;flex:none}
+.steps i{width:14px;height:10px;border:2px solid var(--line);background:var(--deep)}
+.steps i.on{background:var(--green);border-color:#b8f5c9}
+.coins{display:flex;gap:2px;margin-top:2px}
+.coins i{flex:1;height:10px;min-width:4px;background:var(--deep);border:2px solid var(--line)}
+.coins i.on{background:var(--amber);border-color:#fff1a8}
+.coins i.hot{background:var(--red);border-color:#ffc4bf}
+#ptext{font-size:12px;color:var(--mute)}
+#ptext b{color:var(--ink)}
+.clock{font-size:18px;font-weight:700;letter-spacing:.08em;text-align:right}
+.clock small{display:block;font-size:10px;color:var(--mute);letter-spacing:.14em;font-weight:400}
+
+/* the world */
+.stage{position:relative;overflow:hidden;background:var(--deep);aspect-ratio:672/400;max-height:74vh;width:100%}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;image-rendering:pixelated}
+.needs{position:absolute;top:10px;right:10px;width:min(270px,36%);display:flex;flex-direction:column;gap:8px}
+.ask{padding:8px 10px;border-color:var(--amber);cursor:pointer;text-align:left;width:100%;display:block}
+.ask:hover{background:var(--panel2)}
+.ask b{display:block;font-size:13px;margin:2px 0}
+.ask span{font-size:11px;color:var(--mute)}
+.ask .cap{color:var(--amber)}
+.ticker{position:absolute;left:10px;bottom:10px;max-width:min(560px,62%);padding:6px 10px;display:flex;gap:8px;align-items:center;font-size:12px}
+.ticker i{width:8px;height:8px;flex:none;background:var(--green)}
+.camb{position:absolute;right:10px;bottom:10px}
+#banner{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 20px;max-width:min(430px,86%);text-align:center;border-color:var(--amber)}
+#banner h2{margin:0 0 6px;font-size:16px;letter-spacing:.06em}
+#banner p{margin:0 0 12px;color:var(--mute);font-size:13px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+
+/* the dock */
+.dock{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:10px;align-items:start}
+.roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:6px;padding:6px}
+.chip{display:flex;gap:7px;align-items:center;padding:4px 6px;background:var(--deep);border:2px solid transparent;cursor:pointer;min-width:0;text-align:left}
+.chip:hover{border-color:var(--line)}
+.chip canvas{width:32px;height:32px;flex:none;image-rendering:pixelated;background:var(--panel2)}
+.chip div{min-width:0}
+.chip b{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip span{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.chip em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.dot{width:7px;height:7px;flex:none;background:var(--mute)}
+.dot.work{background:var(--green)}.dot.wait{background:var(--amber)}.dot.walk{background:var(--blue)}
+.talk{display:flex;gap:8px;padding:8px;align-items:center}
+.talk input{flex:1;min-width:0;background:var(--deep);border:2px solid var(--line);padding:7px 9px}
+.foot{font-size:11px;color:var(--mute);margin:0;padding:0 2px 6px}
+
+/* cards and the drawer */
+#veil{position:fixed;inset:0;background:rgba(8,8,16,.62);display:grid;place-items:center;padding:16px;z-index:5}
+#veil[hidden],#drawer[hidden],#banner[hidden],#loading[hidden]{display:none}
+.card{width:min(460px,100%);padding:16px 18px;position:relative;animation:pop .18s cubic-bezier(.23,1,.32,1)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+.card h2{margin:4px 0 6px;font-size:17px}
+.card p{margin:0 0 10px;color:var(--mute)}
+.card .x{position:absolute;top:8px;right:8px;padding:2px 8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.slip{border:2px dashed var(--amber);background:var(--deep);padding:10px 12px;margin:10px 0}
+.slip dl,.line dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+.slip dt,.line dt{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);align-self:center}
+.slip dd,.line dd{margin:0;font-weight:700}
+.line{background:var(--deep);border:2px solid var(--line);padding:10px 12px;margin:10px 0}
+.flow{display:flex;gap:4px;margin:6px 0 10px}
+.flow div{flex:1;background:var(--deep);border:2px solid var(--line);padding:6px 4px;text-align:center}
+.flow b{display:block;font-size:18px}
+.flow span{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.who{display:flex;gap:12px;align-items:center}
+.who canvas{width:64px;height:64px;image-rendering:pixelated;background:var(--panel2);border:2px solid var(--line)}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(470px,100%);z-index:4;padding:14px 16px;overflow:auto;animation:slide .22s cubic-bezier(.32,.72,0,1)}
+@keyframes slide{from{transform:translateX(100%)}}
+.tabs{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.tabs .btn[aria-selected=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+.log{list-style:none;margin:0;padding:0;font-size:12px}
+.log li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;padding:5px 0;border-bottom:2px solid var(--panel2)}
+.log time{color:var(--mute)}
+.log em{font-style:normal;color:var(--amber)}
+@media (max-width:900px){.bar{grid-template-columns:1fr 1fr}.clock{text-align:left}.dock{grid-template-columns:1fr}.needs{width:46%}}
+@media (prefers-reduced-motion:reduce){.card,#drawer{animation:none}.btn{transition:none}}
+</style>
+
+<div class="app">
+  <header class="bar px">
+    <div class="brand"><b>HALLWARD</b><span class="pill" id="wake">AWAKE</span></div>
+    <div class="mission"><span class="cap">Today's mission</span><div class="mrow"><span id="mname"></span><span class="steps" id="msteps"></span><span id="mcount"></span></div></div>
+    <div><span class="cap">The day's purse</span><div class="coins" id="coins"></div><span id="ptext"></span></div>
+    <div class="clock"><span id="clk">14:02</span><small id="day">DAY 12</small></div>
+    <button class="btn" id="hood">Under the hood</button>
+  </header>
+
+  <main class="stage px" id="stage">
+    <canvas id="cv" aria-label="The town: seven rooms, the hall and the cafe, with the seven agents at work"></canvas>
+    <div id="loading">Opening the town</div>
+    <div class="needs" id="needs" aria-live="polite"></div>
+    <div class="ticker px"><i id="saydot"></i><span id="say">The town is waking up.</span></div>
+    <div class="camb"><button class="btn" id="whole" hidden>Whole town</button></div>
+    <div class="px" id="banner" hidden></div>
+  </main>
+
+  <footer class="dock">
+    <div class="roster px" id="roster"></div>
+    <form class="talk px" id="talk"><input id="proj" maxlength="60" placeholder="Give Douglas a project" aria-label="Give Douglas a project"><button class="btn amber">Send</button></form>
+  </footer>
+  <p class="foot">Stand-in data: nothing here is connected to the real town yet. Pixel art from Pixel Agents (MIT licence), based on JIK-A-4's MetroCity pack.</p>
+</div>
+
+<div id="veil" hidden><div class="card px" id="card" role="dialog" aria-modal="true"></div></div>
+<aside class="px" id="drawer" hidden></aside>
+
+<script>
+(function(){
+var ART="__ART__";
+var T=16,COLS=42,ROWS=25,W=COLS*T,H=ROWS*T;
+var RM=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function pick(a){return a[(Math.random()*a.length)|0]}
+function r2(n){return Math.round(n*100)/100}
+function cvs(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c}
+
+/* ---------- pictures ---------- */
+var IMG={};
+function load(key,src){return new Promise(function(res,rej){var i=new Image();i.onload=function(){IMG[key]=i;res()};i.onerror=function(){rej(new Error('picture '+key))};i.src=src})}
+function pixels(img){var c=cvs(img.width,img.height),x=c.getContext('2d');x.drawImage(img,0,0);return x.getImageData(0,0,img.width,img.height)}
+function hsl2rgb(h,s,l){if(s===0){var v=Math.round(l*255);return[v,v,v]}var q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;function f(t){t=(t+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p}return[Math.round(f(h+1/3)*255),Math.round(f(h)*255),Math.round(f(h-1/3)*255)]}
+function rgb2hsl(r,g,b){r/=255;g/=255;b/=255;var mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;if(mx===mn)return[0,0,l];var d=mx-mn,s=l>.5?d/(2-mx-mn):d/(mx+mn),h=mx===r?((g-b)/d+(g<b?6:0)):mx===g?((b-r)/d+2):((r-g)/d+4);return[h/6,s,l]}
+function hx(h){var n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
+/* recolour: first an exact swap of named colours, then hue, saturation, brightness, contrast */
+function tint(id,cv,swap){var s=id.data,o=new ImageData(id.width,id.height),d=o.data,map=null,k;
+  if(swap){map={};for(k in swap)map[parseInt(k.slice(1),16)]=hx(swap[k])}
+  cv=cv||{};var shifts=cv.colorize||cv.h||cv.s||cv.b||cv.c,f=(100+(cv.c||0))/100;
+  for(var i=0;i<s.length;i+=4){if(s[i+3]<2)continue;var r=s[i],g=s[i+1],b=s[i+2];
+    if(map){var m=map[(r<<16)|(g<<8)|b];if(m){r=m[0];g=m[1];b=m[2]}}
+    if(shifts){var h,sa,l;
+      if(cv.colorize){h=cv.h/360;sa=cv.s/100;l=(.299*r+.587*g+.114*b)/255}
+      else{var q=rgb2hsl(r,g,b);h=((((q[0]*360+(cv.h||0))%360)+360)%360)/360;sa=Math.max(0,Math.min(1,q[1]+(cv.s||0)/100));l=q[2]}
+      if(cv.c)l=.5+(l-.5)*f;l=Math.max(0,Math.min(1,l+(cv.b||0)/200));var c=hsl2rgb(h,sa,l);r=c[0];g=c[1];b=c[2]}
+    d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=s[i+3]}
+  return o}
+function tinted(img,cv,swap){var c=cvs(img.width,img.height);c.getContext('2d').putImageData(tint(pixels(img),cv,swap),0,0);return c}
+
+/* ---------- the seven, dressed from the wardrobe ---------- */
+function C(h,s,b,c){return{h:h,s:s,b:b,c:c,colorize:true}}
+function P(n){return{palette:n}}
+var CAST={
+ douglas:{body:'flat',hair:'slicked_back',full:'suit_and_tie',shoes:'boots',colors:{hair:C(28,30,-40,-10),shoes:P('Black')}},
+ prudence:{body:'bust',hair:'bob',top:'turtleneck',pants:'long_skirt',shoes:'boots',shades:'glasses',colors:{hair:C(16,62,-22,8),top:C(172,58,-6,4),pants:P('Black'),shoes:P('Black'),skin:P('Pale')}},
+ nigel:{body:'flat',hair:'mop',top:'tshirt',jacket:'bomber',pants:'jeans',shoes:'sneakers',beard:'stubble',colors:{hair:C(28,50,-34,0),top:P('White'),jacket:C(132,42,-26,-8),pants:P('Navy'),shoes:P('White'),beard:P('Black')}},
+ rupert:{body:'flat',hair:'parted',full:'business_suit',shoes:'boots',beard:'moustache',watch:'watch',colors:{hair:P('Black'),shoes:P('Black'),beard:P('Black'),skin:P('Tan')}},
+ pippa:{body:'bust',hair:'long_waves',full:'dress',shoes:'sneakers',earrings:'earrings',colors:{hair:P('Original'),full:C(336,78,6,6),shoes:P('White')}},
+ sterling:{body:'flat',hair:'short',top:'turtleneck',jacket:'long_coat',pants:'jeans',shoes:'boots',shades:'shades',colors:{hair:C(20,10,-72,-60),top:C(220,12,-58,-40),jacket:C(216,34,-40,-26),pants:P('Navy'),shoes:P('Black'),skin:P('Dark')}},
+ ambrose:{body:'flat',hair:'side_swept',top:'long_sleeved_shirt',jacket:'vest',pants:'jeans',shoes:'boots',beard:'full_beard',shades:'glasses',colors:{hair:C(40,6,58,-24),top:P('White'),jacket:C(28,48,-32,-8),pants:C(30,22,-42,-30),beard:P('White'),shoes:P('Black')}}
+};
+/* draw order, bottom to top, as Pixel Agents stacks its wardrobe */
+var LAYERS=[['pants','pants'],['top','top'],['full','full'],['tie','full'],['jacket','jacket'],['lanyard','lanyard'],['necklace','necklace'],['watch','watch'],['shoes','shoes'],['hair','hair'],['earrings','earrings'],['beard','beard'],['shades','shades'],['hairshades','hairshades'],['hat','hat']];
+function sheet(p,blink){var c=cvs(128,96),x=c.getContext('2d');
+  function put(key,cv,swap){var im=IMG['chr/'+key];if(!im)return;x.drawImage((cv||swap)?tinted(im,cv,swap):im,0,0)}
+  function part(folder,slot){var id=p[slot];if(!id)return;var cv=p.colors[folder]||null,sw=(ART.swaps[slot]||{})[id]||null;
+    if(folder==='tie'){put('tie/'+id,p.colors.tie||null,null);return}
+    if(!cv&&ART.neutral[slot+'/'+id]&&sw&&sw.Original)cv=P('Original');
+    put(folder+'/'+id,cv,cv&&cv.palette&&sw?sw[cv.palette]:null)}
+  var skin=p.colors.skin,bs=(ART.swaps.body||{})[p.body];
+  put('body/'+p.body,null,skin&&bs?bs[skin.palette]:null);
+  if(!p.pants&&!p.full)put('under/'+p.body);
+  if(p.body==='bust'&&!p.top&&!p.full)put('utop/'+p.body);
+  var eyes=blink?'closed':(p.eyes||(p.body==='bust'?'lashes':'plain'));
+  put('eyes/'+eyes+'/whites');put('eyes/'+eyes+'/iris.both');put('eyes/'+eyes+'/lashes');
+  LAYERS.forEach(function(l){part(l[0],l[1])});
+  if(!p.shades)put('props/reading-glasses');put('props/paper');
+  return c}
+function flipped(src){var c=cvs(src.width,src.height),x=c.getContext('2d');for(var f=0;f<src.width/16;f++){x.save();x.translate(f*16+16,0);x.scale(-1,1);x.drawImage(src,f*16,0,16,src.height,0,0,16,src.height);x.restore()}return c}
+
+/* ---------- the building ---------- */
+var ROOMS=[
+ {id:'prudence',who:'prudence',label:'PRUDENCE · PLANS',x0:1,x1:9,y0:2,y1:8,fl:1,col:C(168,40,-14,-62)},
+ {id:'nigel',who:'nigel',label:'NIGEL · CODE',x0:11,x1:19,y0:2,y1:8,fl:0,col:C(209,46,-18,-72)},
+ {id:'rupert',who:'rupert',label:'RUPERT · MONEY',x0:21,x1:29,y0:2,y1:8,fl:3,col:C(42,58,-14,-70)},
+ {id:'pippa',who:'pippa',label:'PIPPA · VOICE',x0:31,x1:40,y0:2,y1:8,fl:4,col:C(338,52,-6,-72)},
+ {id:'hall',who:'douglas',label:'THE HALL · DOUGLAS',x0:1,x1:40,y0:10,y1:14,fl:6,col:C(25,50,-28,-80)},
+ {id:'sterling',who:'sterling',label:'STERLING · WATCH',x0:1,x1:12,y0:16,y1:22,fl:2,col:C(232,30,-30,-62)},
+ {id:'ambrose',who:'ambrose',label:'AMBROSE · STUDY',x0:14,x1:27,y0:16,y1:22,fl:5,col:C(96,30,-24,-70)},
+ {id:'cafe',who:null,label:'THE CAFE',x0:29,x1:40,y0:16,y1:22,fl:7,col:C(14,58,-12,-72)}
+];
+var DOORS=[[4,9],[5,9],[14,9],[15,9],[24,9],[25,9],[35,9],[36,9],[6,15],[7,15],[20,15],[21,15],[34,15],[35,15]];
+var WALLCOL=C(226,26,-64,-50);
+var tile=new Int8Array(COLS*ROWS),block=new Uint8Array(COLS*ROWS);   /* tile: 0 nothing, 1 wall, 2.. floor of room n-2 */
+(function(){var c,r;for(r=1;r<=23;r++)for(c=0;c<COLS;c++)tile[r*COLS+c]=1;
+  ROOMS.forEach(function(m,i){for(r=m.y0;r<=m.y1;r++)for(c=m.x0;c<=m.x1;c++)tile[r*COLS+c]=i+2});
+  DOORS.forEach(function(d){tile[d[1]*COLS+d[0]]=6})})();
+function isWall(c,r){return c>=0&&r>=0&&c<COLS&&r<ROWS&&tile[r*COLS+c]===1}
+function isFloor(c,r){return c>=0&&r>=0&&c<COLS&&r<ROWS&&tile[r*COLS+c]>1}
+
+/* furniture: [kind, column, row, options]; a kind ending in :left is drawn mirrored */
+var FURN=[
+ /* Prudence, the organizer */
+ ['WHITEBOARD',2,0],['CLOCK',5,0],['DOUBLE_BOOKSHELF',7,0],['DESK_FRONT',4,3],['PC_FRONT',5,3,{pc:'prudence'}],['CUSHIONED_BENCH',5,5,{work:'prudence'}],['PLANT',1,2],['SMALL_TABLE_FRONT',8,5],['COFFEE',8,6,{top:1}],['BIN',1,7],
+ /* Nigel, the coder */
+ ['LARGE_PAINTING',12,0],['HANGING_PLANT',15,0],['DOUBLE_BOOKSHELF',17,0],['DESK_FRONT',12,3],['DESK_FRONT',15,3],['PC_FRONT',13,3,{pc:'nigel'}],['PC_FRONT',14,3,{pc:'nigel'}],['PC_FRONT',16,3,{pc:'nigel'}],['COFFEE',17,4,{top:1}],['CUSHIONED_BENCH',14,5,{work:'nigel'}],['CACTUS',19,6],['BIN',11,4],
+ /* Rupert, the business man */
+ ['DOUBLE_BOOKSHELF',22,0],['LARGE_PAINTING',25,0],['CLOCK',28,0],['DESK_FRONT',24,3],['PC_FRONT',25,3,{pc:'rupert'}],['CUSHIONED_BENCH',25,5,{work:'rupert'}],['LARGE_PLANT',28,4],['SMALL_TABLE_SIDE',21,4],['COFFEE',21,5,{top:1}],
+ /* Pippa, the social one */
+ ['SMALL_PAINTING',32,0],['SMALL_PAINTING_2',34,0],['LARGE_PAINTING',37,0],['HANGING_PLANT',40,0],['DESK_FRONT',32,3],['PC_FRONT',33,3,{pc:'pippa'}],['CUSHIONED_BENCH',33,5,{work:'pippa'}],['SOFA_FRONT',37,3],['COFFEE_TABLE',37,4],['SOFA_BACK',37,6],['PLANT_2',40,3],['POT',31,7],
+ /* the hall: Douglas at the front desk, a lounge, the long table */
+ ['HANGING_PLANT',2,8],['LARGE_PAINTING',8,8],['SMALL_PAINTING',12,8],['WHITEBOARD',17,8],['CLOCK',22,8],['DOUBLE_BOOKSHELF',27,8],['SMALL_PAINTING_2',32,8],['HANGING_PLANT',39,8],
+ ['DESK_FRONT',19,11],['PC_FRONT',20,11,{pc:'douglas'}],['COFFEE',21,12,{top:1}],['CUSHIONED_BENCH',20,13,{work:'douglas'}],
+ ['SOFA_FRONT',9,10],['COFFEE_TABLE',9,11],['SOFA_BACK',9,13],['SOFA_SIDE',8,11],['SOFA_SIDE:left',11,11],['COFFEE',9,12,{top:1}],
+ ['TABLE_FRONT',30,10],['WOODEN_CHAIR_SIDE',29,10],['WOODEN_CHAIR_SIDE',29,12],['WOODEN_CHAIR_SIDE:left',33,10],['WOODEN_CHAIR_SIDE:left',33,12],
+ ['PLANT',1,10],['PLANT_2',40,10],['LARGE_PLANT',2,11],['BIN',23,12],
+ /* Sterling, security */
+ ['CLOCK',2,14],['DOUBLE_BOOKSHELF',9,14],['SMALL_PAINTING',4,14],['DESK_FRONT',2,17],['DESK_FRONT',5,17],['PC_FRONT',2,17,{pc:'sterling'}],['PC_FRONT',3,17,{pc:'sterling'}],['PC_FRONT',4,17,{pc:'sterling'}],['PC_FRONT',5,17,{pc:'sterling'}],['PC_FRONT',6,17,{pc:'sterling'}],['PC_FRONT',7,17,{pc:'sterling'}],['CUSHIONED_BENCH',4,19,{work:'sterling'}],['BIN',1,21],['PLANT',12,16],['SMALL_TABLE_SIDE',12,19],['COFFEE',12,20,{top:1}],
+ /* Ambrose, the professor */
+ ['DOUBLE_BOOKSHELF',14,14],['DOUBLE_BOOKSHELF',16,14],['WHITEBOARD',18,14],['SMALL_PAINTING',22,14],['DOUBLE_BOOKSHELF',24,14],['DOUBLE_BOOKSHELF',26,14],['DESK_FRONT',15,17],['PC_FRONT',16,17,{pc:'ambrose'}],['CUSHIONED_BENCH',16,19,{work:'ambrose'}],['TABLE_FRONT',23,17],['WOODEN_CHAIR_SIDE',22,17],['WOODEN_CHAIR_SIDE',22,19],['WOODEN_CHAIR_SIDE:left',26,17],['WOODEN_CHAIR_SIDE:left',26,19],['PLANT_2',14,20],['POT',27,21],
+ /* the cafe */
+ ['HANGING_PLANT',30,14],['LARGE_PAINTING',31,14],['SMALL_PAINTING_2',37,14],['HANGING_PLANT',39,14],['SOFA_FRONT',30,17],['COFFEE_TABLE',30,18],['SOFA_BACK',30,20],['SOFA_SIDE',29,18],['SOFA_SIDE:left',32,18],['COFFEE',31,18,{top:1}],['SMALL_TABLE_FRONT',37,17],['COFFEE',37,18,{top:1}],['COFFEE',38,18,{top:1}],['WOODEN_BENCH',37,19,{sit:1}],['WOODEN_BENCH',38,19,{sit:1}],['LARGE_PLANT',39,19],['CACTUS',36,21],['PLANT',29,16]
+];
+var STATIC=[],PCS=[],REST=[],WORK={},floorLayer,wallSheet,BUB={};
+function build(){
+  /* floors, drawn once */
+  floorLayer=cvs(W,H);var g=floorLayer.getContext('2d'),c,r;
+  var fl=ROOMS.map(function(m){return tinted(IMG['floor'+m.fl],m.col)});
+  for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){var t=tile[r*COLS+c];if(t>1)g.drawImage(fl[t-2],c*T,r*T)}
+  /* walls: the picture is chosen by which neighbours are walls (north 1, east 2, south 4, west 8) */
+  wallSheet=tinted(IMG.wall,WALLCOL);
+  for(r=0;r<ROWS;r++)for(c=0;c<COLS;c++){if(!isWall(c,r))continue;var m=(isWall(c,r-1)?1:0)|(isWall(c+1,r)?2:0)|(isWall(c,r+1)?4:0)|(isWall(c-1,r)?8:0);
+    STATIC.push({img:wallSheet,sx:(m%4)*16,sy:((m/4)|0)*32,w:16,h:32,x:c*T,y:r*T-16,z:(r+1)*T})}
+  /* furniture */
+  var deskZ={};
+  var items=FURN.map(function(f){var name=f[0],left=/:left$/.test(name);if(left)name=name.slice(0,-5);var o=f[3]||{};
+    var key=name==='PC_FRONT'?'PC_FRONT_OFF':name,a=ART.furn[key];if(!a)throw new Error('no furniture '+key);
+    return{name:name,a:a,c:f[1],r:f[2],o:o,left:left,img:IMG['f/'+key]}});
+  items.forEach(function(it){var a=it.a;if(a.cat==='desks')for(var rr=it.r;rr<it.r+a.fh;rr++)for(var cc=it.c;cc<it.c+a.fw;cc++)deskZ[rr*COLS+cc]=(it.r+a.fh)*T});
+  items.forEach(function(it){var a=it.a,o=it.o,x=it.c*T,y=(it.r+a.fh)*T-a.h,z=(it.r+a.fh)*T,rr,cc;
+    var surface=o.pc||o.top,onWall=a.cat==='wall';
+    if(a.cat==='chairs'){z=a.ori==='back'?(it.r+a.fh)*T+1:(it.r+1)*T}
+    if(surface){var dz=deskZ[(it.r+a.fh-1)*COLS+it.c];z=Math.max(z,(dz||z)+.5)}
+    if(onWall)z+=.25;
+    var d={img:it.img,sx:0,sy:0,w:a.w,h:a.h,x:x,y:y,z:z,flip:it.left};STATIC.push(d);
+    if(o.pc){d.pc=o.pc;PCS.push(d)}
+    if(!surface&&!onWall)for(rr=it.r+a.bg;rr<it.r+a.fh;rr++)for(cc=it.c;cc<it.c+a.fw;cc++)block[rr*COLS+cc]=1;
+    if(a.cat==='chairs'){var dir=a.ori==='back'?1:a.ori==='side'?(it.left?3:2):0;
+      for(rr=it.r+a.bg;rr<it.r+a.fh;rr++)for(cc=it.c;cc<it.c+a.fw;cc++){
+        if(o.work)WORK[o.work]={c:cc,r:rr,dir:1};else REST.push({c:cc,r:rr,dir:o.sit?1:dir,by:null})}}});
+  /* the two speech bubbles */
+  ['permission','waiting'].forEach(function(n){var px=ART.bubbles[n],b=cvs(px[0].length,px.length),x=b.getContext('2d');
+    px.forEach(function(row,y){row.forEach(function(col,xx){if(col){x.fillStyle=col;x.fillRect(xx,y,1,1)}})});BUB[n]=b});
+}
+
+/* ---------- finding a way ---------- */
+function open(c,r){return isFloor(c,r)&&!block[r*COLS+c]}
+function findPath(c0,r0,c1,r1){if(c0===c1&&r0===r1)return[];var prev=new Int32Array(COLS*ROWS).fill(-1),q=[r0*COLS+c0],goal=r1*COLS+c1,i=0;prev[q[0]]=q[0];
+  while(i<q.length){var n=q[i++];if(n===goal)break;var c=n%COLS,r=(n/COLS)|0,nb=[[c,r-1],[c+1,r],[c,r+1],[c-1,r]];
+    for(var k=0;k<4;k++){var cc=nb[k][0],rr=nb[k][1],m=rr*COLS+cc;if(cc<0||rr<0||cc>=COLS||rr>=ROWS||prev[m]>=0)continue;if(m!==goal&&!open(cc,rr))continue;if(m===goal&&!isFloor(cc,rr))continue;prev[m]=n;q.push(m)}}
+  if(prev[goal]<0)return null;var out=[],at=goal;while(at!==q[0]){out.unshift([at%COLS,(at/COLS)|0]);at=prev[at]}return out}
+
+/* ---------- the town's state (stand-in data) ---------- */
+var S={day:12,spent:1.24,cap:3,asks:[],runs:[],log:[],paused:null,clock:[14,2],nextAsk:14,mission:{name:'A guide for new users',done:2,total:5},finished:[]};
+var NEXT=['The price page','A welcome letter','The weekly numbers'];
+var now=0;
+var AG=[
+ {id:'douglas',name:'Douglas',role:'Manager',hue:'#f2b632',spent:.38},
+ {id:'prudence',name:'Prudence',role:'Organizer',hue:'#3fc9b4',spent:.16},
+ {id:'nigel',name:'Nigel',role:'Coder',hue:'#62b0ee',spent:.3},
+ {id:'rupert',name:'Rupert',role:'Business',hue:'#e7c14a',spent:.1},
+ {id:'pippa',name:'Pippa',role:'Social',hue:'#f06aa6',spent:.12},
+ {id:'sterling',name:'Sterling',role:'Security',hue:'#8f9be8',spent:.08},
+ {id:'ambrose',name:'Ambrose',role:'Professor',hue:'#9ccf74',spent:.1}
+],AB={};
+var JOBS={douglas:['planning the week','reading what came back','splitting a project into jobs'],prudence:['sorting the inbox','laying out Thursday','filing the notes'],nigel:['writing the sign-up check','fixing a failing test','tidying the build'],
+  rupert:['pricing the plan','counting the month','checking the margins'],pippa:['drafting the announcement','trying three headlines','answering a comment'],sterling:['reading the privacy page','looking for leaked keys','reviewing a hand-over'],ambrose:['building a quiz','summing up the lecture','making flash cards']};
+var POOL=[
+ {who:'douglas',kind:'plain',title:'Which comes first this week?',body:'Two projects want the same days: the guide for new users, and the price page.',answers:['The guide','The price page']},
+ {who:'nigel',kind:'guard',title:'Run the full test of the sign-up flow',act:'Spend',what:'one long test run of the sign-up flow',cost:.6,body:'It is a longer run than usual, so it starts only on your yes.'},
+ {who:'pippa',kind:'plain',title:'Is this headline yours?',body:'"A staff that rings only when it needs you."',answers:['Yes, use it','Try again']},
+ {who:'sterling',kind:'guard',title:'Publish the privacy page',act:'Publish',what:'the privacy page, as reviewed today',cost:.1,body:'Publishing makes it public, so it waits for your yes.'},
+ {who:'rupert',kind:'plain',title:'Prices ending in .90 or .00?',body:'Both fit the plan. It is a matter of taste.',answers:['.90','.00']},
+ {who:'ambrose',kind:'plain',title:'Quiz you tonight or tomorrow?',body:'The quiz on chapter four is ready, about ten minutes.',answers:['Tonight','Tomorrow']}
+];
+function clock(){return('0'+S.clock[0]).slice(-2)+':'+('0'+S.clock[1]).slice(-2)}
+function say(id,text){S.log.unshift({t:clock(),who:id,text:text});if(S.log.length>50)S.log.pop();$('say').textContent=text;$('saydot').style.background=id?AB[id].hue:'#49c26d';if(!$('drawer').hidden&&tab==='day')drawDrawer()}
+
+/* ---------- moving ---------- */
+function put(a,c,r){a.c=c;a.r=r;a.x=c*T+8;a.y=r*T+8}
+function leave(a){if(a.rest){a.rest.by=null;a.rest=null}if(a.aim){a.aim.by=null;a.aim=null}a.sit=false}
+function go(a,c,r,then){leave(a);var p=findPath(a.c,a.r,c,r);a.then=then||null;
+  if(!p||RM){put(a,c,r);a.path=[]}else a.path=p;
+  if(!a.path.length){var f=a.then;a.then=null;if(f)f()}}
+function sitHome(a,then){var s=WORK[a.id];go(a,s.c,s.r,function(){a.sit=true;a.dir=1;if(then)then()})}
+function spotBy(b){var s=WORK[b.id],tries=[[s.c,s.r+1],[s.c+1,s.r+1],[s.c-1,s.r+1],[s.c+1,s.r],[s.c-1,s.r]];for(var i=0;i<tries.length;i++)if(open(tries[i][0],tries[i][1]))return tries[i];return[s.c,s.r+1]}
+function wander(a){var free=REST.filter(function(s){return!s.by});
+  if(free.length&&Math.random()<.6){var s=pick(free);go(a,s.c,s.r,function(){a.rest=s;a.sit=true;a.dir=s.dir});s.by=a.id;a.aim=s;return}
+  var m=Math.random()<.6?ROOMS[4]:ROOMS.filter(function(x){return x.who===a.id})[0]||ROOMS[4];
+  for(var i=0;i<30;i++){var c=m.x0+((Math.random()*(m.x1-m.x0+1))|0),r=m.y0+((Math.random()*(m.y1-m.y0))|0);if(open(c,r)){go(a,c,r,function(){a.dir=0});return}}}
+
+/* ---------- work, hand-overs, questions, money ---------- */
+function work(a,task,secs,cost){a.st='work';a.task=task;a.lock=true;a.typing=false;a.cost=cost==null?null:cost;
+  sitHome(a,function(){a.typing=true;a.kind=/read|check|review|look|sum/.test(task)?'read':'type';a.until=now+secs})}
+function free(a){a.st='idle';a.lock=false;a.typing=false;a.task=''}
+function spend(a,c){c=r2(Math.max(0,Math.min(c,S.cap-S.spent)));S.spent=r2(S.spent+c);a.spent=r2(a.spent+c);drawPurse();return c}
+function finish(a){a.typing=false;var c=spend(a,a.cost!=null?a.cost:.03+Math.random()*.07);a.cost=null;
+  S.runs.unshift({t:clock(),who:a.id,job:a.task,out:a.check?'checked':'done',cost:c});if(S.runs.length>40)S.runs.pop();
+  if(a.check){a.checked++;missionTick()}else a.done++;if(!$('drawer').hidden)drawDrawer();
+  if(S.spent>=S.cap-.001){free(a);dormant('purse');return}
+  var others=AG.filter(function(b){return b!==a&&b.st==='idle'&&!b.lock});
+  if(!a.check&&others.length&&(a.force||Math.random()<.6)){a.force=false;handover(a,pick(others),a.task)}
+  else{say(a.id,a.check?a.name+' checked it and it holds: '+a.task.replace('checking: ','')+'.':a.name+' finished '+a.task+'.');a.check=false;free(a)}}
+function handover(a,b,task){a.st='idle';a.typing=false;a.lock=true;a.carry=true;b.lock=true;b.waiting++;
+  say(a.id,a.name+' is carrying "'+task+'" over to '+b.name+' for a check.');
+  sitHome(b);var s=spotBy(b);
+  go(a,s[0],s[1],function(){a.carry=false;a.lock=false;a.task='';a.dir=b.x<a.x?3:b.x>a.x?2:1;b.waiting--;b.check=true;
+    say(b.id,b.name+' took it from '+a.name+' and is checking it.');work(b,'checking: '+task,6+Math.random()*5)})}
+function raise(q){var a=AB[q.who];q.used=true;a.st='ask';a.lock=true;a.bubble={k:'permission'};S.asks.push(q);S.nextAsk=now+26;sitHome(a);
+  say(a.id,a.name+' needs you: '+q.title);drawNeeds()}
+function settle(q,text){S.asks=S.asks.filter(function(x){return x!==q});var a=AB[q.who];a.bubble={k:'waiting',until:now+2.5};free(a);drawNeeds();say(a.id,text);
+  if(POOL.every(function(x){return x.used}))POOL.forEach(function(x){x.used=false})}
+function missionTick(){var m=S.mission;if(!m||m.done>=m.total)return;m.done++;drawMission();
+  if(m.done>=m.total){S.finished.push(m.name);say('douglas','"'+m.name+'" is finished. It waits in your projects.');
+    setTimeout(function(){if(S.mission===m){S.mission={name:NEXT[S.finished.length%NEXT.length],done:0,total:4};drawMission()}},7000)}}
+function dormant(kind){S.paused=kind;var b=$('banner');b.hidden=false;
+  if(kind==='purse'){S.asks=[];AG.forEach(function(a){a.bubble=null;free(a);a.carry=false;wander(a)});drawNeeds();
+    b.innerHTML='<span class="cap">The ceiling held</span><h2>Today\'s purse is used up</h2><p>$'+S.cap.toFixed(2)+' of $'+S.cap.toFixed(2)+'. Nothing more runs today, and nobody can spend past it. The town rests until tomorrow.</p><button class="btn amber" data-newday>Start the next day</button>';
+    say(null,'The purse is used up. The town rests.')}
+  else{b.innerHTML='<span class="cap">Preview</span><h2>The line to the town dropped</h2><p>This is the last picture that arrived. Nothing you press is sent until the line is back.</p><button class="btn amber" data-live>Back to live</button>'}
+  $('wake').textContent=kind==='purse'?'DORMANT':'NO LINE';$('wake').className='pill off'}
+function wake(){if(S.paused==='purse'){S.day++;S.spent=0;AG.forEach(function(a){a.spent=0});S.clock=[8,0];$('day').textContent='DAY '+S.day;$('clk').textContent=clock();drawPurse();say(null,'A new day. The purse is full again.')}
+  S.paused=null;$('banner').hidden=true;$('wake').textContent='AWAKE';$('wake').className='pill'}
+function step(){if(S.paused)return;S.clock[1]+=3;if(S.clock[1]>59){S.clock[1]-=60;S.clock[0]=(S.clock[0]+1)%24}$('clk').textContent=clock();
+  var idle=AG.filter(function(a){return a.st==='idle'&&!a.lock&&!a.path.length});
+  if(S.asks.length<2&&now>S.nextAsk){var q=POOL.filter(function(x){return!x.used&&idle.indexOf(AB[x.who])>=0})[0];if(q){raise(q);return}}
+  for(var i=0;i<2&&idle.length;i++){var a=idle.splice((Math.random()*idle.length)|0,1)[0];if(Math.random()<.62)work(a,pick(JOBS[a.id]),7+Math.random()*8);else wander(a)}}
+
+/* ---------- one tick of the world ---------- */
+function update(dt){now+=dt;
+  AG.forEach(function(a){a.t+=dt;
+    if(a.path.length){var n=a.path[0],tx=n[0]*T+8,ty=n[1]*T+8,dx=tx-a.x,dy=ty-a.y,d=Math.sqrt(dx*dx+dy*dy),sp=64*dt;
+      a.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?2:3):(dy>0?0:1);
+      if(d<=sp){a.x=tx;a.y=ty;a.c=n[0];a.r=n[1];a.path.shift();if(!a.path.length){var f=a.then;a.then=null;if(f)f()}}
+      else{a.x+=dx/d*sp;a.y+=dy/d*sp}}
+    if(a.st==='work'&&a.typing&&now>=a.until&&!S.paused)finish(a);
+    if(a.bubble&&a.bubble.until&&now>a.bubble.until)a.bubble=null;
+    if(now>a.blinkAt){a.blink=now+.13;a.blinkAt=now+1.5+Math.random()*5}});
+  var p=PET;p.t+=dt;
+  if(p.path.length){var n=p.path[0],tx=n[0]*T+8,ty=n[1]*T+8,dx=tx-p.x,dy=ty-p.y,d=Math.sqrt(dx*dx+dy*dy),sp=30*dt;p.dir=Math.abs(dx)>Math.abs(dy)?(dx>0?2:3):(dy>0?0:1);
+    if(d<=sp){p.x=tx;p.y=ty;p.c=n[0];p.r=n[1];p.path.shift()}else{p.x+=dx/d*sp;p.y+=dy/d*sp}}
+  else if(now>p.next&&!S.paused&&!RM){var m=ROOMS[4];for(var i=0;i<20;i++){var c=m.x0+((Math.random()*(m.x1-m.x0+1))|0),r=m.y0+((Math.random()*(m.y1-m.y0))|0);if(open(c,r)){p.path=findPath(p.c,p.r,c,r)||[];break}}p.next=now+4+Math.random()*9}
+  /* the camera eases to where it was asked to look */
+  if(cam.follow){cam.tx=cam.follow.x;cam.ty=cam.follow.y-8}
+  var k=RM?1:Math.min(1,dt*7);cam.x+=(cam.tx-cam.x)*k;cam.y+=(cam.ty-cam.y)*k;cam.z+=(cam.tz-cam.z)*k}
+
+/* ---------- drawing ---------- */
+var cv=$('cv'),ctx=cv.getContext('2d'),off=cvs(W,H),g=off.getContext('2d'),cam={x:W/2,y:H/2,z:1,tx:W/2,ty:H/2,tz:1,follow:null},vw=1,vh=1,dpr=1,fitZ=1;
+var PET={x:0,y:0,c:16,r:13,dir:0,t:0,path:[],next:3};
+function size(){var b=$('stage').getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);vw=Math.max(1,b.width);vh=Math.max(1,b.height);cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+  fitZ=Math.min(vw/W,vh/H);if(!cam.zoomed){cam.tz=fitZ;cam.tx=W/2;cam.ty=H/2;if(!cam.started){cam.z=fitZ;cam.x=W/2;cam.y=H/2;cam.started=true}}}
+function frameOf(a){var row=a.dir===0?0:a.dir===1?1:2,col;
+  if(a.path.length)col=RM?1:[0,1,2,1][((a.t/.15)|0)%4];
+  else if(a.sit)col=a.typing?(a.kind==='read'?5+(((a.t/.6)|0)%2):3+(((a.t/.3)|0)%2)):7;
+  else col=1;
+  return[col*16,row*32]}
+function drawAgent(a){var f=frameOf(a),shut=now<a.blink&&!RM,sh=a.dir===3?(shut?a.sheetBL:a.sheetL):(shut?a.sheetB:a.sheet);
+  var x=Math.round(a.x-8),y=Math.round(a.y+8-32+(a.sit?6:0)),fx=f[0];
+  if(!a.sit){g.fillStyle='rgba(0,0,0,.22)';g.fillRect(x+3,y+30,10,2)}
+  g.drawImage(sh,fx,f[1],16,32,x,y,16,32);
+  if(a.carry){var bob=RM?0:(((a.t/.15)|0)%2);g.fillStyle='#3a3a55';g.fillRect(x+4,y-1-bob,9,10);g.fillStyle='#fffdf2';g.fillRect(x+5,y-bob,7,8);g.fillStyle='#b9b6cf';g.fillRect(x+6,y+2-bob,5,1);g.fillRect(x+6,y+4-bob,5,1);g.fillStyle=a.hue;g.fillRect(x+6,y+6-bob,3,1)}}
+function drawPet(){var p=PET,row=p.dir===0?0:p.dir===1?1:2,col=p.path.length?((p.t/.15)|0)%3:3+(((p.t/.5)|0)%3),x=Math.round(p.x-8),y=Math.round(p.y+8-32);
+  g.fillStyle='rgba(0,0,0,.2)';g.fillRect(x+3,y+30,10,2);
+  if(p.dir===3){g.save();g.translate(x+16,y);g.scale(-1,1);g.drawImage(IMG.pet,col*16,row*32,16,32,0,0,16,32);g.restore()}else g.drawImage(IMG.pet,col*16,row*32,16,32,x,y,16,32)}
+function draw(){
+  g.clearRect(0,0,W,H);g.drawImage(floorLayer,0,0);
+  var list=STATIC.slice(),lit={};AG.forEach(function(a){if(a.sit&&a.typing)lit[a.id]=1;list.push({agent:a,z:a.y+8+.5})});list.push({pet:1,z:PET.y+8+.4});
+  list.sort(function(p,q){return p.z-q.z});
+  var fr=RM?0:((now/.2)|0)%3;
+  for(var i=0;i<list.length;i++){var d=list[i];
+    if(d.agent){drawAgent(d.agent);continue}if(d.pet){drawPet();continue}
+    var im=d.pc&&lit[d.pc]?IMG['f/PC_FRONT_ON_'+(fr+1)]:d.img;
+    if(d.flip){g.save();g.translate(d.x+d.w,d.y);g.scale(-1,1);g.drawImage(im,d.sx,d.sy,d.w,d.h,0,0,d.w,d.h);g.restore()}else g.drawImage(im,d.sx,d.sy,d.w,d.h,d.x,d.y,d.w,d.h)}
+  AG.forEach(function(a){if(!a.bubble)return;var b=BUB[a.bubble.k],bob=(RM||a.bubble.k!=='permission')?0:(((now/.35)|0)%2);g.drawImage(b,Math.round(a.x-5),Math.round(a.y+8-32-12+(a.sit?6:0))-bob)});
+  if(S.paused==='purse'){g.fillStyle='rgba(18,16,60,.42)';g.fillRect(0,0,W,H)}
+  /* onto the screen, crisp */
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#14141f';ctx.fillRect(0,0,cv.width,cv.height);ctx.imageSmoothingEnabled=false;
+  var z=cam.z*dpr,ox=Math.round(cv.width/2-cam.x*z),oy=Math.round(cv.height/2-cam.y*z);
+  ctx.filter=S.paused==='line'?'grayscale(1) brightness(.8)':'none';
+  ctx.drawImage(off,0,0,W,H,ox,oy,Math.round(W*z),Math.round(H*z));ctx.filter='none';
+  /* words, drawn at the screen's own sharpness */
+  var fs=Math.max(9,Math.min(13,Math.round(5.2*cam.z)))*dpr;ctx.font='700 '+fs+'px "Cascadia Mono",Consolas,Menlo,monospace';ctx.textBaseline='top';ctx.textAlign='left';
+  ROOMS.forEach(function(m){var x=ox+(m.x0*T+3)*z,y=oy+(m.y0*T+3)*z,w=ctx.measureText(m.label).width;ctx.fillStyle='rgba(20,20,31,.72)';ctx.fillRect(x-3*dpr,y-2*dpr,w+6*dpr,fs+4*dpr);ctx.fillStyle=m.who?AB[m.who].hue:'#ecebf7';ctx.fillText(m.label,x,y)});
+  ctx.textAlign='center';
+  AG.forEach(function(a){var x=ox+a.x*z,y=oy+(a.y+10+(a.sit?6:0))*z,w=ctx.measureText(a.name).width;ctx.fillStyle=a===sel?a.hue:'rgba(20,20,31,.8)';ctx.fillRect(x-w/2-3*dpr,y-1*dpr,w+6*dpr,fs+3*dpr);ctx.fillStyle=a===sel?'#14141f':'#ecebf7';ctx.fillText(a.name,x,y)});
+  ctx.textAlign='left'}
+var last=0;
+function loop(ts){var left=Math.min(1.5,(ts-last)/1000||0);last=ts;   /* slow frames are caught up in small steps, so the town keeps its pace */
+  if(S.paused!=='line')while(left>.0005){var dt=Math.min(.1,left);update(dt);left-=dt}
+  draw();requestAnimationFrame(loop)}
+
+/* ---------- the panels ---------- */
+var sel=null,tab='day';
+function drawPurse(){var n=15,h='';for(var i=0;i<n;i++){var on=S.spent>=(i+1)*S.cap/n-.001;h+='<i class="'+(on?(i>=12?'hot':'on'):'')+'"></i>'}$('coins').innerHTML=h;
+  $('ptext').innerHTML='<b>$'+S.spent.toFixed(2)+'</b> of $'+S.cap.toFixed(2)+' · a ceiling'}
+function drawMission(){var m=S.mission;$('mname').textContent=m.name;$('mcount').textContent=m.done+'/'+m.total;$('mcount').title=m.done+' of '+m.total+' jobs checked';var h='';for(var i=0;i<m.total;i++)h+='<i class="'+(i<m.done?'on':'')+'"></i>';$('msteps').innerHTML=h}
+function drawNeeds(){$('needs').innerHTML=S.asks.map(function(q,i){return'<button class="ask px" data-ask="'+i+'"><span class="cap">'+esc(AB[q.who].name)+' needs you</span><b>'+esc(q.title)+'</b><span>'+(q.kind==='guard'?'A guarded yes · two clicks':'One click')+'</span></button>'}).join('')}
+function doing(a){return S.paused==='purse'?'resting until tomorrow':a.st==='ask'?'waiting for your answer':a.carry?'carrying work to a colleague':a.st==='work'?(a.typing?a.task:'walking to the desk'):a.rest?'on a break':a.path.length?'stretching the legs':'free'}
+function mode(a){return a.st==='ask'?'wait':a.st==='work'&&a.typing?'work':a.path.length?'walk':''}
+function drawRoster(){AG.forEach(function(a){a.el.querySelector('.dot').className='dot '+mode(a);a.el.querySelector('em').textContent=doing(a)})}
+function mug(a,px){var c=cvs(16,16),x=c.getContext('2d');x.drawImage(a.sheet,16,5,16,16,0,0,16,16);c.style.width=c.style.height=px+'px';return c}
+var slipTimer=null;
+function closeCard(){clearInterval(slipTimer);$('veil').hidden=true;sel=null}
+function openAsk(q){var c=$('card'),a=AB[q.who],head='<button class="btn x" data-close aria-label="Close">x</button><span class="cap">'+esc(a.name)+' · '+esc(a.role)+' · needs you</span><h2>'+esc(q.title)+'</h2><p>'+esc(q.body)+'</p>';
+  c.q=q;$('veil').hidden=false;
+  if(q.kind==='plain')c.innerHTML=head+'<div class="acts">'+q.answers.map(function(t,i){return'<button class="btn'+(i?'':' amber')+'" data-ans="'+i+'">'+esc(t)+'</button>'}).join('')+'</div>';
+  else c.innerHTML=head+'<div class="acts"><button class="btn amber" data-slip>Allow, up to $'+q.cost.toFixed(2)+'</button><button class="btn" data-no>Not now</button></div>';
+  c.querySelector('.acts .btn').focus()}
+function openSlip(q){var c=$('card'),left=120;
+  c.innerHTML='<button class="btn x" data-close aria-label="Close">x</button><span class="cap">A guarded yes · second click</span><h2>Check the slip, then confirm</h2>'+
+   '<div class="slip"><dl><dt>Act</dt><dd>'+esc(q.act)+'</dd><dt>What</dt><dd>'+esc(q.what)+'</dd><dt>For</dt><dd>'+esc(AB[q.who].name)+'</dd><dt>Ceiling</dt><dd>$'+q.cost.toFixed(2)+'</dd><dt>Good for</dt><dd id="slk">2:00</dd></dl></div>'+
+   '<p>This yes covers this one act and nothing else. It runs out by itself.</p><div class="acts"><button class="btn amber" data-confirm>Confirm</button><button class="btn" data-no>Cancel</button></div>';
+  clearInterval(slipTimer);slipTimer=setInterval(function(){left--;var k=$('slk');if(!k){clearInterval(slipTimer);return}k.textContent=((left/60)|0)+':'+('0'+left%60).slice(-2);
+    if(left<=0){clearInterval(slipTimer);var b=c.querySelector('[data-confirm]');b.disabled=true;b.textContent='This slip ran out';k.textContent='0:00'}},1000);
+  c.querySelector('[data-confirm]').focus()}
+function openAgent(a){sel=a;var c=$('card');c.q=null;$('veil').hidden=false;
+  c.innerHTML='<button class="btn x" data-close aria-label="Close">x</button><div class="who"><span id="mugbig"></span><div><span class="cap">'+esc(a.role)+'</span><h2>'+esc(a.name)+'</h2></div></div>'+
+   '<div class="line"><dl><dt>Now</dt><dd>'+esc(doing(a))+'</dd><dt>Cost today</dt><dd>$'+a.spent.toFixed(2)+'</dd></dl></div>'+
+   '<span class="cap">'+esc(a.name)+'\'s line of work today</span><div class="flow"><div><b>'+a.waiting+'</b><span>waiting</span></div><div><b>'+(a.st==='work'?1:0)+'</b><span>at the desk</span></div><div><b>'+a.checked+'</b><span>checked</span></div><div><b>'+a.done+'</b><span>done</span></div></div>'+
+   '<div class="acts"><button class="btn amber" data-follow>Follow '+esc(a.name)+'</button>'+(a.st==='ask'?'<button class="btn" data-open>Answer the question</button>':'')+'</div>';
+  $('mugbig').appendChild(mug(a,64));c.querySelector('[data-follow]').focus()}
+function drawDrawer(){var d=$('drawer'),h='<button class="btn" data-shut style="float:right">Close</button><span class="cap">Under the hood</span><h2 style="margin:4px 0">The town, in the open</h2>'+
+  '<div class="tabs" role="tablist">'+[['day','The day'],['runs','Every run'],['try','Try a bad day']].map(function(t){return'<button class="btn" role="tab" aria-selected="'+(tab===t[0])+'" data-tab="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+  if(tab==='day')h+='<ul class="log">'+S.log.map(function(l){return'<li><time>'+l.t+'</time><span>'+esc(l.text)+'</span><span></span></li>'}).join('')+'</ul>';
+  else if(tab==='runs')h+=(S.runs.length?'<ul class="log">'+S.runs.map(function(r){return'<li><time>'+r.t+'</time><span>'+esc(AB[r.who].name)+' · '+esc(r.job)+' · '+r.out+'</span><em>$'+r.cost.toFixed(2)+'</em></li>'}).join('')+'</ul>':'<p style="color:var(--mute)">No run has finished yet today.</p>');
+  else h+='<p style="color:var(--mute)">Two things that can go wrong, shown the way the app would show them.</p><div class="acts"><button class="btn" data-try="purse">Use up the purse</button><button class="btn" data-try="line">Drop the line</button></div>';
+  d.innerHTML=h}
+
+/* ---------- pointing and clicking ---------- */
+function look(x,y,z,follow){cam.zoomed=true;cam.tx=x;cam.ty=y;cam.tz=z;cam.follow=follow||null;$('whole').hidden=false}
+function whole(){cam.zoomed=false;cam.follow=null;cam.tx=W/2;cam.ty=H/2;cam.tz=fitZ;$('whole').hidden=true}
+cv.addEventListener('click',function(e){var b=cv.getBoundingClientRect(),wx=(e.clientX-b.left-vw/2)/cam.z+cam.x,wy=(e.clientY-b.top-vh/2)/cam.z+cam.y;
+  for(var i=0;i<AG.length;i++){var a=AG[i];if(Math.abs(wx-a.x)<10&&wy>a.y-40&&wy<a.y+22){if(a.st==='ask'){var q=S.asks.filter(function(x){return x.who===a.id})[0];if(q){openAsk(q);return}}openAgent(a);return}}
+  var c=Math.floor(wx/T),r=Math.floor(wy/T),t=isFloor(c,r)?tile[r*COLS+c]-2:-1;if(t<0){whole();return}
+  var m=ROOMS[t],w=(m.x1-m.x0+3)*T,h=(m.y1-m.y0+5)*T;look((m.x0+m.x1+1)*T/2,(m.y0+m.y1)*T/2,Math.min(vw/w,vh/h,fitZ*3))});
+document.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;var c=$('card'),q=c.q,d=t.dataset;
+  if('ask' in d){openAsk(S.asks[+d.ask])}
+  else if('close' in d){closeCard()}
+  else if('ans' in d&&q){closeCard();settle(q,AB[q.who].name+' heard you: "'+q.answers[+d.ans]+'".')}
+  else if('slip' in d&&q){openSlip(q)}
+  else if('no' in d&&q){closeCard();settle(q,AB[q.who].name+' parked it. Nothing was spent.')}
+  else if('confirm' in d&&q){closeCard();var a=AB[q.who];settle(q,'You allowed it: '+q.what+', up to $'+q.cost.toFixed(2)+'.');work(a,q.what,9,q.cost)}
+  else if('follow' in d&&sel){var a2=sel;$('veil').hidden=true;look(a2.x,a2.y,fitZ*2.4,a2)}
+  else if('open' in d&&sel){var q2=S.asks.filter(function(x){return x.who===sel.id})[0];sel=null;if(q2)openAsk(q2)}
+  else if('chip' in d){openAgent(AB[d.chip])}
+  else if('shut' in d){$('drawer').hidden=true}
+  else if('tab' in d){tab=d.tab;drawDrawer()}
+  else if('try' in d){$('drawer').hidden=true;if(d.try==='purse'){S.spent=S.cap;drawPurse();dormant('purse')}else dormant('line')}
+  else if('newday' in d||'live' in d){wake()}
+  else if(t.id==='hood'){$('drawer').hidden=false;drawDrawer()}
+  else if(t.id==='whole'){sel=null;whole()}});
+$('veil').addEventListener('click',function(e){if(e.target===$('veil'))closeCard()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!$('veil').hidden)closeCard();else if(!$('drawer').hidden)$('drawer').hidden=true;else{sel=null;whole()}}});
+$('talk').addEventListener('submit',function(e){e.preventDefault();var v=$('proj').value.trim();if(!v||S.paused)return;$('proj').value='';
+  S.mission={name:v,done:0,total:3};drawMission();var a=AB.douglas;say('douglas','Douglas has your project "'+v+'" and is splitting it into jobs.');
+  if(a.st==='ask')return;a.force=true;a.check=false;work(a,'planning: '+v,5)});
+
+/* ---------- start ---------- */
+var jobs=[load('wall',ART.wall),load('pet',ART.pets.claudio)];
+ART.floors.forEach(function(s,i){jobs.push(load('floor'+i,s))});
+Object.keys(ART.furn).forEach(function(k){jobs.push(load('f/'+k,ART.furn[k].src))});
+Object.keys(ART.chr).forEach(function(k){jobs.push(load('chr/'+k,ART.chr[k]))});
+Promise.all(jobs).then(function(){
+  build();
+  AG.forEach(function(a,i){AB[a.id]=a;var s=WORK[a.id];a.sheet=sheet(CAST[a.id],false);a.sheetB=sheet(CAST[a.id],true);a.sheetL=flipped(a.sheet);a.sheetBL=flipped(a.sheetB);
+    put(a,s.c,s.r);a.dir=1;a.sit=true;a.path=[];a.t=i*.7;a.st='idle';a.lock=false;a.typing=false;a.task='';a.carry=false;a.bubble=null;a.rest=null;a.aim=null;a.blink=0;a.blinkAt=1+Math.random()*4;a.waiting=(i*3)%4;a.checked=1+(i%3);a.done=2+((i*5)%4);a.check=false});
+  put(PET,PET.c,PET.r);
+  $('roster').innerHTML=AG.map(function(a){return'<button class="chip" data-chip="'+a.id+'"><div><b>'+a.name+'</b><span><i class="dot"></i><em></em></span></div></button>'}).join('');
+  AG.forEach(function(a){a.el=$('roster').querySelector('[data-chip="'+a.id+'"]');a.el.insertBefore(mug(a,32),a.el.firstChild)});
+  drawPurse();drawMission();drawNeeds();drawRoster();size();window.addEventListener('resize',size);
+  $('loading').hidden=true;
+  say('douglas','Good afternoon. Three of us are at the desks, and nothing needs you yet.');
+  work(AB.nigel,'writing the sign-up check',8);work(AB.prudence,'laying out Thursday',11);work(AB.douglas,'reading what came back',6);wander(AB.pippa);
+  setInterval(step,3000);setInterval(drawRoster,500);requestAnimationFrame(loop);
+  window.__town={S:S,AG:AG,cam:cam,step:step};
+}).catch(function(err){$('loading').textContent='The town could not open: '+err.message;if(window.console)console.error(err)});
+})();
+</script>

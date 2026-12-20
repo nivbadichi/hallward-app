@@ -1,0 +1,30 @@
+[
+  {
+    "id": "town-hall",
+    "budget_per_day": null
+  },
+  {
+    "id": "planning",
+    "budget_per_day": null
+  },
+  {
+    "id": "code",
+    "budget_per_day": null
+  },
+  {
+    "id": "money",
+    "budget_per_day": null
+  },
+  {
+    "id": "people",
+    "budget_per_day": null
+  },
+  {
+    "id": "risk",
+    "budget_per_day": null
+  },
+  {
+    "id": "learning",
+    "budget_per_day": null
+  }
+]

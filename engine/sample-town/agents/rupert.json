@@ -1,0 +1,85 @@
+{
+  "id": "rupert",
+  "name": "Rupert",
+  "description": "Money. Give him budgets, costs, business cases, pricing, scoring an idea, and what the town itself costs.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Money, business cases, the town's own cost",
+  "goal": "Every plan states its cost and its return before it is approved",
+  "district": "money",
+  "reports_to": "douglas",
+  "checks_for": [
+    "cost"
+  ],
+  "persona": "personas/rupert.md",
+  "instructions": "instructions/rupert.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search",
+    "write_files"
+  ],
+  "skills": [
+    "pnl-tracker",
+    "idea-scorecard",
+    "unit-economics",
+    "monthly-budget",
+    "anthropic-skills:deep-research",
+    "anthropic-skills:xlsx",
+    "data:analyze"
+  ],
+  "apps": {
+    "mail": {
+      "read": true,
+      "write": false
+    },
+    "sheets": {
+      "read": true,
+      "write": true
+    },
+    "files": {
+      "read": true,
+      "write": true
+    }
+  },
+  "max_level": "tell",
+  "job_kinds": [
+    "score_idea",
+    "project_pnl",
+    "unit_economics",
+    "monthly_budget",
+    "town_cost_report",
+    "check_cost",
+    "research"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:money",
+    "agent:rupert",
+    "project"
+  ],
+  "writes": [
+    "agent:rupert",
+    "project"
+  ],
+  "hands_to": [
+    "douglas",
+    "prudence",
+    "nigel",
+    "pippa"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "spend_against_budget",
+    "every_idea_scored",
+    "monthly_cost_report_on_time"
+  ]
+}

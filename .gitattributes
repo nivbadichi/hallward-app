@@ -1,0 +1,7 @@
+# Files that run on Linux keep Linux line ends on every machine.
+*.sh text eol=lf
+*.Dockerfile text eol=lf
+.dockerignore text eol=lf
+# Programs started by their first line (#!) break on Linux with Windows line ends.
+# The stored expected agent files are compared byte for byte: Linux line ends on every machine.
+engine/test/expected/** text eol=lf

@@ -1,0 +1,75 @@
+{
+  "id": "ambrose",
+  "name": "Ambrose",
+  "description": "Learning. Give him course material, explanations, practice questions, exam plans, research, and checking whether a fact is true.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Learning: studies, research, whether the facts are true",
+  "goal": "The owner understands, and nothing false passes as a fact",
+  "district": "learning",
+  "reports_to": "douglas",
+  "checks_for": [
+    "facts"
+  ],
+  "persona": "personas/ambrose.md",
+  "instructions": "instructions/ambrose.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search",
+    "write_files"
+  ],
+  "skills": [
+    "anthropic-skills:deep-research",
+    "anthropic-skills:pdf",
+    "anthropic-skills:pptx",
+    "agent-reach"
+  ],
+  "apps": {
+    "files": {
+      "read": true,
+      "write": false
+    },
+    "mail": {
+      "read": true,
+      "write": false
+    }
+  },
+  "max_level": "tell",
+  "job_kinds": [
+    "explain",
+    "quiz",
+    "study_plan",
+    "map_course",
+    "check_facts",
+    "research"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:learning",
+    "agent:ambrose",
+    "project"
+  ],
+  "writes": [
+    "agent:ambrose",
+    "project"
+  ],
+  "hands_to": [
+    "douglas",
+    "prudence"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "every_course_mapped",
+    "weak_spots_revisited_on_time",
+    "exam_plan_two_weeks_ahead"
+  ]
+}

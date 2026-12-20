@@ -1,0 +1,97 @@
+[
+  {
+    "from": "town-hall",
+    "to": "planning",
+    "open": true
+  },
+  {
+    "from": "town-hall",
+    "to": "code",
+    "open": true
+  },
+  {
+    "from": "town-hall",
+    "to": "money",
+    "open": true
+  },
+  {
+    "from": "town-hall",
+    "to": "people",
+    "open": true
+  },
+  {
+    "from": "town-hall",
+    "to": "risk",
+    "open": true
+  },
+  {
+    "from": "town-hall",
+    "to": "learning",
+    "open": true
+  },
+  {
+    "from": "planning",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "code",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "code",
+    "to": "people",
+    "open": true
+  },
+  {
+    "from": "code",
+    "to": "money",
+    "open": true
+  },
+  {
+    "from": "money",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "money",
+    "to": "planning",
+    "open": true
+  },
+  {
+    "from": "money",
+    "to": "code",
+    "open": true
+  },
+  {
+    "from": "money",
+    "to": "people",
+    "open": true
+  },
+  {
+    "from": "people",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "risk",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "risk",
+    "to": "code",
+    "open": true
+  },
+  {
+    "from": "learning",
+    "to": "town-hall",
+    "open": true
+  },
+  {
+    "from": "learning",
+    "to": "planning",
+    "open": true
+  }
+]

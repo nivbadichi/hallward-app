@@ -1,0 +1,57 @@
+[
+  {
+    "id": "mail-triage",
+    "source": "mail",
+    "type": "new",
+    "kind": "triage_email",
+    "agent": "prudence",
+    "district": null,
+    "pass": [
+      "id"
+    ],
+    "priority": 6,
+    "due_in_minutes": null,
+    "status": "active"
+  },
+  {
+    "id": "owner-message",
+    "source": "owner",
+    "type": "message",
+    "kind": "answer_owner",
+    "agent": null,
+    "district": "town-hall",
+    "pass": [
+      "text"
+    ],
+    "priority": 3,
+    "due_in_minutes": null,
+    "status": "active"
+  },
+  {
+    "id": "review-change",
+    "source": "code_host",
+    "type": "change_request_opened",
+    "kind": "code_review",
+    "agent": "nigel",
+    "district": null,
+    "pass": [
+      "number",
+      "branch"
+    ],
+    "priority": 4,
+    "due_in_minutes": 60,
+    "status": "active"
+  },
+  {
+    "id": "morning-brief",
+    "source": "clock",
+    "type": "morning",
+    "kind": "morning_brief",
+    "agent": "douglas",
+    "district": null,
+    "pass": [],
+    "priority": 4,
+    "due_in_minutes": 60,
+    "status": "active"
+  }
+]

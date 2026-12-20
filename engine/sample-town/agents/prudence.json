@@ -1,0 +1,80 @@
+{
+  "id": "prudence",
+  "name": "Prudence",
+  "description": "Time, tasks and documents. Give her anything about the calendar, deadlines, the to-do list, sorting mail into tasks, or finding and filing a document.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Time, tasks and documents",
+  "goal": "Nothing is late by surprise, and every plan has real dates",
+  "district": "planning",
+  "reports_to": "douglas",
+  "checks_for": [
+    "dates"
+  ],
+  "persona": "personas/prudence.md",
+  "instructions": "instructions/prudence.md",
+  "model": "strong",
+  "tools": [
+    "read",
+    "search",
+    "write_files"
+  ],
+  "skills": [
+    "weekly-plan",
+    "semester-planner",
+    "deadline-radar",
+    "inbox-triage"
+  ],
+  "apps": {
+    "mail": {
+      "read": true,
+      "write": false
+    },
+    "calendar": {
+      "read": true,
+      "write": true
+    },
+    "files": {
+      "read": true,
+      "write": true
+    }
+  },
+  "max_level": "tell",
+  "job_kinds": [
+    "triage_email",
+    "week_plan",
+    "semester_plan",
+    "deadline_check",
+    "calendar_entry",
+    "draft_reply",
+    "file_document",
+    "check_dates",
+    "research"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:planning",
+    "agent:prudence",
+    "project"
+  ],
+  "writes": [
+    "agent:prudence",
+    "project"
+  ],
+  "hands_to": [
+    "douglas"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "nothing_overdue_by_surprise",
+    "brief_data_ready_on_time"
+  ]
+}

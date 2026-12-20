@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your key</title>
+<link rel="icon" href="data:,">
+<meta name="color-scheme" content="light">
+<style>
+/* The live city-first values of the town page (app/design/arena.src.html, the city-first skin), copied as values. */
+:root{--hw-paper:#fbf6ea;--hw-well:#f0e6d1;--hw-stone:#d6c5a3;--hw-ink:#2a241c;--hw-mute:#685c49;--hw-amber:#f2b632;--hw-green:#3f7a3a;--hw-red:#9b2c22;
+  --hw-sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --hw-lift:0 1px 0 rgba(96,68,26,.10),0 4px 10px rgba(96,68,26,.12),0 14px 32px rgba(96,68,26,.14);--hw-ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--hw-paper);color:var(--hw-ink);font-family:var(--hw-sans);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+main{display:flex;flex-direction:column;gap:14px;min-height:100%;padding:24px 24px 20px}
+h1{margin:0;font-size:20px;font-weight:650;letter-spacing:.005em}
+p{margin:0;color:var(--hw-mute)}
+.row{display:flex;gap:8px;align-items:stretch}
+label{display:block;margin:6px 0;font-weight:600}
+input{flex:1;min-width:0;background:var(--hw-well);border:1px solid var(--hw-stone);padding:9px 12px;font-size:15px;letter-spacing:.02em;border-radius:0}
+:is(input,button):focus-visible{outline:2px solid #8a5a00;outline-offset:2px}
+.btn{background:var(--hw-well);border:0;box-shadow:var(--hw-lift);padding:8px 16px;cursor:pointer;font-weight:600;font-size:14px;transition:transform .12s var(--hw-ease),background-color .15s ease}
+.btn:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:#fff}.btn.go:hover{background:#f6c349}}
+.btn.go{background:var(--hw-amber);color:#241a02;font-weight:650}
+.btn[disabled]{opacity:.5;cursor:not-allowed;box-shadow:none}
+.show{background:transparent;box-shadow:none;color:var(--hw-mute);padding:8px 10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:auto}
+.kept{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:650}
+.kept i{width:10px;height:10px;background:var(--hw-green);flex:none}
+.said{min-height:1.5em;color:var(--hw-red);font-size:13px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Your key</h1>
+
+  <div id="asking" hidden>
+    <p id="intro">Paste the key you pay for yourself. It is kept in Windows's safe on this computer and is never shown again.</p>
+    <label for="field">Key</label>
+    <div class="row">
+      <input id="field" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="600" aria-describedby="intro said">
+      <button class="btn show" id="show" type="button" aria-pressed="false">Show</button>
+    </div>
+    <div class="said" id="said" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="kept" hidden>
+    <div class="kept"><i aria-hidden="true"></i><span>Key kept</span></div>
+    <p id="when" style="margin-top:6px"></p>
+    <p style="margin-top:10px">To use another key, remove this one and paste the new one.</p>
+    <div class="said" id="saidKept" role="status" aria-live="polite"></div>
+  </div>
+
+  <div id="nocore" hidden>
+    <p>This window works inside the HallWard app only.</p>
+  </div>
+
+  <div class="actions">
+    <button class="btn" id="close" type="button">Close</button>
+    <button class="btn go" id="save" type="button" hidden disabled>Save</button>
+    <button class="btn" id="remove" type="button" hidden>Remove key</button>
+    <button class="btn go" id="done" type="button" hidden>Done</button>
+  </div>
+</main>
+<script src="key.js"></script>
+</body>
+</html>

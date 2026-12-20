@@ -1,0 +1,18 @@
+{
+  "name": "Sample town",
+  "switch": "frozen",
+  "budget_per_day": null,
+  "check_subjects": [
+    "fit_to_request",
+    "dates",
+    "feasibility",
+    "cost",
+    "reception",
+    "risk",
+    "facts"
+  ],
+  "limits": {
+    "persona_max_bytes": 4096,
+    "instructions_max_bytes": 8192
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "id": "douglas",
+  "name": "Douglas",
+  "description": "The lead. Give him every new project, every message from the owner, and anything that spans more than one field or is stuck.",
+  "version": 1,
+  "status": "active",
+  "pause_reason": null,
+  "role": "Lead of the town: intake, the plan, handing out, the last check, speaking to the owner",
+  "goal": "Every project the owner hands over reaches a proven result, and he is asked only for real decisions",
+  "district": "town-hall",
+  "reports_to": null,
+  "checks_for": [
+    "fit_to_request"
+  ],
+  "persona": "personas/douglas.md",
+  "instructions": "instructions/douglas.md",
+  "model": "strongest",
+  "tools": [
+    "read",
+    "search"
+  ],
+  "skills": [
+    "capability-check",
+    "engine-check",
+    "handoff-check",
+    "find-skills"
+  ],
+  "apps": {
+    "mail": {
+      "read": true,
+      "write": false
+    },
+    "calendar": {
+      "read": true,
+      "write": false
+    },
+    "files": {
+      "read": true,
+      "write": false
+    },
+    "sheets": {
+      "read": true,
+      "write": false
+    },
+    "code_host": {
+      "read": true,
+      "write": false
+    }
+  },
+  "max_level": "ask",
+  "job_kinds": [
+    "intake",
+    "plan_project",
+    "hand_out",
+    "last_check",
+    "answer_owner",
+    "unstick",
+    "morning_brief",
+    "weekly_review",
+    "release_go"
+  ],
+  "reads": [
+    "owner",
+    "town",
+    "district:town-hall",
+    "agent:douglas",
+    "project"
+  ],
+  "writes": [
+    "agent:douglas",
+    "project",
+    "town"
+  ],
+  "hands_to": [
+    "prudence",
+    "nigel",
+    "rupert",
+    "pippa",
+    "sterling",
+    "ambrose"
+  ],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": [
+    "projects_on_their_dates",
+    "nothing_late_twice_without_reaching_owner",
+    "questions_per_week"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "id": "<id>",
+  "name": "",
+  "description": "",
+  "version": 1,
+  "status": "draft",
+  "pause_reason": null,
+  "role": "",
+  "goal": "",
+  "district": "",
+  "reports_to": "",
+  "checks_for": [],
+  "persona": "personas/<id>.md",
+  "instructions": "instructions/<id>.md",
+  "model": "strong",
+  "tools": [],
+  "skills": [],
+  "apps": {},
+  "max_level": "alone",
+  "job_kinds": [],
+  "reads": [
+    "owner",
+    "town",
+    "district:<district>",
+    "agent:<id>",
+    "project"
+  ],
+  "writes": [
+    "agent:<id>",
+    "project"
+  ],
+  "hands_to": [],
+  "limits": {
+    "max_turns": null,
+    "max_tries": 3,
+    "max_minutes": null
+  },
+  "budget_per_day": null,
+  "host": "server",
+  "measures": []
+}
