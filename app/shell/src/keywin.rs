@@ -238,7 +238,7 @@ mod tests {
         // No "we" in the app's first start: the lines that had one have an app wording.
         assert!(PAGE.contains("fsAppMode()?'Three things I never do without your yes.'"));
         assert!(PAGE.contains("app?'Welcome back. Next, a few words about you.'") && PAGE.contains("app?'Welcome back'+nm+'. Next, the house rules.'"));
-        assert!(PAGE.contains("FSOFF='Your team switches on with your first real job.'"));
+        assert!(PAGE.contains("FSOFF='Signed in to Claude? Close HallWard and open it again to switch your team on.'"));
         // The record keeps stages 5 and 6 where they stopped.
         assert!(PAGE.contains("function fsAppStage(st,same){return!same?Math.min(st,5):st>=8?8:st}"));
     }

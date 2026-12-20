@@ -1,6 +1,6 @@
 # ADR-0045: A real job runs on the person's own Claude plan
 
-**Status:** Accepted (built, switched off)
+**Status:** Accepted; switched on 2026-12-20 on the owner's yes
 **Date:** 2026-12-09
 **Deciders:** the owner ("it needs to use the users claude billing plan"), the lead, within
 [ADR-0040](0040-a-real-run-on-the-persons-own-computer.md)
@@ -129,8 +129,10 @@ What Anthropic's own pages say (read 2026-12-09; not legal advice):
    run starts one at once in the plan way; a person who is signed out sees the run fail as Claude says. The
    key way is unchanged.
 
-5. **The app's core.** `plan::switch()` (`app/shell/src/plan.rs`) is nothing in every build, beside
-   `gate::switch()`. When the plan way is on, the core first asks the Claude program for its status; only
+5. **The app's core.** `plan::switch()` (`app/shell/src/plan.rs`) names the `claude` of the path
+   (since 2026-12-20; `gate::switch()` stays nothing). The app's own plan allows stand-ins: where the three
+   sentences below would keep the team down, it starts with stand-ins instead, and no sentence asks for a
+   real run. Signing in later takes effect when HallWard is opened again. When the plan way is on, the core first asks the Claude program for its status; only
    when it is found and signed in to a Claude plan does it start the door, with `--plan`, no gatekeeper and
    none of the taken-off names. That status is given twenty seconds (`plan::START_LIMIT`; the start runs
    on the team's own thread, not the window's). Otherwise the team stays down with one of three plain
@@ -233,6 +235,6 @@ What Anthropic's own pages say (read 2026-12-09; not legal advice):
 - A run's ceiling is now often below a dollar, and a day ends at its real limit instead of one dollar
   before it.
 - The money read (`door/src/reads.js`) counts a working run's ceiling as spent until the run is recorded.
-- **When either switch names a way, the page changes in the same piece of work.** The page says "Today the town's agents are
-  stand-ins" (Getting started parts 2 and 3, and the cost tab). `plan.rs` holds a test that fails while that line is in the page
-  and `plan::switch()` or `gate::switch()` is anything but nothing.
+- **The page changed with the switch (2026-12-20).** It says both what is real (a job runs on your own Claude
+  plan when signed in) and what is not (otherwise the agents are stand-ins). A test in `plan.rs` holds both,
+  and fails if the key way is switched on.

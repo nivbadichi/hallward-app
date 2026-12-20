@@ -209,8 +209,9 @@ impl Door {
     }
 
     /// The owner's sentence for the lead. The key is the page's own name for this one sentence.
-    pub fn say(&self, key: &str, text: &str) -> Result<(u16, String), String> {
-        let body = format!("{{\"key\":{},\"text\":{}}}", json_string(key), json_string(text));
+    pub fn say(&self, key: &str, text: &str, real: bool) -> Result<(u16, String), String> {
+        let real = if real { ",\"real\":true" } else { "" };
+        let body = format!("{{\"key\":{},\"text\":{}{real}}}", json_string(key), json_string(text));
         if body.len() > BODY_MAX_BYTES {
             return Ok((413, format!("{{\"refused\":[{{\"rule\":\"too-big\",\"message\":\"a request may be at most {BODY_MAX_BYTES} bytes\"}}]}}")));
         }
@@ -536,7 +537,7 @@ mod tests {
     fn a_sentence_is_sent_as_json_whatever_its_words() {
         let (port, heard) = stand_in(b"HTTP/1.1 201 Created\r\nContent-Length: 16\r\n\r\n{\"created\":true}");
         let text = "He said \"hi\" \\ twice\n\tשלום \u{1}\u{2028}";
-        let answer = Door::new(port, TOKEN.into()).say("key-1", text).unwrap();
+        let answer = Door::new(port, TOKEN.into()).say("key-1", text, false).unwrap();
         assert_eq!(answer, (201, "{\"created\":true}".to_string()));
         let sent = heard.recv().unwrap();
         assert!(sent.starts_with("POST /sentence HTTP/1.1\r\n"));
@@ -549,7 +550,7 @@ mod tests {
     #[test]
     fn a_sentence_past_the_doors_limit_is_refused_unsent() {
         let (port, heard) = stand_in(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}");
-        let (status, said) = Door::new(port, TOKEN.into()).say("k", &"a".repeat(BODY_MAX_BYTES)).unwrap();
+        let (status, said) = Door::new(port, TOKEN.into()).say("k", &"a".repeat(BODY_MAX_BYTES), true).unwrap();
         assert_eq!(status, 413);
         assert!(said.contains("too-big"));
         assert!(heard.try_recv().is_err(), "it was sent");

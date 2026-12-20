@@ -30,6 +30,7 @@
 // channel as the token, the door's standard input, and the door says on its output whether
 // it took it.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use crate::gate;
 use crate::key::{self, Public, Signer};
 use crate::kept::{no_window, Kept};
@@ -117,6 +118,8 @@ pub struct Team {
     /// Real runs on the person's own Claude plan, the main way: nothing in any build the owner can
     /// run (plan.rs). When it is on, the key way is not used.
     plan: Option<plan::Plan>,
+    /// The door was started in the plan way and said so: the owner's sentences ask for real runs.
+    on_plan: AtomicBool,
     /// The gatekeeper that holds the person's key, kept from the moment it starts, so a key
     /// removed while the team is still starting ends it (gate.rs).
     slot: gate::Slot,
@@ -277,6 +280,7 @@ impl Team {
             safe,
             real,
             plan,
+            on_plan: AtomicBool::new(false),
             slot: gate::Slot::default(),
         });
         let starting = team.clone();
@@ -304,12 +308,19 @@ impl Team {
         // The plan way runs only on a sign-in to a Claude plan: without one a run would use
         // something else (or nothing), so the team does not start and the reason is said plainly.
         // It waits longer than the page's own status does (plan::START_LIMIT); this is on the team's own thread.
-        if let Some(on) = &self.plan {
-            match (on.status)(on, &place::real_work_place(base), plan::START_LIMIT) {
-                None => return Err(PLAN_NOT_INSTALLED.to_string()),
-                Some((false, _, _)) => return Err(PLAN_NO_ANSWER.to_string()),
-                Some((true, false, _)) => return Err(PLAN_NOT_SIGNED_IN.to_string()),
-                Some((true, true, _)) => {}
+        // A plan that allows stand-ins (the app's own) starts them instead of saying why not.
+        let mut plan = self.plan.as_ref();
+        if let Some(on) = plan {
+            let why = match (on.status)(on, &place::real_work_place(base), plan::START_LIMIT) {
+                None => Some(PLAN_NOT_INSTALLED),
+                Some((false, _, _)) => Some(PLAN_NO_ANSWER),
+                Some((true, false, _)) => Some(PLAN_NOT_SIGNED_IN),
+                Some((true, true, _)) => None,
+            };
+            match why {
+                Some(_) if on.or_stand_ins => plan = None,
+                Some(why) => return Err(why.to_string()),
+                None => {}
             }
         }
         if !cfg!(windows) {
@@ -345,13 +356,13 @@ impl Team {
 
         // The plan way (plan.rs): no gatekeeper and no key; the door is told to run on the person's
         // own Claude plan, through the Claude program he signed in to himself. The safe is not read.
-        let plan_work = match &self.plan {
+        let plan_work = match plan {
             Some(_) => Some(place::real_work_folder(base).map_err(|e| format!("The folder for real runs could not be made ({e})."))?),
             None => None,
         };
 
         let mut command = node(&home);
-        match (&self.plan, &plan_work) {
+        match (plan, &plan_work) {
             (Some(on), Some(work)) => {
                 // No key, sign-in or switch to another provider reaches the door, whatever its case.
                 plan::strip(&mut command);
@@ -415,9 +426,10 @@ impl Team {
         };
 
         // In the plan way the team is up only once the door says it runs that way.
-        if self.plan.is_some() && way_said.recv_timeout(Duration::from_secs(10)).is_err() {
+        if plan.is_some() && way_said.recv_timeout(Duration::from_secs(10)).is_err() {
             return Err(PLAN_NOT_TAKEN.to_string());
         }
+        self.on_plan.store(plan.is_some(), Ordering::SeqCst);
 
         // Tell the door where the gatekeeper is, on the same private channel as the token. The team
         // is up only when the door says it took it; otherwise everything ends with `kept`.
@@ -527,7 +539,7 @@ impl Team {
 
     /// Operation 2 of 6: the owner's sentence for the lead.
     pub fn say(&self, key: &str, text: &str) -> Result<(u16, String), String> {
-        self.door()?.say(key, text)
+        self.door()?.say(key, text, self.real_runs_on())
     }
 
     /// Operation 3 of 6: opens the line of changes, or says it is open. The page then hears
@@ -583,10 +595,10 @@ impl Team {
 
     /// Whether real runs are on, the plan way: the team is up and the door said it runs on the person's
     /// own Claude plan (the team is up in the plan way only after it said so). False for a team that is
-    /// starting or down, and in every build the owner can run, where nothing switches the plan way on.
+    /// starting or down, and on a computer where the team started with stand-ins.
     /// The page reads it to say "Your team is on" only when that is true.
     pub fn real_runs_on(&self) -> bool {
-        self.plan.is_some() && matches!(*self.state.lock().unwrap(), State::Up(_))
+        self.on_plan.load(Ordering::SeqCst) && matches!(*self.state.lock().unwrap(), State::Up(_))
     }
 
     /// The person removed the key: the gatekeeper that holds it is told to end, the way it was built
@@ -660,6 +672,7 @@ mod tests {
             safe: Arc::new(Tripwire::default()),
             real: None,
             plan: None,
+            on_plan: AtomicBool::new(false),
             slot: gate::Slot::default(),
         };
         assert!(team.slot.store(gate::Gate::stand_in()));
@@ -680,6 +693,7 @@ mod tests {
             handed: Mutex::new(None),
             safe: Arc::new(Tripwire::default()),
             real: None,
+            on_plan: AtomicBool::new(plan.is_some()),
             plan,
             slot: gate::Slot::default(),
         })
@@ -753,7 +767,7 @@ mod tests {
         let into = heard.clone();
         let tell: Tell = Arc::new(move |kind, _, words| into.lock().unwrap().push(format!("{kind}: {words}")));
         let nowhere = std::env::temp_dir().join("hallward-shell-test-no-team-here").join("hallward.exe");
-        let team = Team::start(tell, nowhere, std::env::temp_dir().join("hallward-shell-test-no-team-here"), Arc::new(Tripwire::default()));
+        let team = Team::start_with(tell, nowhere, std::env::temp_dir().join("hallward-shell-test-no-team-here"), Arc::new(key::Own::new()), Arc::new(Tripwire::default()), None, None);
         let said = team.read("town").unwrap_err();
         assert!(said.contains("not found") || said.contains("Windows only"), "{said}");
         assert!(team.say("k", "hello").is_err());
@@ -1107,6 +1121,21 @@ mod tests {
         assert_eq!(PLAN_NOT_INSTALLED, "Claude is not installed on this computer. Install Claude, sign in to your Claude plan, then open HallWard again.");
         assert!(!team.gatekeeper_holds_key());
         assert_eq!(safe.touched(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn with_stand_ins_allowed_no_sign_in_is_no_reason_not_to_start() {
+        let nowhere = std::env::temp_dir().join("hallward-shell-test-stand-ins-without-a-plan");
+        let tell: Tell = Arc::new(|_, _, _| {});
+        let mut plan = plan::Plan::new("claude");
+        plan.or_stand_ins = true;
+        plan.status = |_, _, _| None;
+        let team = Team::start_with(tell, nowhere.join("hallward.exe"), nowhere, Arc::new(key::Own::new()), Arc::new(Tripwire::default()), None, Some(plan));
+        // It goes on past the sign-in, and stops only where this folder has no team's files.
+        let why = team.read("town").unwrap_err();
+        assert_ne!(why, PLAN_NOT_INSTALLED);
+        assert!(!team.real_runs_on());
     }
 
     /// The limit the plan way's start asked its status with, in milliseconds (the seam is a plain
