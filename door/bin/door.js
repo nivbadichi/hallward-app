@@ -47,7 +47,7 @@ const GATE_LINE = 'HALLWARD_GATEKEEPER=';
 const GATE_WORD = 'gatekeeper';
 const GATE_SHAPE = /^gatekeeper (http:\/\/127\.0\.0\.1:[0-9]{1,5}) ([A-Za-z0-9_-]+)$/;
 const PORT_LINE = 'HALLWARD_DOOR_PORT=';
-const KEY_LINE = 'HALLWARD_OWNER_KEY=';
+const KEY_LINE = 'HALLWARD_OWNER_KEY='; // gitleaks:allow (the label of a line, not a key)
 const TOKEN_LINE_MAX = 1024;
 const LINE_MAX = 2048;
 const OWNER_KEY_WORD = 'owner-key';
