@@ -562,6 +562,10 @@ html.hw-first #cv{transition:filter .9s ease}
 .hw-day.fs-rise{animation:hwfade .3s ease backwards}
 @keyframes fsrise{from{opacity:0;transform:translateY(8px)}}
 @media (prefers-reduced-motion:reduce){.fs-pl .hw-s{transition:none}.fs-wt .hw-s{animation:none}.hw-tool.fs-rise,.hw-day.fs-rise{animation:none}.fs-stp button{transition:none}}
+/* an agent's answer on a job's page (mdHtml) */
+.md{max-height:40vh;overflow:auto;overflow-wrap:anywhere}.md>*{margin:0 0 8px;text-align:start}.md h3{font-size:14px}.md ul,.md ol{padding-inline-start:20px}
+.md-t{overflow-x:auto}.md table{border-collapse:collapse;width:100%}.md th,.md td{border:1px solid rgba(43,36,29,.25);padding:3px 6px;text-align:start;vertical-align:top}
+.md pre{overflow-x:auto;background:rgba(43,36,29,.07);padding:6px}
 /* ---------- door mode (2026-12-08): the same screen, its data read from the door; only behind #door=...&token=... ---------- */
 html.dm-wait .hw-tools,html.dm-wait .hw-day{display:none!important}
 html.hw-door .hw-demo{max-width:min(46vw,360px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -9683,13 +9687,31 @@ if(DM&&DM.app){
     else if(e.key==='Enter'){e.preventDefault();dmLimSet()}})}
 /* what the tools show in door mode: the door's jobs, questions and changes; its money; its agents */
 function dmKV(k,v){return'<li class="hw-li dm-kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></li>'}
+/* an agent's answer, shown with its headings, lists, tables, bold and code. Everything is escaped first and only those
+   marks become elements: no link, no picture, no tag of the text's own. Each block takes its own direction (Hebrew). */
+function mdHtml(text){
+  function inl(t){return esc(t).replace(/`([^`]+)`/g,'<code dir="ltr">$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')}
+  function cells(l){return l.trim().replace(/^\||\|$/g,'').split('|').map(function(c){return c.trim()})}
+  var L=String(text).replace(/\r/g,'').split('\n'),h='',i=0,m,tag,items,rows,buf;
+  while(i<L.length){var l=L[i];
+    if(!l.trim()){i++;continue}
+    if(/^\s*```/.test(l)){buf=[];for(i++;i<L.length&&!/^\s*```/.test(L[i]);i++)buf.push(L[i]);i++;h+='<pre dir="ltr">'+esc(buf.join('\n'))+'</pre>';continue}
+    if(m=/^\s*#{1,6}\s+(.*)$/.exec(l)){h+='<h3 dir="auto">'+inl(m[1])+'</h3>';i++;continue}
+    if(/^\s*\|/.test(l)&&/^\s*\|?\s*:?-{2,}/.test(L[i+1]||'')){rows=[cells(l)];for(i+=2;i<L.length&&/^\s*\|/.test(L[i]);i++)rows.push(cells(L[i]));
+      h+='<div class="md-t"><table dir="'+(/^[^A-Za-z\u0590-\u05FF]*[\u0590-\u05FF]/.test(rows.join(' '))?'rtl':'ltr')+'">'+rows.map(function(r,n){var c=n?'td':'th';return'<tr>'+r.map(function(x){return'<'+c+' dir="auto">'+inl(x)+'</'+c+'>'}).join('')+'</tr>'}).join('')+'</table></div>';continue}
+    if(m=/^\s*([-*]|\d+[.)])\s+/.exec(l)){tag=/\d/.test(m[1])?'ol':'ul';items=[];
+      while(i<L.length&&(m=/^\s*([-*]|\d+[.)])\s+(.*)$/.exec(L[i]))&&(/\d/.test(m[1])?'ol':'ul')===tag){items.push(m[2]);i++}
+      h+='<'+tag+' dir="auto">'+items.map(function(x){return'<li dir="auto">'+inl(x)+'</li>'}).join('')+'</'+tag+'>';continue}
+    buf=[l];for(i++;i<L.length&&L[i].trim()&&!/^\s*(```|#{1,6}\s|\||[-*]\s|\d+[.)]\s)/.test(L[i]);i++)buf.push(L[i]);
+    h+='<p dir="auto">'+buf.map(inl).join('<br>')+'</p>'}
+  return h}
 function dmToolHtml(k){var o=HW.open,d=DM.data||{},J=dmJobs(),h;
   if(k==='projects'&&o.sub!=null){var j=J.filter(function(x){return x.id===o.sub.p})[0];if(!j){o.sub=null;return dmToolHtml(k)}
     var R=dmList(d.runs,'runs').filter(function(r){return r.job===j.id}),e=dmTxt(j.error,240);
     return'<div class="hw-h"><button class="hw-back" type="button" data-hw-back aria-label="Back">'+hwSvg('back')+'</button><h2 id="hw-pt">Job '+esc(j.id)+'</h2>'+hwX()+'</div>'+
       '<ul class="hw-ul">'+dmKV('Status',dmWord(j.status))+dmKV('Kind',kw(j.kind))+dmKV('Agent',an(j.agent))+dmKV('Made',tm(j.created))+(dmT(j.finished)?dmKV('Done',tm(j.finished)):'')+
       (typeof j.attempts==='number'?dmKV('Tries',j.attempts+(typeof j.max_attempts==='number'?' of '+j.max_attempts:'')):'')+(e?dmKV('Error',e):'')+'</ul>'+
-      (j.result&&typeof j.result.text==='string'?'<p class="hw-sub">Answer</p><p style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto">'+esc(j.result.text.slice(0,4000))+'</p>':'')+
+      (j.result&&typeof j.result.text==='string'?'<p class="hw-sub">Answer</p><div class="md" tabindex="0">'+mdHtml(j.result.text.slice(0,4000))+'</div>':'')+
       (R.length?'<p class="hw-sub">Runs</p><ul class="hw-ul">'+R.map(function(r){var s=r.outcome==null?'work':r.outcome==='failed'?'stop':'done';
         return'<li class="hw-li">'+hwSign(s)+'<b>'+esc('Try '+(r.attempt!=null?r.attempt:''))+'</b><span>'+esc((r.outcome==null?'Running':DMRUN[r.outcome]||kw(r.outcome))+' · '+dmM(r.cost_usd))+'</span></li>'}).join('')+'</ul>':'')}
   h='<div class="hw-h"><h2 id="hw-pt">'+uc(k)+'</h2>'+hwX()+'</div>';
