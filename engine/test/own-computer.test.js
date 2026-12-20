@@ -411,6 +411,10 @@ test('H8/M1: a run is started with the look, a deny list of Claude\'s own, and n
   assert.ok(args.includes('--setting-sources='), 'no settings source is loaded');
   assert.ok(args.includes('--strict-mcp-config'), 'no outside server is loaded');
   assert.ok(args.includes('--disable-slash-commands'), 'no skill or command is loaded');
+  const handed = Object.values(JSON.parse(args[args.indexOf('--agents') + 1]));
+  assert.equal(handed.length, 1, 'the agent of this run, and no other');
+  assert.deepEqual(handed[0].tools, s.calls()[0].tools, 'with the tools the run is allowed');
+  assert.equal(args.includes('--max-turns'), handed[0].maxTurns !== undefined, 'a number of steps is also said on the command');
   assert.ok(args.indexOf('--setting-sources=') < args.indexOf('--allowedTools') && args.indexOf('--strict-mcp-config') < args.indexOf('--allowedTools'));
   const settings = JSON.parse(args[args.indexOf('--settings') + 1]);
   assert.equal(settings.hooks.PreToolUse[0].hooks[0].timeout, 30);

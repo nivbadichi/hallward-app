@@ -292,6 +292,17 @@ function projectUser(workDir, folder, first) {
   return first + 1 + at;
 }
 
+// A compiled agent file as the object Claude's --agents takes: its words after the header, and the
+// header's tools, model and number of steps.
+function definitionOf(compiled, description) {
+  const [, head, prompt] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(compiled);
+  const line = (name) => (new RegExp(`^${name}: (.+)$`, 'm').exec(head) || [])[1];
+  const made = { description, prompt: prompt.trim(), tools: line('tools').split(', ') };
+  if (line('model')) made.model = line('model');
+  if (line('maxTurns')) made.maxTurns = Number(line('maxTurns'));
+  return made;
+}
+
 // guarded: the places a run must not be able to read, as [{ path, what }]. With any named, the
 // body starts nothing unless the run's user is walled off from every one of them.
 // runAs: { uid, gid, home }: the user a run is started as. Without it a run is the engine's own
@@ -393,7 +404,7 @@ function createClaudeBody({
   };
 
   // One process. Resolves { ok, text, sessionId, cost, turns, why }.
-  function runOnce(prompt, { agent, tools, cwd, resume, signal, maxUsd = null, who, hook = null }) {
+  function runOnce(prompt, { agent, tools, cwd, resume, signal, maxUsd = null, who, hook = null, definition = null, maxTurns = null }) {
     return new Promise((resolve) => {
       // The worker stopped this run before it began (its own limit, docs/adr/0023): start nothing.
       if (signal && signal.aborted) { resolve({ ok: false, cost: null, spawned: false, why: 'the worker stopped the run' }); return; }
@@ -401,6 +412,9 @@ function createClaudeBody({
       // The ceiling on what this run may cost: Claude itself stops at it (docs/adr/0031). It goes
       // before the list of tools, which takes every word after it.
       if (maxUsd !== null) args.unshift('--max-budget-usd', String(maxUsd));
+      // Claude does not hold an agent's own maxTurns for the agent of the session, so the number of
+      // steps is also said on the command.
+      if (maxTurns !== null) args.unshift('--max-turns', String(maxTurns));
       // On the person's own computer, the look before every act (act-hook.js) goes in as a setting
       // of this one run, also before the list of tools.
       // Alongside it: a deny list of Claude's own (a second layer that does not need the look to
@@ -412,6 +426,9 @@ function createClaudeBody({
       if (hook !== null) {
         const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: hook.command, timeout: 30 }] }] }, permissions: { deny: denyRules({ configDir: claudeConfigDir }) } };
         args.unshift('--settings', JSON.stringify(settings), '--setting-sources=', '--strict-mcp-config', '--disable-slash-commands');
+        // With no settings loaded Claude does not read the agent file in the folder either ("--agent
+        // 'douglas' not found"), so the same agent is handed to it in the words of the command itself.
+        if (definition !== null) args.unshift('--agents', JSON.stringify(definition));
       }
       if (resume) args.push('--resume', resume);
       const plan = startPlan(bin, args);
@@ -552,8 +569,9 @@ function createClaudeBody({
       fs.mkdirSync(briefs, { recursive: true });
       fs.writeFileSync(path.join(briefs, `job-${call.job.id}-${call.job.kind}-for-${call.agent.id}.json`), `${JSON.stringify(call.job.payload, null, 2)}\n`);
     }
-    fs.writeFileSync(path.join(agentsDir, fileNameFor(call.agent.id)),
-      compileRecord({ ...call.agent.record, tools: call.tools, limits: { ...call.agent.record.limits, max_turns: maxTurns } }, call.agent.persona, call.agent.instructions));
+    const compiled = compileRecord({ ...call.agent.record, tools: call.tools, limits: { ...call.agent.record.limits, max_turns: maxTurns } }, call.agent.persona, call.agent.instructions);
+    fs.writeFileSync(path.join(agentsDir, fileNameFor(call.agent.id)), compiled);
+    const definition = ownComputer === null ? null : { [call.agent.id]: definitionOf(compiled, call.agent.record.description) };
 
     const { signal } = call;
     // The run's own folder, and only that, is handed to the user the run is started as.
@@ -572,7 +590,7 @@ function createClaudeBody({
     // (stopped, timed out, crashed, no price in its answer), the whole ceiling of the run. A process
     // that was never started costs nothing. Outside the person's own computer a second process (the retry) is a new run and a new ceiling; on it there is none.
     const charged = (ran) => (ran.spawned === false ? 0 : (typeof ran.cost === 'number' ? ran.cost : maxUsd));
-    let run = await runOnce(jobCard(call), { agent: call.agent.id, tools, cwd, signal, maxUsd, who, hook });
+    let run = await runOnce(jobCard(call), { agent: call.agent.id, tools, cwd, signal, maxUsd, who, hook, definition, maxTurns });
     if (meter) meter.charge += charged(run);
     let cost = run.cost;
     // On the person's own computer there is no second try of its own: it would be a second process with a second
@@ -580,7 +598,7 @@ function createClaudeBody({
     if (ownComputer === null && run.ok && run.sessionId && looksLikeColdStart(run.text)) {
       log('connector cold start suspected, retrying once');
       await sleep(retryDelayMs);
-      const again = await runOnce(RETRY_PROMPT, { agent: call.agent.id, tools, cwd, resume: run.sessionId, signal, maxUsd, who, hook });
+      const again = await runOnce(RETRY_PROMPT, { agent: call.agent.id, tools, cwd, resume: run.sessionId, signal, maxUsd, who, hook, definition, maxTurns });
       if (meter) meter.charge += charged(again);
       // A resumed run reports the whole conversation's cost, the first part included.
       if (again.cost !== null) cost = again.cost;
