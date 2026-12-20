@@ -34,6 +34,12 @@ process.stdin.on('data', (data) => { prompt += data; }).on('end', () => {
   const agent = after('--agent');
   let agentFile = null;
   try { agentFile = fs.readFileSync(path.join(process.cwd(), '.claude', 'agents', `${agent}.md`), 'utf8'); } catch { /* none */ }
+  // As the real program does: with no setting sources loaded, the agent file in the folder is not
+  // read, and the agent must have come with --agents.
+  if (args.includes('--setting-sources=') && !Object.hasOwn(JSON.parse(after('--agents') || '{}'), agent)) {
+    process.stderr.write(`--agent '${agent}' not found`);
+    process.exit(1);
+  }
   fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, `${JSON.stringify({
     args, agent, tools, resume: after('--resume'), mode: after('--permission-mode'), format: after('--output-format'),
     prompt, cwd: process.cwd(), agentFile, nonblocking: process.env.MCP_CONNECTION_NONBLOCKING,
