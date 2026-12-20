@@ -143,7 +143,7 @@ function jobCard(call) {
     '-----',
     'Do the job as your instructions say. In your last message say what you did and what you checked.',
     // Said on the job and not only in a persona, so it holds for a town made before this line.
-    'Write your last message, all of it, in the language the owner wrote in (Hebrew words get a Hebrew answer), even where your character says you speak English; names, code and technical terms stay as they are, and so does anything the owner asked for in another language. The HAND-OVERS: and NOTES-TO-KEEP: lines and their JSON stay exactly as described below. When you hand work on, say in its payload which language that is. With no words of the owner\'s to go by, write in English.',
+    'Write your last message, all of it, in the language the owner wrote in (Hebrew words get a Hebrew answer), even where your character says you speak English; names, code and technical terms stay as they are, and so does anything the owner asked for in another language. A line this card asks you to end with keeps its opening word and its JSON keys exactly as written, in English. When you hand work on, say in its payload which language that is. With no words of the owner\'s to go by, write in English.',
   );
   if (colleagues.length) {
     lines.push(
