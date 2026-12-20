@@ -6,6 +6,10 @@ A small town of seven agents that works for one person. You tell the lead what y
 
 > **Early.** The Windows app runs, starts its team and walks you through getting started. Real work by Claude is built but not yet switched on: today the team answers with stand-ins and nothing is spent.
 
+## Download
+
+[HallWard for Windows](https://github.com/nivbadichi/hallward-app/releases/latest). One installer, nothing else needed. It is not signed, so Windows may warn about an unknown publisher: choose More info, then Run anyway.
+
 ## What is here
 
 | Folder | What it is |
