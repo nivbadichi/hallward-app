@@ -1,0 +1,16 @@
+# Local checks before each commit. Install once:  uv tool install pre-commit  then  pre-commit install
+# The tools are the ones on the machine (gitleaks, semgrep): nothing is fetched at commit time except semgrep's public rules.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secrets in the staged change)
+        entry: gitleaks protect --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+      - id: semgrep
+        name: semgrep (JavaScript and Node rules)
+        entry: semgrep scan --config p/javascript --config p/nodejs --metrics=off --quiet --error
+        language: system
+        types_or: [javascript]
+        exclude: '^(app/design/vendor/|.*/node_modules/)'
