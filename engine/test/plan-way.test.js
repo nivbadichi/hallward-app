@@ -344,7 +344,8 @@ for (const way of ['plan', 'key']) {
     assert.equal(job().status, 'waiting_budget');
     assert.equal(job().attempts, 0, 'the try was given back');
     // Later on day 1 money comes back (the owner raises the purses): the job still does not start today.
-    must(operateOn(place, 'budget', { scope: 'district', id: 'planning', amount: 6 }));
+    must(operateOn(place, 'budget', { scope: 'town', id: null, amount: 4 }));
+    must(operateOn(place, 'budget', { scope: 'district', id: 'planning', amount: 3 }));
     must(operateOn(place, 'budget', { scope: 'agent', id: 'prudence', amount: 3 }));
     const sameDay = body(t, way, { mode: 'overbudget' });
     const held = await on(after(60 * 1000), sameDay.body);
@@ -357,7 +358,7 @@ for (const way of ['plan', 'key']) {
     assert.equal(read(place, (db) => db.prepare("SELECT COUNT(*) AS n FROM runs WHERE job_id = 1 AND outcome = 'not_run'").get().n), 1);
 
     // Day 2: other work has used most of the day again, and it stops short once more: held again.
-    spendOn(after(DAY), 'rupert', 2.7);
+    spendOn(after(DAY), 'rupert', 3.7);
     const second = body(t, way, { mode: 'overbudget' });
     const again = await on(after(DAY), second.body);
     assert.equal(again.started && again.started.job, 1, JSON.stringify(again));

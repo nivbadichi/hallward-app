@@ -321,7 +321,7 @@ mod tests {
         let built = listed(BUILD, ".commands(&[", "]");
         let answered = listed(MAIN, "tauri::generate_handler![", "]");
         assert_eq!(built, answered);
-        assert_eq!(built.len(), 13);
+        assert_eq!(built.len(), 14);
     }
 
     #[test]
