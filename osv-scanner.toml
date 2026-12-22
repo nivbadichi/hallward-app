@@ -1,0 +1,4 @@
+# The advisory accepted on purpose (also named in app/shell/check-advisories.mjs).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono: unmaintained, every version; brought by serde_with under tauri-utils (shown to the owner 2026-12-08)"

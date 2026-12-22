@@ -523,6 +523,8 @@ async function openDoor(settings = {}) {
       const origin = req.headers.origin;
       if (origin === undefined || !origins.includes(origin)) { send(req, res, 403, { refused: refusal('origin-not-allowed', 'a page from this origin may not use the door').refused }); return; }
       res.writeHead(204, {
+        // The origin is one of the listed ones (checked just above, else 403), never any the page names.
+        // nosemgrep: javascript.express.security.cors-misconfiguration.cors-misconfiguration
         'access-control-allow-origin': origin,
         'access-control-allow-methods': 'GET, POST',
         'access-control-allow-headers': 'authorization, content-type',

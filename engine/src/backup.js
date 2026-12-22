@@ -70,7 +70,7 @@ const seal = (key, plain) => {
 function unseal(key, sealed) {
   const head = MAGIC.length + IV_BYTES + TAG_BYTES;
   if (sealed.length < head || !sealed.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error('that file is not a sealed copy of a town\'s data');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, sealed.subarray(MAGIC.length, MAGIC.length + IV_BYTES));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, sealed.subarray(MAGIC.length, MAGIC.length + IV_BYTES), { authTagLength: TAG_BYTES });
   decipher.setAAD(MAGIC);
   decipher.setAuthTag(sealed.subarray(MAGIC.length + IV_BYTES, head));
   try { return Buffer.concat([decipher.update(sealed.subarray(head)), decipher.final()]); } catch {

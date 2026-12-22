@@ -1,0 +1,9 @@
+# Local secret scan (gitleaks). Run: pre-commit run --all-files, or: gitleaks detect --source .
+title = "HallWard"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "A label of a line the door prints, not a key"
+regexes = ['''HALLWARD_OWNER_KEY=''']
