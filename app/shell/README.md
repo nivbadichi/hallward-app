@@ -11,7 +11,7 @@ daily limit; otherwise the agents are stand-ins and nothing is spent.
 
 Nothing outside itself.
 
-- It is read from the program's own files (`app/design/first-page.html`, copied in at build time).
+- It is read from the program's own files (`app/design/first-page.html`, made from `arena.src.html` by `node app/design/build-arena.mjs` and copied in at build time; the built page is not stored in git).
 - It may load nothing from another address: the page policy in `tauri.conf.json` starts from
   "nothing" and allows only the page's own scripts, styles, pictures and models.
   The same policy refuses every frame.

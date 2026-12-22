@@ -16,7 +16,7 @@ fn main() {
     let page = Path::new("../design/first-page.html");
     println!("cargo:rerun-if-changed={}", page.display());
     fs::create_dir_all("dist").expect("the dist folder could not be made");
-    fs::copy(page, "dist/index.html").expect("the approved page was not found in app/design");
+    fs::copy(page, "dist/index.html").expect("the page was not built: run  node app/design/build-arena.mjs  from the repository root first");
     // The small window for the person's key has its own tiny local page, beside this file.
     for file in ["key.html", "key.js"] {
         println!("cargo:rerun-if-changed=ui/{file}");
