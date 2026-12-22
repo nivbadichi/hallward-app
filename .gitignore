@@ -4,3 +4,6 @@ token.txt
 engine/compiled/
 engine/data/
 memory/
+# The built page is made from app/design/arena.src.html by node app/design/build-arena.mjs; it is never stored.
+app/design/first-page.html
+

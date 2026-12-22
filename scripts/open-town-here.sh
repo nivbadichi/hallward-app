@@ -4,6 +4,7 @@
 # The link it prints HOLDS THE DOOR'S TOKEN for that throwaway town: it opens the design page in door mode.
 # Do not paste it anywhere else; it is worth nothing once the container has ended.
 #
+# The page is not stored built: run  node app/design/build-arena.mjs  first.
 # Usage, from the repository root, then open the link it prints (the design page must be served at
 # that origin, as the local preview serves app/design at http://127.0.0.1:8771):
 #   sh scripts/open-town-here.sh
