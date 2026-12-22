@@ -26,7 +26,8 @@ const { createQueue } = require('../src/jobs');
 const { answerQuestion, openQuestions } = require('../src/questions');
 const { loadTown } = require('../src/town');
 const { townDay, judge } = require('../src/guard');
-const { OWN_COMPUTER_CEILINGS, ownRunUsd, ownDayUsd, ownGateProblem, secretProblem } = require('../src/own-computer');
+const { ownRunUsd, ownGateProblem, secretProblem } = require('../src/own-computer');
+const { BUDGET_DEFAULTS } = require('../src/limits');
 const { startOwnComputer, readHandedKey, createGatekeeper, PORT_LINE, ANTHROPIC } = require('../gatekeeper/gatekeeper');
 const { createFakeAnthropic } = require('./fake-anthropic');
 const { NOW, sampleTown, recordOf, tempFolder, townWithFiles, operateOn, run } = require('./helpers');
@@ -69,7 +70,8 @@ function call(overrides = {}) {
 // A town where work can start, with money for Prudence and for Pippa.
 function openTown(t) {
   const place = townWithFiles(t);
-  for (const [scope, id, amount] of [['town', null, 10], ['district', 'planning', 4], ['agent', 'prudence', 2], ['district', 'people', 4], ['agent', 'pippa', 2]]) must(operateOn(place, 'budget', { scope, id, amount }));
+  // The town's own day is three dollars (what a town starts with): the day of the computer is that one limit.
+  for (const [scope, id, amount] of [['town', null, 3], ['district', 'planning', 2], ['agent', 'prudence', 2], ['district', 'people', 1], ['agent', 'pippa', 1]]) must(operateOn(place, 'budget', { scope, id, amount }));
   must(operateOn(place, 'open', {}));
   return place;
 }
@@ -452,23 +454,19 @@ test('a stop is asked about once per run and act, and no more than five per run'
   assert.equal(questions(place).length, 5);
 });
 
-// ---------- the ceilings: one US dollar a run, three a day ----------
+// ---------- the caps: the owner's own, one US dollar a run and three a day until he says otherwise ----------
 
-test('the numbers of the mode are one US dollar a run and three a day', () => {
-  assert.deepEqual({ ...OWN_COMPUTER_CEILINGS }, { perRunUsd: 1, perDayUsd: 3 });
-  assert.equal(ownRunUsd(5), 1);
+test('the mode fixes no cap of its own: a run is told the town\'s cap on a run, and one dollar only when the town names none', () => {
+  assert.deepEqual({ ...BUDGET_DEFAULTS }, { perRunUsd: 1, perDayUsd: 3 });
+  assert.equal(ownRunUsd(5), 5, 'a cap the owner raised is not cut down');
   assert.equal(ownRunUsd(0.5), 0.5);
   assert.equal(ownRunUsd(null), 1);
   assert.equal(ownRunUsd(-2), 1);
   assert.equal(ownRunUsd(Number.NaN), 1);
-  // The day of this computer is three dollars, or the town's own limit when that is lower (docs/adr/0045).
-  assert.equal(ownDayUsd({ budget_per_day: 10 }), 3);
-  assert.equal(ownDayUsd({ budget_per_day: 2 }), 2);
-  assert.equal(ownDayUsd({ budget_per_day: null }), 3);
 });
 
-test('a run on the person\'s own computer is told one dollar at most, whatever the town or the worker says', async (t) => {
-  for (const [given, told] of [[5, '1'], [0.5, '0.5'], [undefined, '1'], [0, '1'], [Number.NaN, '1']]) {
+test('a run on the person\'s own computer is told the cap on a run it was given, and one dollar when it was given none', async (t) => {
+  for (const [given, told] of [[5, '5'], [0.5, '0.5'], [undefined, '1'], [0, '1'], [Number.NaN, '1']]) {
     const s = ownBody(t, 'ok');
     await s.body(call({ ceilings: { usd: given, turns: 12 } }));
     assert.equal(s.calls()[0].args[s.calls()[0].args.indexOf('--max-budget-usd') + 1], told, String(given));
@@ -478,16 +476,16 @@ test('a run on the person\'s own computer is told one dollar at most, whatever t
   assert.equal(none.calls()[0].args[none.calls()[0].args.indexOf('--max-budget-usd') + 1], '1', 'without a word from the worker the mode\'s own number holds');
 });
 
-test('a run that would pass one dollar is stopped by Claude at it, is final, and what it spent is on record', async (t) => {
+test('a run that would pass its ceiling is stopped by Claude at it, is final, and what it spent is on record', async (t) => {
   const s = ownBody(t, 'overbudget');
-  const report = await s.body(call({ ceilings: { usd: 5, turns: 12 } }));
+  const report = await s.body(call({ ceilings: { usd: 1, turns: 12 } }));
   assert.equal(report.outcome, 'failed');
   assert.equal(report.final, true);
   assert.match(report.error, /reached its ceiling of 1 US dollar\(s\) and was stopped; it is not tried again by itself/);
   assert.equal(report.cost, 1);
 });
 
-test('through the worker: a town that allows five dollars a run still tells the run one', async (t) => {
+test('through the worker: a town that allows five dollars a run tells the run five, as its owner set it', async (t) => {
   const place = openTown(t);
   const file = path.join(place.dir, 'town.json');
   const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -496,7 +494,7 @@ test('through the worker: a town that allows five dollars a run still tells the 
   mail(place, 'm-1');
   const s = ownBody(t, 'ok');
   await next(place, s.body);
-  assert.equal(s.calls()[0].args[s.calls()[0].args.indexOf('--max-budget-usd') + 1], '1');
+  assert.equal(s.calls()[0].args[s.calls()[0].args.indexOf('--max-budget-usd') + 1], '2', 'five were allowed on a run, and it is told five at most: here the smallest purse, the agent\'s own two dollars, is what is left');
   // Outside the mode the same town's five dollars hold.
   mail(place, 'm-2');
   const home = tempFolder(t, 'hallward-own-');
@@ -521,7 +519,7 @@ test('a day that has used its three dollars is stopped: the job waits, nothing s
   const held = await next(place, s.body);
   assert.equal(held.started, null);
   assert.equal(held.held[0].hold, 'budget');
-  assert.match(held.held[0].reason, /the town's ceiling of 3 US dollars a day on this computer is used up \(3 spent; less than one cent is left\)/);
+  assert.match(held.held[0].reason, /the town has less than one cent left of today's budget \(3 of 3\)/);
   assert.equal(s.calls().length, 0, 'no program was started');
   assert.equal(read(place, (db) => createQueue(db).get(1).status), 'waiting_budget');
   // The same day outside the mode: the town's own ten dollars hold, and the job is done.
@@ -549,7 +547,7 @@ test('with a stand-in price: a day that has spent 2 tells the next run 1, the on
   const s = ownBody(t, 'ok', { price: 0.1 });
   const third = await next(place, s.body);
   assert.equal(third.started, null);
-  assert.match(third.held[0].reason, /is used up \(3 spent/);
+  assert.match(third.held[0].reason, /the town has (used up today's budget|less than one cent left of today's budget) \(3 of 3\)/);
   assert.equal(s.calls().length, 0);
 });
 
@@ -557,7 +555,7 @@ test('the guard alone: the day\'s ceiling holds only where the mode asks for it,
   const town = sampleTown();
   const record = recordOf(town, 'prudence');
   const base = { town, job: { kind: 'triage_email', agent: 'prudence' }, pinned: { record, version: 1 }, spent: { agent: 0, district: 0, town: 2.996 }, at: new Date(NOW) };
-  town.settings.budget_per_day = 10;
+  town.settings.budget_per_day = 3;
   town.settings.switch = 'open';
   for (const [id, amount] of [['planning', 4]]) town.districts.find((d) => d.id === id).budget_per_day = amount;
   record.budget_per_day = 2;

@@ -105,6 +105,7 @@ Every request needs the token. Every answer is JSON.
 | `POST /slip` | `{ "question": n }`: a slip for the owner to sign, for a question that waits for his yes ([below](#a-yes-only-the-owner-can-give)) |
 | `POST /answer` | `{ "question": n, "answer": "no" }`, or a yes with the slip and the owner's signature (below) |
 | `POST /day-budget` | `{ "amount": n }`: the town's daily ceiling, whole dollars 1 to 20 ([below](#the-days-budget)) |
+| `POST /run-budget` | `{ "amount": n }`: the most one run may cost, dollars 0.5 to 20 in steps of 0.5; written to `limits.max_usd_per_run` through the engine's `budget` operation (scope `run`); refusals are `run-budget-not-understood` (400). `GET /money` carries `caps`: both caps, their starting numbers and range, and `today` (`ok`, `near`, `stopped`, `no-limit`) |
 
 - A ceiling the town never set is `"not recorded"`, never a number. A run whose cost was not reported is
   `"not recorded"` too, adds nothing to `spent`, and is counted in `runs_without_a_reported_cost` of
@@ -372,6 +373,7 @@ tests directly on Windows ([ADR-0005](../docs/adr/0005-tests-run-in-a-sealed-con
 | `test/proof.test.js` | No token, a wrong token, a foreign origin and a foreign name are refused; the token file |
 | `test/reach.test.js` | The door refuses to listen beyond this computer |
 | `test/no-claude.test.js` | Nothing in the door's own files can start Claude or any program; no timer of its own |
+| `test/run-budget.test.js` | The cap on one run: 2.5 is set and the money read shows it; the ends and the same again; every wrong value by its own 400; no token or the wrong method; the `caps` read with its defaults, range and where today stands (ok, near, stopped, no-limit) |
 | `test/day-budget.test.js` | The town's daily ceiling: 4 is set and the money read shows it; 1 and 20; the same again; every wrong value, shape and body by its own 400; no token, a wrong token, a foreign origin; a held town (503), a town cut short (409), a town the check refuses (409); the line of changes |
 | `test/real-run.test.js` | A real run: refused outside the mode and without a gatekeeper holding a key; end to end with stand-ins |
 | `test/plan-way.test.js` | The plan way: a real run with no gatekeeper and no key of any name; no gatekeeper taken; the setting checked; the command's `--plan` and the line that says the way |
@@ -385,6 +387,7 @@ tests directly on Windows ([ADR-0005](../docs/adr/0005-tests-run-in-a-sealed-con
 | `src/reach.js` | Where the door may listen |
 | `src/proof.js` | The token, its file, and the checks of the token, the origin and the name |
 | `src/reads.js` | The reads: the engine's own, as JSON |
+| `src/run-budget.js` | What a page may ask for the cap on one run, and the engine's own `budget` operation (scope `run`) that sets it |
 | `src/day-budget.js` | What a page may ask for the town's daily ceiling, and the engine's own `budget` operation that sets it |
 | `src/sentence.js` | The owner's sentence for the lead, through the engine's one gate for events |
 | `src/slip.js` | Makes, keeps and checks slips (no HTTP) |

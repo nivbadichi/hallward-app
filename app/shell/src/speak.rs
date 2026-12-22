@@ -35,6 +35,10 @@ const DAY_BUDGET: &str = "/day-budget";
 /// The town's daily limit, in whole dollars (door/src/day-budget.js): the door's own range.
 pub const DAY_BUDGET_LOWEST: u64 = 1;
 pub const DAY_BUDGET_HIGHEST: u64 = 20;
+const RUN_BUDGET: &str = "/run-budget";
+/// What one run may cost, in US dollars, in steps of half a dollar (door/src/run-budget.js): the door's own range.
+pub const RUN_BUDGET_LOWEST: f64 = 0.5;
+pub const RUN_BUDGET_HIGHEST: f64 = 20.0;
 /// The first line of every slip the door hands out (door/src/slip.js).
 const SLIP_HEAD: &str = "HallWard slip 1";
 
@@ -235,6 +239,17 @@ impl Door {
             return Ok((400, format!("{{\"refused\":[{{\"rule\":\"day-budget-not-understood\",\"message\":\"the town's daily limit is a whole number of dollars, {DAY_BUDGET_LOWEST} to {DAY_BUDGET_HIGHEST}\"}}]}}")));
         }
         self.ask("POST", DAY_BUDGET, Some(&format!("{{\"amount\":{dollars}}}"))).map_err(|_| OUT_OF_REACH.to_string())
+    }
+
+    /// What one run may cost, dollars from 0.5 to 20 in steps of half a dollar. Outside that nothing is sent: the
+    /// answer is a refusal in the door's own shape, as for the day's limit.
+    pub fn set_run_budget(&self, dollars: f64) -> Result<(u16, String), String> {
+        let halves = dollars * 2.0;
+        let on_a_half = dollars.is_finite() && (halves - halves.round()).abs() < 1e-9;
+        if !on_a_half || !(RUN_BUDGET_LOWEST..=RUN_BUDGET_HIGHEST).contains(&dollars) {
+            return Ok((400, format!("{{\"refused\":[{{\"rule\":\"run-budget-not-understood\",\"message\":\"what one run may cost is an amount of dollars from {RUN_BUDGET_LOWEST} to {RUN_BUDGET_HIGHEST}, in steps of half a dollar\"}}]}}")));
+        }
+        self.ask("POST", RUN_BUDGET, Some(&format!("{{\"amount\":{dollars}}}"))).map_err(|_| OUT_OF_REACH.to_string())
     }
 
     /// For the app's own test only: an answer in any words, to see the door refuse it.
@@ -655,6 +670,33 @@ mod tests {
         let door = Door::new(port, TOKEN.into());
         assert!(door.answer_yes(7, "a\",\"answer\":\"yes", "sig").is_err());
         assert!(door.answer_yes(7, "slip", "").is_err());
+        assert!(heard.try_recv().is_err(), "it was sent");
+    }
+
+    #[test]
+    fn what_one_run_may_cost_is_sent_in_halves_and_nothing_else_is_sent() {
+        let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        assert_eq!(Door::new(port, TOKEN.into()).set_run_budget(2.5).unwrap().0, 200);
+        let sent = heard.recv().unwrap();
+        assert!(sent.starts_with("POST /run-budget HTTP/1.1\r\n"), "{sent}");
+        assert!(sent.contains(&format!("\r\nAuthorization: Bearer {TOKEN}\r\n")));
+        assert_eq!(sent.split("\r\n\r\n").nth(1).unwrap(), "{\"amount\":2.5}");
+
+        // the edges and a whole dollar are sent as numbers the door takes
+        for (edge, body) in [(0.5f64, "{\"amount\":0.5}"), (20.0, "{\"amount\":20}"), (1.0, "{\"amount\":1}")] {
+            let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+            Door::new(port, TOKEN.into()).set_run_budget(edge).unwrap();
+            assert_eq!(heard.recv().unwrap().split("\r\n\r\n").nth(1).unwrap(), body);
+        }
+
+        // under half a dollar, over twenty, off a half step or not a number: refused here, nothing sent
+        let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        let door = Door::new(port, TOKEN.into());
+        for wrong in [0.0f64, 0.25, 0.4, 20.5, 21.0, 1.3, -1.0, f64::NAN, f64::INFINITY] {
+            let (status, said) = door.set_run_budget(wrong).unwrap();
+            assert_eq!(status, 400, "{wrong}");
+            assert!(said.contains("\"run-budget-not-understood\"") && said.contains("0.5 to 20"), "{said}");
+        }
         assert!(heard.try_recv().is_err(), "it was sent");
     }
 

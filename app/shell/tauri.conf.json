@@ -13,9 +13,9 @@
       "capabilities": [
         {
           "identifier": "the-page",
-          "description": "Everything the page may ask the core, and nothing else: one of the door's reads by name, the owner's sentence, opening the line of changes and hearing its events, the owner's yes to a question, the owner's no, the town's daily limit, and whether the person is signed in to his own Claude plan, and whether the team runs on his plan.",
+          "description": "Everything the page may ask the core, and nothing else: one of the door's reads by name, the owner's sentence, opening the line of changes and hearing its events, the owner's yes to a question, the owner's no, the town's daily limit, what one run may cost, and whether the person is signed in to his own Claude plan, and whether the team runs on his plan.",
           "windows": ["main"],
-          "permissions": ["allow-town-read", "allow-say-to-lead", "allow-line-open", "allow-guarded-yes", "allow-say-no", "allow-set-day-budget", "allow-plan-status", "allow-runs-are-on", "allow-key-state", "allow-key-open", "core:event:allow-listen"]
+          "permissions": ["allow-town-read", "allow-say-to-lead", "allow-line-open", "allow-guarded-yes", "allow-say-no", "allow-set-day-budget", "allow-set-run-budget", "allow-plan-status", "allow-runs-are-on", "allow-key-state", "allow-key-open", "core:event:allow-listen"]
         },
         {
           "identifier": "the-key-window",

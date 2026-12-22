@@ -586,6 +586,7 @@ html.hw-door .hw-f input:disabled,html.hw-door .hw-send:disabled{opacity:.55;cur
 .hw-lim .hw-sub{margin-top:4px}.hw-lim .fs-stp{margin:0 0 8px}.hw-lim .fs-stp .hw-btn{align-self:stretch;padding:0 16px;flex:none}
 .hw-lim.busy .fs-stp{opacity:.55}
 .dm-lim-no{margin:0 0 10px;font-size:14px;color:#9c2f1c;overflow-wrap:anywhere}
+.dm-cap-note{margin:0 0 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}.dm-cap-note.stop{color:#9c2f1c}.dm-cap-note[dir=rtl]{text-align:right}
 #banner .dm-why,#banner .dm-at{font-size:14px;color:var(--hw-mute);max-width:min(420px,78vw);overflow-wrap:anywhere}
 /* getting started (2026-12-13, ADR-0047, DESIGN.md 0.8): a paper window over the dimmed town, six parts across the top, Later on every step */
 #gs{position:fixed;inset:0;z-index:6;overflow:auto;overscroll-behavior:contain;padding:28px 16px 40px;background:rgba(36,28,16,.52);font-family:var(--hw-sans);font-size:15px;line-height:1.5;color:var(--hw-ink);font-variant-numeric:tabular-nums;animation:gsfade .2s ease-out}
@@ -3599,7 +3600,7 @@ function dmTake(d){var first=!DM.data;DM.data=d;DM.at=new Date();
   else{dmList(d.agents,'agents').forEach(function(x){var a=AB[x.id];if(!a)return;var st=a.status;dmCopy(a,x);if(a.tag)a.tag.textContent=a.name;if(st!==a.status){yardLook(a);if(a.el)drawChips()}});
     if(!DM.sending)dmNews()}
   /* the page says it is live only while the line is open; a read that lands after the line dropped updates the last state only */
-  gearAll();gsStart();dmFig(dmJobs());fsTkRead();if(DM.up)dmUp(!first);else if(DM.down&&$('banner').querySelector('.dm-at'))$('banner').querySelector('.dm-at').textContent='Last state '+hms(DM.at);dmLimRead();dmRender()}
+  gearAll();gsStart();dmFig(dmJobs());fsTkRead();if(DM.up)dmUp(!first);else if(DM.down&&$('banner').querySelector('.dm-at'))$('banner').querySelector('.dm-at').textContent='Last state '+hms(DM.at);dmLimRead();dmRunRead();dmRender()}
 /* the door's agents take the stand-in figures' looks by their ids; an agent the page has no look for takes the next free one */
 function dmCopy(a,x){a.name=dmTxt(x.name,60)||dmTxt(x.id,60);a.role=dmTxt(x.role,200);a.district=dmTxt(x.district,60);a.status=dmTxt(x.status,20)||NR}
 function dmWord(s){return DMWORD[s]||(s?kw(s):'Not recorded')}
@@ -3724,9 +3725,41 @@ function dmLimSet(){var s=dmLimS(),n=dmLimN(),c=dmCeil();if(!DM.app||s.busy||DM.
   function(e){dmLimEnd();s.err=dmWhy(e)||DMLIMLATE;announce(s.err);hwRedrawTool('[data-dm-lim="set"]');if(!DM.down)dmRead()})}
 /* the read after a Set has landed: the row ends when the town shows the number (or, after two reads that do not, it shows what the town holds) */
 function dmLimRead(){var s=DM.lim;if(!s||s.want==null)return;if(dmCeil()===s.want){var w=s.want;dmLimEnd();announce('The daily limit is now $'+w+'.')}else if(++s.seen>=2){var h=dmCeil();dmLimEnd();s.err=h===null?'The town did not show its limit.':'The town holds $'+(Math.round(h*100)/100)+' a day.';announce(s.err)}}
+/* what one run may cost (app mode, Budget tool): the owner's cap on a run, in halves of a dollar from 0.5 to 20. Like the daily limit it is read from the
+   door's money (caps.per_run_usd), never kept here; the engine reads the very same setting. A refusal is the town's own words. */
+function dmCap(){var c=DM&&DM.data&&DM.data.money&&DM.data.money.caps;return c&&typeof c==='object'?c:null}
+function dmRunCeil(){var c=dmCap(),v=c&&c.per_run_usd;return typeof v==='number'&&isFinite(v)?v:null}
+function dmRunS(){return DM.run||(DM.run={n:null,busy:false,err:'',want:null,seen:0})}
+function dmRunN(){var s=dmRunS(),c=dmRunCeil();return s.n!=null?s.n:c===null?1:Math.max(.5,Math.min(20,Math.round(c*2)/2))}
+function dmRunEnd(){var s=dmRunS();s.busy=false;s.n=null;s.want=null}
+function dmRunMoney(n){return'$'+(n%1===0?n:n.toFixed(2).replace(/0$/,''))}
+function dmRunHtml(){var s=dmRunS(),n=dmRunN(),c=dmRunCeil(),off=s.busy||DM.down,dis=function(on){return on?' aria-disabled="true"':''};
+  return'<div class="hw-lim'+(s.busy?' busy':'')+'" role="group" aria-labelledby="dm-run-t"><p class="hw-sub" id="dm-run-t">The most one run may cost</p><div class="fs-stp">'+
+    '<button type="button" data-dm-run="less" aria-label="Less"'+dis(off||n<=.5)+'>'+hwSvg('minus')+'</button>'+
+    '<div class="fs-val" id="dm-run-val" role="spinbutton" tabindex="0" data-dm-run="val" aria-label="The most one run may cost" aria-valuemin="0.5" aria-valuemax="20" aria-valuenow="'+n+'" aria-valuetext="'+dmRunMoney(n)+' a run">'+dmRunMoney(n)+' a run</div>'+
+    '<button type="button" data-dm-run="more" aria-label="More"'+dis(off||n>=20)+'>'+hwSvg('plus')+'</button>'+
+    '<button class="hw-btn'+(off||(c!==null&&n===c)?'':' go')+'" type="button" data-dm-run="set"'+dis(off||(c!==null&&n===c))+'>Set</button></div>'+
+    (s.err?'<p class="dm-lim-no">'+esc(s.err)+'</p>':'')+'</div>'}
+function dmRunPick(n,sel){var s=dmRunS();if(s.busy||DM.down)return;n=Math.max(.5,Math.min(20,Math.round(n*2)/2));if(n===dmRunN()&&!s.err)return;s.n=n;s.err='';hwRedrawTool(sel);announce(dmRunMoney(n)+' a run')}
+function dmRunSet(){var s=dmRunS(),n=dmRunN(),c=dmRunCeil();if(!DM.app||s.busy||DM.down||(c!==null&&n===c))return;s.busy=true;s.err='';s.n=n;s.want=null;hwRedrawTool('[data-dm-run="set"]');
+  CORE.core.invoke('set_run_budget',{dollars:n}).then(function(a){var j=null;try{j=JSON.parse(a[1])}catch(e){}
+    if(a[0]>=200&&a[0]<300){s.want=n;s.seen=0;if(!DM.down)dmRead()}
+    else{dmRunEnd();s.err=dmRefusal(j,a[0]);announce(s.err);hwRedrawTool('[data-dm-run="set"]')}},
+  function(e){dmRunEnd();s.err=dmWhy(e)||DMLIMLATE;announce(s.err);hwRedrawTool('[data-dm-run="set"]');if(!DM.down)dmRead()})}
+function dmRunRead(){var s=DM.run;if(!s||s.want==null)return;if(dmRunCeil()===s.want){var w=s.want;dmRunEnd();announce('One run may now cost up to '+dmRunMoney(w)+'.')}else if(++s.seen>=2){var h=dmRunCeil();dmRunEnd();s.err=h===null?'The town did not show its cap on a run.':'The town holds '+dmRunMoney(h)+' a run.';announce(s.err)}}
+/* the word before a day's money is gone (from 80%) and when it is gone: said in English and in Hebrew, the Hebrew right to left, never silent */
+function dmCapNote(){var c=dmCap(),t=c&&c.today;
+  if(t==='near')return'<p class="dm-cap-note" role="status">Today is at 80% of your daily limit. When it is all used, jobs wait until tomorrow or until you raise the limit.</p><p class="dm-cap-note" dir="rtl" lang="he">היום הגיע ל-80% מהתקרה היומית. כשהיא תנוצל, העבודות ימתינו למחר או עד שתעלה את התקרה.</p>';
+  if(t==='stopped')return'<p class="dm-cap-note stop" role="alert">The limit for today is all used, so jobs are waiting. Nothing was lost. Raise the limit here, or they go on tomorrow.</p><p class="dm-cap-note stop" dir="rtl" lang="he">התקרה היומית נוצלה במלואה, ולכן העבודות ממתינות. שום דבר לא אבד. אפשר להעלות את התקרה כאן, או שהן יימשכו מחר.</p>';
+  return''}
 if(DM&&DM.app){
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-lim]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmLim;
     if(k==='set')dmLimSet();else if(k==='less')dmLimPick(dmLimN()-1,'[data-dm-lim="less"]');else if(k==='more')dmLimPick(dmLimN()+1,'[data-dm-lim="more"]')});
+  document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-run]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmRun;
+    if(k==='set')dmRunSet();else if(k==='less')dmRunPick(dmRunN()-.5,'[data-dm-run="less"]');else if(k==='more')dmRunPick(dmRunN()+.5,'[data-dm-run="more"]')});
+  document.addEventListener('keydown',function(e){var t=e.target;if(!t||t.id!=='dm-run-val')return;var d={ArrowUp:.5,ArrowRight:.5,ArrowDown:-.5,ArrowLeft:-.5,PageUp:2.5,PageDown:-2.5}[e.key];
+    if(d){e.preventDefault();dmRunPick(dmRunN()+d,'#dm-run-val')}else if(e.key==='Home'){e.preventDefault();dmRunPick(.5,'#dm-run-val')}else if(e.key==='End'){e.preventDefault();dmRunPick(20,'#dm-run-val')}
+    else if(e.key==='Enter'){e.preventDefault();dmRunSet()}});
   /* the number answers the arrow keys, Home and End; Enter sets it */
   document.addEventListener('keydown',function(e){var t=e.target;if(!t||t.id!=='dm-lim-val')return;var d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];
     if(d){e.preventDefault();dmLimPick(dmLimN()+d,'#dm-lim-val')}else if(e.key==='Home'){e.preventDefault();dmLimPick(1,'#dm-lim-val')}else if(e.key==='End'){e.preventDefault();dmLimPick(20,'#dm-lim-val')}
@@ -3771,7 +3804,7 @@ function dmToolHtml(k){var o=HW.open,d=DM.data||{},J=dmJobs(),h;
   if(k==='budget'){var m=d.money,t=m&&m.town||{},sp=t.spent,ce=t.ceiling,num=typeof sp==='number'&&typeof ce==='number'&&ce>0,pc=num?Math.min(100,Math.round(100*sp/ce)):0,
       A=dmList(m,'agents'),tot=0,nw=typeof t.runs_without_a_reported_cost==='number'?t.runs_without_a_reported_cost:0;A.forEach(function(x){if(typeof x.spent==='number')tot+=x.spent});
     return h+gsHintShow('budget',true)+'<p class="hw-money"><b'+(typeof sp==='number'?'':' class="dm-nr"')+'>'+esc(dmM(sp))+'</b><span>/ '+esc(typeof ce==='number'?money(ce):'no ceiling recorded')+'</span></p>'+
-      (num?'<span class="hw-bar big'+(pc>=80?' hot':'')+'" role="img" aria-label="'+pc+'% of today"><i style="width:'+pc+'%"></i></span>':'')+(m&&typeof m.day==='string'?'<p class="hw-sub">'+esc(dmTxt(m.day,30))+'</p>':'')+(DM.app?dmLimHtml():'')+
+      (num?'<span class="hw-bar big'+(pc>=80?' hot':'')+'" role="img" aria-label="'+pc+'% of today"><i style="width:'+pc+'%"></i></span>':'')+(m&&typeof m.day==='string'?'<p class="hw-sub">'+esc(dmTxt(m.day,30))+'</p>':'')+(dmRunCeil()!==null?'<p class="hw-sub">One run may cost up to '+esc(dmRunMoney(dmRunCeil()))+'</p>':'')+dmCapNote()+(DM.app?dmLimHtml()+dmRunHtml():'')+
       (A.length?'<ul class="hw-ul">'+A.map(function(x){var a=AB[x.id],w=tot&&typeof x.spent==='number'?Math.round(100*x.spent/tot):0;if(!a)return'';
         return'<li class="hw-spend">'+hwMark(a,true)+'<span>'+esc(a.name)+'</span><span class="hw-bar" aria-hidden="true"><i style="width:'+w+'%;--hue:'+a.hue+'"></i></span><span>'+esc(dmM(x.spent))+'</span></li>'}).join('')+'</ul>':'')+
       (nw?'<p class="hw-sub">'+nw+' run'+(nw===1?'':'s')+' without a reported cost</p>':'')}

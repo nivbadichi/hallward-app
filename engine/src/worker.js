@@ -24,7 +24,7 @@ const { judge, nearlyUsed, townDay } = require('./guard');
 const { dataFolderProblem, withTownHeld, openData } = require('./data-folder');
 const { isPlainObject } = require('./record');
 const { judgeHandOver, leadOf, MAX_HAND_OVERS, SORT_OUT_KIND } = require('./hand-overs');
-const { maxMinutesOf, maxTriesOf, maxTurnsOf, maxUsdPerRunOf, WARN_AT, MINUTE_MS } = require('./limits');
+const { maxMinutesOf, maxTriesOf, maxTurnsOf, maxUsdPerRunOf, budgetWords, WARN_AT, MINUTE_MS } = require('./limits');
 const { ownRunUsd } = require('./own-computer');
 const { askOwner, approvedByOwner, yesKey } = require('./questions');
 const { createArchive, scopesOf } = require('./archive');
@@ -134,7 +134,7 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
         if (!(last && last.outcome === 'not_run' && last.reason === reason)) runs.skip(job.id, reason);
         queue.holdForBudget(job.id);
         // Said once: this job waits for the next day, and a budget raised today does not start it before then.
-        const text = `${day}: job ${job.id} (${job.kind}) of ${job.agent} was stopped short of money today. It waits for the next day; a budget raised today does not start it again before then.`;
+        const text = `${day}: job ${job.id} (${job.kind}) of ${job.agent} was stopped short of money today. It waits for the next day; a budget raised today does not start it again before then.\n${budgetWords('stop', { whose: 'the town' }).he}`;
         if (!noticed.get(text)) line.run(ms, job.agent, job.id, 'budget_notice', text);
         held.push({ job: job.id, agent: job.agent, kind: job.kind, hold: 'budget', reason });
         continue;
@@ -144,7 +144,8 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
       // owner hears that the jobs are about to wait, not only that they do (docs/adr/0031).
       const payer = town.agents.map((e) => e.record).find((r) => isPlainObject(r) && r.id === job.agent);
       for (const purse of payer ? nearlyUsed(town, payer, spentFor(job.agent), WARN_AT) : []) {
-        const text = `${day}: ${purse.whose} has used more than four fifths of today's budget of ${purse.cap}. When it is used up, jobs wait until a new day or a budget you raise.`;
+        const words = budgetWords('near', purse);
+        const text = `${day}: ${words.en}\n${words.he}`;
         if (!warned.get(text)) line.run(ms, job.agent, job.id, 'budget_warning', text);
       }
       const approved = approvedByOwner(db, job.id);
@@ -173,7 +174,8 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
           // On the person's own computer a working run holds its whole ceiling until it ends, so
           // money can also come back when it gives back what it did not use (ADR-0045).
           const back = ownFor(job) ? 'what a working run did not use, when it ends; ' : '';
-          const text = `${day}: ${verdict.reason}. Jobs wait until there is money: ${back}a new day, or a budget you raise.`;
+          const words = budgetWords('stop', { whose: verdict.scope });
+          const text = `${day}: ${verdict.reason}. Jobs wait until there is money: ${back}a new day, or a budget you raise.\n${words.he}`;
           if (!noticed.get(text)) line.run(ms, job.agent, job.id, 'budget_notice', text);
         }
         held.push({ job: job.id, agent: job.agent, kind: job.kind, hold: verdict.hold, reason });

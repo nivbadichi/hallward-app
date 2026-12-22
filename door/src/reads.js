@@ -17,6 +17,7 @@ const { spentOn } = require('../../engine/src/worker');
 const { townDay } = require('../../engine/src/guard');
 const { isPlainObject } = require('../../engine/src/record');
 const { starterOf } = require('../../engine/src/starter-pack');
+const { budgetCapsOf, dayStanding, BUDGET_DEFAULTS, BUDGET_RANGE, WARN_AT } = require('../../engine/src/limits');
 
 const NOT_RECORDED = 'not recorded';
 
@@ -171,8 +172,23 @@ function readMoney({ townDir, dataDir, now }) {
       const nothingKnown = onRecord.length === 0 && runs.length > 0 && unreported === runs.length;
       return { spent: nothingKnown ? NOT_RECORDED : sum, runs_without_a_reported_cost: unreported };
     };
+    // The owner's two caps as the town holds them, and where today stands against the day's: one
+    // word for the app to show ("ok", "near" from four fifths, "stopped" when it is all used), in
+    // the engine's own numbers (limits.js), so the page counts nothing itself.
+    const caps = budgetCapsOf(town.settings);
     return {
       day,
+      caps: {
+        per_run_usd: caps.perRunUsd,
+        per_day_usd: caps.perDayUsd === null ? NOT_RECORDED : caps.perDayUsd,
+        defaults: { per_run_usd: BUDGET_DEFAULTS.perRunUsd, per_day_usd: BUDGET_DEFAULTS.perDayUsd },
+        range: {
+          per_run_usd: { min: BUDGET_RANGE.perRunUsd.min, max: BUDGET_RANGE.perRunUsd.max, step: BUDGET_RANGE.perRunUsd.step },
+          per_day_usd: { min: BUDGET_RANGE.perDayUsd.min, max: BUDGET_RANGE.perDayUsd.max, step: BUDGET_RANGE.perDayUsd.step },
+        },
+        today: dayStanding(spent.total, caps.perDayUsd),
+        warn_at: WARN_AT,
+      },
       town: { ...purse(null), ceiling: ceiling(town.settings.budget_per_day) },
       districts: town.districts.filter(isPlainObject).map((d) => ({
         id: d.id,

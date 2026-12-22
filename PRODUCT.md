@@ -34,7 +34,7 @@ A household staff that works on its own and rings only when it needs you. Not a 
 - A yes that spends, deletes, publishes or sends takes a second click, on a slip that names the act and its cost in the engine's own words, good for two minutes and one use.
 - An agent's words are shown as plain text and can never press a button.
 - When the line to the town drops, the app says so, shows the last state with its time, and lets nothing be changed.
-- Money is shown against its ceiling (today: 3 US dollars a day for the whole town).
+- Money is shown against its ceiling: the owner's own daily limit for the whole town (3 US dollars to start with) and the owner's cap on one run (1 US dollar to start with), both set in Budget. The app says so at four fifths of the day and when the day is all used, in English and in Hebrew.
 - English.
 
 ## Brand commitments

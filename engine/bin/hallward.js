@@ -106,6 +106,7 @@ const USAGE = [
   '       hallward budget <town> agent <id> <amount|none>',
   '       hallward budget <town> district <id> <amount|none>',
   '       hallward budget <town> town <amount|none>',
+  '       hallward budget <town> run <amount>     (the most one run may cost)',
   '       hallward road <town> open|close <from district> <to district>',
   '       hallward quiet <town> <from HH:MM> <to HH:MM> [--zone <time zone>]   or: quiet <town> none',
   '       hallward freeze <town>',
@@ -576,12 +577,12 @@ const COMMANDS = {
     make: (plain) => {
       const [scope] = plain;
       const amountWord = plain[plain.length - 1];
-      const right = (scope === 'town' && plain.length === 2) || (['agent', 'district'].includes(scope) && plain.length === 3);
+      const right = (['town', 'run'].includes(scope) && plain.length === 2) || (['agent', 'district'].includes(scope) && plain.length === 3);
       const amount = amountWord === 'none' ? null : Number(amountWord);
       if (!right || (amount !== null && (amountWord.trim() === '' || !Number.isFinite(amount)))) {
-        return { error: 'budget is written: agent <id> <amount|none>, district <id> <amount|none>, or town <amount|none>.' };
+        return { error: 'budget is written: agent <id> <amount|none>, district <id> <amount|none>, town <amount|none>, or run <amount>.' };
       }
-      return ['budget', { scope, id: scope === 'town' ? null : plain[1], amount }];
+      return ['budget', { scope, id: ['town', 'run'].includes(scope) ? null : plain[1], amount }];
     },
   },
   road: {

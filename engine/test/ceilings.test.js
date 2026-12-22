@@ -243,7 +243,8 @@ test('a purse four fifths used is spoken of once on its day, before the jobs wai
   assert.equal(second.started.job, 2, 'the job still runs: the purse is not empty');
   const warnings = lines(place, 'budget_warning');
   assert.equal(warnings.length, 1);
-  assert.equal(warnings[0].text, '2026-11-26: prudence has used more than four fifths of today\'s budget of 0.1. When it is used up, jobs wait until a new day or a budget you raise.');
+  assert.equal(warnings[0].text.split('\n')[0], '2026-11-26: prudence has used more than four fifths of today\'s budget of 0.1. When it is used up, jobs wait until a new day or a budget you raise.');
+  assert.match(warnings[0].text.split('\n')[1], /^\u2067prudence: נוצלו יותר מארבע חמישיות מהתקציב של היום \(0\.1 דולר\)\./, 'and the same in Hebrew, on its own line, right to left');
 
   // Now the purse is empty: the third job waits, with the notice that was always there, and
   // no second warning however often the town looks.
