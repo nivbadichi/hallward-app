@@ -26,6 +26,7 @@ const { commit, recover } = require('./transaction');
 const { TRIGGER_FILE, TRIGGER_RULES, triggerInOrder, triggerShapeProblems } = require('./triggers');
 const { dataFolderProblem, withTownHeld } = require('./data-folder');
 const { timeSettingsProblem } = require('./guard');
+const { capProblem } = require('./limits');
 
 // Where the registry office keeps its books, inside the town's folder (docs/adr/0012).
 const LOG_FILE = 'registry/changes.jsonl';
@@ -340,7 +341,17 @@ const OPERATIONS = {
     if (scope === 'town') {
       return { target: 'town', settings: { ...town.settings, budget_per_day: amount }, said: `The town has ${words}.` };
     }
-    return refusal(REFUSALS.input, 'a budget is set for: agent <id>, district <id>, or town');
+    // What one run may cost: the town's own cap on a run, in the same settings as the day's limit.
+    if (scope === 'run') {
+      const problem = capProblem('perRunUsd', amount);
+      if (problem) return refusal(REFUSALS.input, problem);
+      return {
+        target: 'town',
+        settings: { ...town.settings, limits: { ...town.settings.limits, max_usd_per_run: amount } },
+        said: `One run may cost at most ${amount} US dollar(s).`,
+      };
+    }
+    return refusal(REFUSALS.input, 'a budget is set for: agent <id>, district <id>, town, or run');
   },
 
   road(town, { from, to, open }) {

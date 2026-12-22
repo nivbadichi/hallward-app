@@ -26,7 +26,7 @@
 
 const { levelOf, levelRank } = require('./job-kinds');
 const { ACTING_TOOLS, isPlainObject } = require('./record');
-const { CENT, ownDayUsd, ownRunUsd, centsDown } = require('./own-computer');
+const { CENT, ownRunUsd, centsDown } = require('./own-computer');
 const { maxUsdPerRunOf } = require('./limits');
 
 const CLOCK = /^([01][0-9]|2[0-3]):([0-5][0-9])$/;
@@ -93,17 +93,17 @@ function pursesOf(town, record, spent = {}) {
 // yet empty. An empty purse is the guard's own "no"; this is the word before it.
 function nearlyUsed(town, record, spent, share) {
   return pursesOf(town, record, spent)
-    .filter(([, cap, used]) => typeof cap === 'number' && cap > 0 && used >= share * cap && used < cap)
+    .filter(([, cap, used]) => typeof cap === 'number' && cap > 0 && used >= share * cap - 1e-9 && used < cap)
     .map(([whose, cap, used]) => ({ whose, cap, used }));
 }
 
 // approved: whether the owner said yes to this very job (questions.js). Only the worker says so,
 // from the town's data; nothing a job or an agent carries can.
 // ownComputer: the run would be on the person's own computer (docs/adr/0040, docs/adr/0045), in
-// either way (the plan or the key). There the day of the computer (the lower of three dollars and
-// the town's own limit) holds on top of every purse, and the run is told what it may spend: the
-// smallest of one dollar (or the town's lower ceiling on a run) and what is left today in each purse
-// and in the day, in whole cents. A job with less than one cent left does not start. The answer
+// either way (the plan or the key). There the day of the computer (the town's own daily limit, which
+// the owner sets) holds on top of every purse, and the run is told what it may spend: the smallest of
+// the town's cap on a run (one dollar until the owner sets another) and what is left today in each
+// purse and in the day, in whole cents. A job with less than one cent left does not start. The answer
 // then carries it: { start: true, level, tools, usd }.
 function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approved = false, ownComputer = false }) {
   const no = (hold, reason) => ({ start: false, hold, reason });
@@ -136,20 +136,20 @@ function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approv
     if (used >= cap) return { ...no('budget', `${whose} has used up today's budget (${used} of ${cap})`), scope: whose };
   }
 
-  // 6b. On the person's own computer: what is left, the day of the computer included. Under a plan
-  //     these are Claude's own estimates of use, not charges; the rule is a ceiling on them all the same.
+  // 6b. On the person's own computer: what is left. The day of the computer is the town's own daily
+  //     limit, which is already the third purse, so no second number of the mode is counted beside
+  //     it. Under a plan these are Claude's own estimates of use, not charges; the rule is a ceiling
+  //     on them all the same.
   let usd;
   let full;
   if (ownComputer) {
-    const day = ownDayUsd(town.settings);
     const left = pursesOf(town, now, spent).map(([whose, cap, used]) => ({ whose, left: cap - used, why: `${whose} has less than one cent left of today's budget (${shown(used)} of ${cap})` }));
-    left.push({ whose: 'the town', left: day - amount(spent.town), why: `the town's ceiling of ${day} US dollars a day on this computer is used up (${shown(amount(spent.town))} spent; less than one cent is left)` });
     const tightest = left.reduce((low, one) => (one.left < low.left ? one : low));
     if (centsDown(tightest.left) < CENT) return { ...no('budget', tightest.why), scope: tightest.whose };
     usd = centsDown(Math.min(ownRunUsd(maxUsdPerRunOf(town.settings)), tightest.left));
-    // The most a fresh day could ever give this run: the run's ceiling, each purse's whole daily cap and the
-    // day of the computer. A run told less that stops at its ceiling ran short of today's money only.
-    full = centsDown(Math.min(ownRunUsd(maxUsdPerRunOf(town.settings)), day, ...pursesOf(town, now, spent).map(([, cap]) => cap)));
+    // The most a fresh day could ever give this run: the run's ceiling and each purse's whole daily cap.
+    // A run told less that stops at its ceiling ran short of today's money only.
+    full = centsDown(Math.min(ownRunUsd(maxUsdPerRunOf(town.settings)), ...pursesOf(town, now, spent).map(([, cap]) => cap)));
   }
 
   // 7. The owner's yes (docs/adr/0030). A job at level "ask" does not start before he said yes

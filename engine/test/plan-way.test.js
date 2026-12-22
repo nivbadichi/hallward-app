@@ -24,7 +24,8 @@ const { openData } = require('../src/data-folder');
 const { createQueue } = require('../src/jobs');
 const { loadTown } = require('../src/town');
 const { townDay, judge } = require('../src/guard');
-const { ownDayUsd, centsDown } = require('../src/own-computer');
+const { centsDown } = require('../src/own-computer');
+const { budgetCapsOf } = require('../src/limits');
 const { NOW, sampleTown, recordOf, tempFolder, townWithFiles, operateOn } = require('./helpers');
 
 const FAKE = path.join(__dirname, 'fake-claude.js');
@@ -62,10 +63,12 @@ function call(overrides = {}) {
 
 // A town where work can start: ten dollars for the town, four for each district, two for Prudence and
 // Pippa. A town with less gives each of its two districts no more than half of it.
-function openTown(t, { town = 10 } = {}) {
+// The town's own day is what the owner set: three dollars unless a test says otherwise. Its shares add up to it.
+function openTown(t, { town = 3 } = {}) {
   const place = townWithFiles(t);
-  const share = (usd) => Math.min(usd, town / 2);
-  for (const [scope, id, amount] of [['town', null, town], ['district', 'planning', share(4)], ['agent', 'prudence', share(2)], ['district', 'people', share(4)], ['agent', 'pippa', share(2)]]) must(operateOn(place, 'budget', { scope, id, amount }));
+  const half = (usd) => Math.min(usd, town / 2);
+  const [planning, prudence, people, pippa] = town >= 3 ? [2, 2, 1, 1] : [half(4), half(2), half(4), half(2)];
+  for (const [scope, id, amount] of [['town', null, town], ['district', 'planning', planning], ['agent', 'prudence', prudence], ['district', 'people', people], ['agent', 'pippa', pippa]]) must(operateOn(place, 'budget', { scope, id, amount }));
   must(operateOn(place, 'open', {}));
   return place;
 }
@@ -165,12 +168,12 @@ test('a run of the plan way: every act is looked at first, a delete is stopped, 
 
 // ---------- decision 3: the money, a ceiling on estimated use, for both ways ----------
 
-test('the day of the person\'s own computer is the lower of three dollars and the town\'s own limit', () => {
-  assert.equal(ownDayUsd({ budget_per_day: 1 }), 1);
-  assert.equal(ownDayUsd({ budget_per_day: 2.5 }), 2.5);
-  assert.equal(ownDayUsd({ budget_per_day: 3 }), 3);
-  assert.equal(ownDayUsd({ budget_per_day: 20 }), 3);
-  assert.equal(ownDayUsd({}), 3);
+test('the day of the person\'s own computer is the town\'s own limit, whatever it is, and nothing lowers it', () => {
+  assert.equal(budgetCapsOf({ budget_per_day: 1 }).perDayUsd, 1);
+  assert.equal(budgetCapsOf({ budget_per_day: 2.5 }).perDayUsd, 2.5);
+  assert.equal(budgetCapsOf({ budget_per_day: 3 }).perDayUsd, 3);
+  assert.equal(budgetCapsOf({ budget_per_day: 20 }).perDayUsd, 20, 'a limit of twenty is twenty, not three');
+  assert.equal(budgetCapsOf({}).perDayUsd, null, 'no limit set is no money to spend, not a number made up');
   assert.equal(centsDown(0.19999999999999996), 0.2, 'a float a hair under is the cent it means');
   assert.equal(centsDown(0.199), 0.19);
   assert.equal(centsDown(0.005), 0);
@@ -190,8 +193,8 @@ test('the guard alone: the run is told the smallest of what is left, and a town 
   const full = judge({ ...base, spent: { agent: 0, district: 0, town: 1 } });
   assert.equal(full.start, false);
   assert.equal(full.hold, 'budget');
-  // With the town's limit at ten the day of the computer is three.
-  town.settings.budget_per_day = 10;
+  // With the town's limit at three the day of the computer is three.
+  town.settings.budget_per_day = 3;
   assert.equal(judge({ ...base, spent: { agent: 0, district: 0, town: 2.6 } }).usd, 0.4);
   assert.equal(judge({ ...base, spent: { agent: 1.8, district: 1.8, town: 1.8 } }).usd, 0.2, 'the agent\'s 20 cents left');
   assert.equal(judge({ ...base, spent: { agent: 0, district: 3.75, town: 0 } }).usd, 0.25, 'the district\'s 25 cents left');
@@ -215,10 +218,15 @@ test('the guard alone: a job with less than one cent left does not start; one wi
   const cent = judge({ ...base, spent: { agent: 1.99, district: 1.99, town: 1.99 } });
   assert.equal(cent.start, true);
   assert.equal(cent.usd, 0.01);
-  const day = judge({ ...base, spent: { agent: 0, district: 0, town: 2.995 } });
+  // The day is the town's own limit: at three dollars the town's purse is what runs out.
+  town.settings.budget_per_day = 3;
+  const day = judge({ ...base, spent: { agent: 0, district: 0, town: 2.996 } });
   assert.equal(day.start, false);
   assert.equal(day.scope, 'the town');
-  assert.match(day.reason, /ceiling of 3 US dollars a day on this computer/);
+  assert.match(day.reason, /the town has less than one cent left of today's budget \(3 of 3\)/);
+  // With a limit the owner raised to twenty the same spending leaves room: nothing stops it at three.
+  town.settings.budget_per_day = 20;
+  assert.equal(judge({ ...base, spent: { agent: 0, district: 0, town: 2.996 } }).start, true);
 });
 
 for (const way of ['plan', 'key']) {
@@ -336,7 +344,8 @@ for (const way of ['plan', 'key']) {
     assert.equal(job().status, 'waiting_budget');
     assert.equal(job().attempts, 0, 'the try was given back');
     // Later on day 1 money comes back (the owner raises the purses): the job still does not start today.
-    must(operateOn(place, 'budget', { scope: 'district', id: 'planning', amount: 6 }));
+    must(operateOn(place, 'budget', { scope: 'town', id: null, amount: 4 }));
+    must(operateOn(place, 'budget', { scope: 'district', id: 'planning', amount: 3 }));
     must(operateOn(place, 'budget', { scope: 'agent', id: 'prudence', amount: 3 }));
     const sameDay = body(t, way, { mode: 'overbudget' });
     const held = await on(after(60 * 1000), sameDay.body);
@@ -349,7 +358,7 @@ for (const way of ['plan', 'key']) {
     assert.equal(read(place, (db) => db.prepare("SELECT COUNT(*) AS n FROM runs WHERE job_id = 1 AND outcome = 'not_run'").get().n), 1);
 
     // Day 2: other work has used most of the day again, and it stops short once more: held again.
-    spendOn(after(DAY), 'rupert', 2.7);
+    spendOn(after(DAY), 'rupert', 3.7);
     const second = body(t, way, { mode: 'overbudget' });
     const again = await on(after(DAY), second.body);
     assert.equal(again.started && again.started.job, 1, JSON.stringify(again));

@@ -25,6 +25,6 @@ fn main() {
     // The closed list of what a page may ask the core. Each name here gets a permission of its
     // own, and a page is granted it only where tauri.conf.json names it. A core operation that
     // is not on this list cannot be granted to any page at all.
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["town_read", "say_to_lead", "line_open", "guarded_yes", "say_no", "set_day_budget", "plan_status", "runs_are_on", "key_state", "key_open", "key_keep", "key_remove", "key_close"])))
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["town_read", "say_to_lead", "line_open", "guarded_yes", "say_no", "set_day_budget", "set_run_budget", "plan_status", "runs_are_on", "key_state", "key_open", "key_keep", "key_remove", "key_close"])))
         .expect("the app could not be prepared for building");
 }

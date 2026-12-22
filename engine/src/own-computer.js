@@ -10,17 +10,17 @@
 //     brings a launch secret in the key's place
 // In both ways:
 //   - every act of the run is looked at before it happens (act-guard.js)
-//   - a run is told the smallest of one US dollar and what is left today in each of its purses and
-//     in the day of this computer; the day of this computer is the lower of three dollars and the
-//     town's own daily limit (ADR-0031, the owner's ruling of 2026-12-02, ADR-0045). Under a plan
-//     the dollars are Claude's own estimate of use, not a charge: the rule is a ceiling on that
-//     estimate. A run may pass its ceiling by what the step it is in costs.
+//   - a run is told the smallest of the town's own cap on a run and what is left today in each of
+//     its purses; the town's own daily limit is the third of them. Both caps are the owner's, set
+//     in the app's Budget tool and kept in the town's own settings; the engine fixes no number of
+//     its own except what a town starts with (limits.js, BUDGET_DEFAULTS: one US dollar a run,
+//     three a day). Under a plan the dollars are
+//     Claude's own estimate of use, not a charge: the rule is a ceiling on that estimate. A run may
+//     pass its ceiling by what the step it is in costs.
 // Nothing here starts anything or reads anything: it holds the numbers and the checks.
 
-const { isAmount } = require('./limits');
+const { isAmount, BUDGET_DEFAULTS } = require('./limits');
 
-// The most one run may cost, and the most the town may spend in one day, in this setting.
-const OWN_COMPUTER_CEILINGS = Object.freeze({ perRunUsd: 1, perDayUsd: 3 });
 // Below this nothing starts: a run told less than a cent could do nothing.
 const CENT = 0.01;
 
@@ -44,16 +44,10 @@ function ownGateProblem(address) {
   return null;
 }
 
-// The ceiling on one run in this setting: the town's own, and never more than one dollar.
+// The ceiling on one run in this setting: the town's own cap on a run, or what a town starts with
+// when it names none. No number of the mode's own lowers or raises it.
 function ownRunUsd(townPerRun) {
-  return isAmount(townPerRun) ? Math.min(townPerRun, OWN_COMPUTER_CEILINGS.perRunUsd) : OWN_COMPUTER_CEILINGS.perRunUsd;
-}
-
-// The day of this computer: the lower of three dollars and the town's own daily limit, so a lower
-// limit the owner set is the one that holds.
-function ownDayUsd(settings) {
-  const own = settings && isAmount(settings.budget_per_day) ? settings.budget_per_day : Infinity;
-  return Math.min(OWN_COMPUTER_CEILINGS.perDayUsd, own);
+  return isAmount(townPerRun) ? townPerRun : BUDGET_DEFAULTS.perRunUsd;
 }
 
 // An amount in dollars cut down to whole cents. What a float adds up to a hair under a cent
@@ -62,4 +56,4 @@ function centsDown(usd) {
   return Math.floor(usd * 100 + 1e-6) / 100;
 }
 
-module.exports = { OWN_COMPUTER_CEILINGS, CENT, secretProblem, ownGateProblem, ownRunUsd, ownDayUsd, centsDown };
+module.exports = { CENT, secretProblem, ownGateProblem, ownRunUsd, centsDown };

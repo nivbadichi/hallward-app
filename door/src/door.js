@@ -32,6 +32,8 @@
 //                     (src/slip.js) to be signed with the owner's key: one use, two minutes
 //   POST /answer      { question, answer }: "no" with the token alone; "yes" only with the slip and
 //                     the owner's signature of it (the rules are named in the README)
+//   POST /run-budget  { amount }: what one run may cost, dollars 0.5 to 20 in halves, through the
+//                     engine's own "budget" operation for the scope "run" (src/run-budget.js)
 //   POST /day-budget  { amount }: the town's daily ceiling, whole dollars 1 to 20, through the
 //                     engine's own "budget" operation (src/day-budget.js)
 //
@@ -53,6 +55,7 @@ const { makeSlip, createSlipBook, canonicalBytes } = require('./slip');
 const { parseOwnerKey, signedBy } = require('./owner-key');
 const { standInLead } = require('./stand-in-lead');
 const { amountFrom, setDayBudget, statusOf, SHAPE: DAY_BUDGET_SHAPE } = require('./day-budget');
+const { amountFrom: runAmountFrom, setRunBudget, SHAPE: RUN_BUDGET_SHAPE } = require('./run-budget');
 const { createRealRun } = require('../../engine/src/real-run');
 const { dataFolderProblem, openData, withTownHeld } = require('../../engine/src/data-folder');
 const { stayAwake } = require('../../engine/src/awake');
@@ -65,7 +68,8 @@ const SENTENCE = '/sentence';
 const SLIP = '/slip';
 const ANSWER = '/answer';
 const DAY_BUDGET = '/day-budget';
-const KNOWN = new Set([...Object.keys(READS), LINE, SENTENCE, SLIP, ANSWER, DAY_BUDGET]);
+const RUN_BUDGET = '/run-budget';
+const KNOWN = new Set([...Object.keys(READS), LINE, SENTENCE, SLIP, ANSWER, DAY_BUDGET, RUN_BUDGET]);
 
 // The engine's refusals of an event, as answers a page understands.
 const STATUS_OF = Object.freeze({
@@ -479,6 +483,26 @@ async function openDoor(settings = {}) {
     }
   }
 
+  // What one run may cost (src/run-budget.js), written the same way as the day's ceiling.
+  async function runBudgetRoute(req, res) {
+    const body = await readBody(req, RUN_BUDGET_SHAPE);
+    if (!body.ok && body.refused[0].rule === 'too-big') {
+      res.on('finish', () => req.destroy());
+      send(req, res, 413, { refused: body.refused }, { connection: 'close' });
+      return;
+    }
+    if (!body.ok) { send(req, res, 400, { refused: body.refused }); return; }
+    const taken = runAmountFrom(body.value);
+    if (!taken.ok) { send(req, res, statusOf(taken.refused[0].rule), { refused: taken.refused }); return; }
+    const done = setRunBudget({ townDir, dataDir, outDir, amount: taken.amount, now: now(), busyMs });
+    if (!done.ok) { send(req, res, statusOf(done.refused[0].rule), { refused: done.refused }); return; }
+    send(req, res, 200, { set: done.set, cap: done.cap, said: done.said });
+    if (done.set) {
+      announce('written');
+      wake();
+    }
+  }
+
   function openLine(req, res) {
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
@@ -524,6 +548,7 @@ async function openDoor(settings = {}) {
     if (req.method === 'POST' && where === SLIP) { await slipRoute(req, res); return; }
     if (req.method === 'POST' && where === ANSWER) { await answerRoute(req, res); return; }
     if (req.method === 'POST' && where === DAY_BUDGET) { await dayBudgetRoute(req, res); return; }
+    if (req.method === 'POST' && where === RUN_BUDGET) { await runBudgetRoute(req, res); return; }
     if (KNOWN.has(where)) { send(req, res, 405, { refused: refusal('wrong-method', `${where} does not take ${req.method}`).refused }); return; }
     send(req, res, 404, { refused: refusal('not-a-door', `the door has no ${where}`).refused });
   }

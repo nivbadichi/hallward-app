@@ -47,6 +47,7 @@ without waiting for the page viewer to be taken down.
 | `guarded_yes` | The owner's yes to one question that waits for it, by the question's number. Nothing more is asked of the person (below) |
 | `say_no` | The owner's no to one such question, by its number |
 | `set_day_budget` | The town's daily limit, whole dollars from 1 to 20, as the door's `POST /day-budget` takes it. Outside 1 to 20 it is refused in the core and nothing is sent; the answer is the door's own status and words |
+| `set_run_budget` | The most one run may cost, dollars from 0.5 to 20 in steps of half a dollar, as the door's `POST /run-budget` takes it. Outside that, or off a half step, it is refused in the core and nothing is sent |
 | `key_state` | Whether the person's key is kept, and the day: `[kept, day or null]`. Never the key |
 | `key_open` | Opens the small key window, or brings it forward |
 

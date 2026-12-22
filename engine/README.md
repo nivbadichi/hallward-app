@@ -191,7 +191,7 @@ or the setting `HALLWARD_DATA` set once. Both are written `...` below.
 | `hallward clone <town> <id> <new id> [--name <name>] ...` | A new draft: the same work parts, a blank face, no budget |
 | `hallward retire <town> <id> ...` / `bring-back` | No more work; the record stays / back, as a draft |
 | `hallward rollback <town> <id> --to <version> ...` | Back to a kept version, written as a new version |
-| `hallward budget <town> agent <id> <amount\|none> ...` | Also `district <id> <amount\|none>` and `town <amount\|none>` |
+| `hallward budget <town> agent <id> <amount\|none> ...` | Also `district <id> <amount\|none>`, `town <amount\|none>` and `run <amount>` (the most one run may cost: 0.5 to 20 in halves) |
 | `hallward road <town> open\|close <from> <to> ...` | Who may hand work to whom. A road is one-way |
 | `hallward freeze <town> ...` / `open` | The town's one switch. Frozen: nothing starts by itself |
 | `hallward changes <town>` | The change log, oldest first |
@@ -583,8 +583,7 @@ Git Bash's spellings, `/c/...`; never through `~name`, a file stuck to a flag, a
 `--bare`, and the look before every act as in the key way. The key way below (`{ secret }` with a gatekeeper) is the second way.
 
 **The money, in both ways** (ADR-0045 decision 3): a run is told, with `--max-budget-usd`, the smallest of one dollar
-and what is left today in each of its purses and in the day of this computer (the lower of three dollars and the town's
-own daily limit), in whole cents; with less than a cent left the job waits for money. Runs may overlap, so a run's whole
+and what is left today in each of its purses (the town's own daily limit is the third purse; ADR-0049), in whole cents; with less than a cent left the job waits for money. Runs may overlap, so a run's whole
 ceiling is written to the day when it starts and the difference when its cost is known. A run may pass its ceiling by
 what the step it is in costs; under a plan the dollars are Claude's own estimate of use, not a charge. A run told less
 than a whole run's ceiling (what was left today) that stops at it leaves its job waiting for money, not closed, and
@@ -662,7 +661,9 @@ when the guard gives it money. A job stopped short three times ends, and says to
 - **A job is tried a set number of times**: the agent's `limits.max_tries`, or three. After the last try
   it is given up (`dead`) and never started again.
 - **A run has a ceiling on money and on steps.** The most one run may cost is the town's
-  `limits.max_usd_per_run` in `town.json`, or 1 US dollar when the town names none; the most steps are
+  `limits.max_usd_per_run` in `town.json` (the owner sets it in the app's Budget tool, from 0.5 to 20 dollars, or with
+  `hallward budget <town> run <amount>`), or 1 US dollar when the town names none, on the person's own computer as well
+  (ADR-0049); the most steps are
   the agent's `limits.max_turns`, or 40. Claude itself stops at either. A run stopped at its ceiling is
   given up at once and not tried again by itself: a second try would spend the same again
   ([ADR-0031](../docs/adr/0031-a-ceiling-on-every-run-and-a-word-before-a-purse-is-empty.md)). Not yet

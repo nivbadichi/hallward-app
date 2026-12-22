@@ -920,7 +920,7 @@ function livePage(o = {}) {
   const p = page({ money: { spent: 0.4, ceiling: 3 }, ...o });
   Object.assign(p, {
     HW: { open: null }, dmJobs: () => [], dmList: (x, k) => (x && Array.isArray(x[k]) ? x[k] : []), uc: (x) => String(x), hwX: () => '', money: (v) => '$' + v,
-    dmTxt: (x) => String(x == null ? '' : x), NR: 'not recorded', dmLimHtml: () => '', AB: {}, an: (x) => String(x), kw: (x) => String(x), announce() {}, dmLock() {},
+    dmTxt: (x) => String(x == null ? '' : x), NR: 'not recorded', dmLimHtml: () => '', dmRunHtml: () => '', dmRunCeil: () => null, dmRunMoney: (n) => '$' + n, dmCapNote: () => '', AB: {}, an: (x) => String(x), kw: (x) => String(x), announce() {}, dmLock() {},
   });
   p.dmM = (v) => '$' + Number(v).toFixed(2);
   return p;

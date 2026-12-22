@@ -531,6 +531,12 @@ impl Team {
         self.door()?.set_day_budget(dollars)
     }
 
+    /// What one run may cost, dollars from 0.5 to 20 in steps of half a dollar. Refused here, before any request, outside that;
+    /// otherwise the door's own status and words. Nothing is asked of the person.
+    pub fn set_run_budget(&self, dollars: f64) -> Result<(u16, String), String> {
+        self.door()?.set_run_budget(dollars)
+    }
+
     /// Operation 1 of 6: one of the door's reads, by its name. A name not on the list is refused here.
     pub fn read(&self, what: &str) -> Result<(u16, String), String> {
         let door = self.door()?;

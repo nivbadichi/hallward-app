@@ -83,7 +83,8 @@ What Anthropic's own pages say (read 2026-12-09; not legal advice):
      (`Read(~/.claude/**)`, `Read(~/.claude.json)`, `Read(**/.credentials.json)`, and the named folder);
    - the run is the person's own Windows user; `ownComputer: null` (the wall) is unchanged.
 
-3. **Money: a ceiling on estimated use, for both ways.** A run on the person's own computer is told, with
+3. **Money: a ceiling on estimated use, for both ways.** (The numbers in this decision, one dollar a run and three a
+   day as fixed ceilings, are replaced by the owner's own caps: [ADR-0049](0049-the-owners-own-caps-on-money.md).) A run on the person's own computer is told, with
    `--max-budget-usd`, the smallest of: one US dollar (or the town's lower ceiling on a run), what is left
    today in each of its purses (agent, district, town), and what is left of the day of this computer. The
    day of this computer is the lower of three dollars and the town's own `settings.budget_per_day`, so a

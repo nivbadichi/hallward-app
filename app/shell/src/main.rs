@@ -129,6 +129,13 @@ async fn set_day_budget(team: State<'_, Arc<Team>>, dollars: u64) -> Result<(u16
     tauri::async_runtime::spawn_blocking(move || team.set_day_budget(dollars)).await.map_err(|_| NO_ANSWER.to_string())?
 }
 
+/// What one run may cost, in dollars from 0.5 to 20 in steps of half a dollar (refused in the core outside that, before anything is sent).
+#[tauri::command]
+async fn set_run_budget(team: State<'_, Arc<Team>>, dollars: f64) -> Result<(u16, String), String> {
+    let team = team.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || team.set_run_budget(dollars)).await.map_err(|_| NO_ANSWER.to_string())?
+}
+
 // ---------- the person's own Claude plan (plan.rs, ADR-0045) ----------
 // The page may ask whether the person is signed in to his Claude plan in his own Claude program.
 // Nothing of the sign-in reaches the page or the core: the status is three plain facts. HallWard
@@ -228,7 +235,7 @@ fn main() {
 
     tauri::Builder::default()
         // The closed list of what a page may ask the core.
-        .invoke_handler(tauri::generate_handler![town_read, say_to_lead, line_open, guarded_yes, say_no, set_day_budget, plan_status, runs_are_on, key_state, key_open, key_keep, key_remove, key_close])
+        .invoke_handler(tauri::generate_handler![town_read, say_to_lead, line_open, guarded_yes, say_no, set_day_budget, set_run_budget, plan_status, runs_are_on, key_state, key_open, key_keep, key_remove, key_close])
         // Closing the window ends the program there and then: the process ends itself and
         // Windows takes the window and the page viewer with it. It does not wait for the
         // window library to take the page viewer down first: on the walk, that way left a
