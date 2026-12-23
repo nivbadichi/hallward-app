@@ -3792,6 +3792,7 @@ function dmPlanHtml(){var u=dmUse(),g=u&&u.guard,r=u&&u.reading,wn=g&&typeof g.w
   h+=e&&(typeof e.session==='number'||typeof e.week==='number')?'<p class="hw-sub">A job usually takes about '+(typeof e.session==='number'?e.session+'% of the 5-hour limit':'')+(typeof e.session==='number'&&typeof e.week==='number'?' and ':'')+(typeof e.week==='number'?e.week+'% of the weekly one':'')+'. This is an estimate from '+e.runs+' measured jobs; your other Claude work moves the numbers too.</p>'
     :'<p class="hw-sub">No estimate yet. HallWard needs a few finished jobs to measure what one takes of your limits.</p>';
   return h+(DM.app?dmPzHtml():'')}
+/* the pause line answers clicks and the arrow keys; the daily and run limits do the same below */
 if(DM&&DM.app){
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-pz]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmPz;
     if(k==='set')dmPzSet();else if(k==='less')dmPzPick(dmPzN()-5,'[data-dm-pz="less"]');else if(k==='more')dmPzPick(dmPzN()+5,'[data-dm-pz="more"]')});
