@@ -17,7 +17,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 /// The door's reads the page may ask for, by the names the page uses. Nothing else is a read.
-const READS: [(&str, &str); 8] = [
+const READS: [(&str, &str); 9] = [
     ("town", "/town"),
     ("agents", "/agents"),
     ("jobs", "/jobs"),
@@ -26,6 +26,7 @@ const READS: [(&str, &str); 8] = [
     ("change-log", "/change-log"),
     ("money", "/money"),
     ("starter", "/starter"),
+    ("usage", "/usage"),
 ];
 const SENTENCE: &str = "/sentence";
 const LINE: &str = "/line";
@@ -35,6 +36,10 @@ const DAY_BUDGET: &str = "/day-budget";
 /// The town's daily limit, in whole dollars (door/src/day-budget.js): the door's own range.
 pub const DAY_BUDGET_LOWEST: u64 = 1;
 pub const DAY_BUDGET_HIGHEST: u64 = 20;
+const USAGE_GUARD: &str = "/usage-guard";
+/// Where HallWard pauses new work on the owner's own Claude plan, in percent of his Claude limits, in steps of five (door/src/usage-guard.js): the door's own range.
+pub const USAGE_GUARD_LOWEST: u64 = 50;
+pub const USAGE_GUARD_HIGHEST: u64 = 95;
 const RUN_BUDGET: &str = "/run-budget";
 /// What one run may cost, in US dollars, in steps of half a dollar (door/src/run-budget.js): the door's own range.
 pub const RUN_BUDGET_LOWEST: f64 = 0.5;
@@ -239,6 +244,15 @@ impl Door {
             return Ok((400, format!("{{\"refused\":[{{\"rule\":\"day-budget-not-understood\",\"message\":\"the town's daily limit is a whole number of dollars, {DAY_BUDGET_LOWEST} to {DAY_BUDGET_HIGHEST}\"}}]}}")));
         }
         self.ask("POST", DAY_BUDGET, Some(&format!("{{\"amount\":{dollars}}}"))).map_err(|_| OUT_OF_REACH.to_string())
+    }
+
+    /// Where HallWard pauses new work, a share of the owner's own Claude limits from 50 to 95 percent in steps of five. Outside that
+    /// nothing is sent: the answer is a refusal in the door's own shape, as for the day's limit.
+    pub fn set_usage_guard(&self, pause: u64) -> Result<(u16, String), String> {
+        if !(USAGE_GUARD_LOWEST..=USAGE_GUARD_HIGHEST).contains(&pause) || pause % 5 != 0 {
+            return Ok((400, format!("{{\"refused\":[{{\"rule\":\"usage-guard-not-understood\",\"message\":\"where HallWard pauses is a share of your Claude limits from {USAGE_GUARD_LOWEST} to {USAGE_GUARD_HIGHEST} percent, in steps of 5\"}}]}}")));
+        }
+        self.ask("POST", USAGE_GUARD, Some(&format!("{{\"pause\":{pause}}}"))).map_err(|_| OUT_OF_REACH.to_string())
     }
 
     /// What one run may cost, dollars from 0.5 to 20 in steps of half a dollar. Outside that nothing is sent: the
@@ -506,7 +520,7 @@ mod tests {
         for (name, path) in READS {
             assert_eq!(read_path(name), Some(path));
         }
-        assert_eq!(READS.len(), 8);
+        assert_eq!(READS.len(), 9);
         for other in ["", "line", "Starter", "starter/", "starters", "sentence", "/town", "town/", "town?x=1", "Town", "../town", "answer", "yes", "start", "token", "town\r\nHost: x"] {
             assert_eq!(read_path(other), None, "{other:?} is not a read");
         }
@@ -696,6 +710,32 @@ mod tests {
             let (status, said) = door.set_run_budget(wrong).unwrap();
             assert_eq!(status, 400, "{wrong}");
             assert!(said.contains("\"run-budget-not-understood\"") && said.contains("0.5 to 20"), "{said}");
+        }
+        assert!(heard.try_recv().is_err(), "it was sent");
+    }
+
+    #[test]
+    fn where_hallward_pauses_is_sent_in_fives_from_50_to_95_and_nothing_else_is_sent() {
+        let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        assert_eq!(Door::new(port, TOKEN.into()).set_usage_guard(75).unwrap().0, 200);
+        let sent = heard.recv().unwrap();
+        assert!(sent.starts_with("POST /usage-guard HTTP/1.1\r\n"), "{sent}");
+        assert!(sent.contains(&format!("\r\nAuthorization: Bearer {TOKEN}\r\n")));
+        assert_eq!(sent.split("\r\n\r\n").nth(1).unwrap(), "{\"pause\":75}");
+
+        for edge in [50u64, 95] {
+            let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+            Door::new(port, TOKEN.into()).set_usage_guard(edge).unwrap();
+            assert_eq!(heard.recv().unwrap().split("\r\n\r\n").nth(1).unwrap(), format!("{{\"pause\":{edge}}}"));
+        }
+
+        // under 50, over 95, or off a step of five: refused here, nothing sent. There is no value that means no guard.
+        let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        let door = Door::new(port, TOKEN.into());
+        for wrong in [0u64, 45, 49, 96, 100, 92, 51, u64::MAX] {
+            let (status, said) = door.set_usage_guard(wrong).unwrap();
+            assert_eq!(status, 400, "{wrong}");
+            assert!(said.contains("\"usage-guard-not-understood\"") && said.contains("50 to 95"), "{said}");
         }
         assert!(heard.try_recv().is_err(), "it was sent");
     }

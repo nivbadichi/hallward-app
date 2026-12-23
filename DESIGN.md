@@ -280,6 +280,11 @@ the app starts the team itself (below), the window shows the town behind it, exa
   ask line, the button and its amber form are the talk's own parts. In the app, whenever a yes waits, Douglas's name carries the amber mark ("Douglas, needs you") on every daily open, not only after the first start; it goes when the question is answered. The focus stays on the button that was
   pressed, and goes to the sentence box when the question is gone. In door mode behind a link there are no
   buttons: Projects lists the open questions and they are not answered there. Not walked: a screen reader.
+- **On a plan: two limits, no dollars (app mode, in the Budget tool; ADR-0050).** When the town is paid for by the owner's own Claude plan
+  (the default) the dollar rows below are not shown. In their place: one line saying so, two bars ("5-hour limit", "Weekly limit") with the percent used
+  and when each resets, a note in English and Hebrew from ten points under the pause line and a red one when HallWard has paused, one line with the
+  estimate ("an estimate from N measured jobs", or "No estimate yet"), and a stepper "HallWard pauses new work when a limit is this full" from 50% to 95% in
+  fives, like the daily limit's. A limit that could not be read says "Not read". Everything is from the door's `/usage` read and the money's `mode`.
 - **The cap on one run, and the word at 80% (app mode, in the Budget tool; ADR-0049).** Under the daily limit, a second row of the same
   make: "The most one run may cost", the number ("$1 a run", from $0.5 to $20 in steps of half a dollar) between a minus
   and a plus, and Set. It reads and writes like the daily limit (the number is the town's, read from the money; the

@@ -13,6 +13,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { BILLING_MODES } = require('./limits');
+const { pauseProblem } = require('./usage');
 const { isPlainObject, isText, isList } = require('./record');
 
 const TOWN_RULE = 'town-definition';
@@ -101,8 +103,10 @@ function loadTown(dir) {
       && isSize(v.limits.persona_max_bytes) && isSize(v.limits.instructions_max_bytes)
       && (v.limits.max_running === undefined || isSize(v.limits.max_running))
       && (v.limits.max_usd_per_run === undefined || (typeof v.limits.max_usd_per_run === 'number' && Number.isFinite(v.limits.max_usd_per_run) && v.limits.max_usd_per_run > 0))
-      && (v.limits.standing_note_max_bytes === undefined || isSize(v.limits.standing_note_max_bytes)),
-    `name, switch (${SWITCHES.join(', ')}), check_subjects, budget_per_day and limits with persona_max_bytes and instructions_max_bytes`,
+      && (v.limits.standing_note_max_bytes === undefined || isSize(v.limits.standing_note_max_bytes))
+      && (v.billing_mode === undefined || BILLING_MODES.includes(v.billing_mode))
+      && (v.usage_guard === undefined || (isPlainObject(v.usage_guard) && pauseProblem(v.usage_guard.pause_pct) === null)),
+    `name, switch (${SWITCHES.join(', ')}), check_subjects, budget_per_day and limits with persona_max_bytes and instructions_max_bytes (and, when written, billing_mode: ${BILLING_MODES.join(' or ')}, and usage_guard with a pause_pct the owner may set)`,
     {
       name: path.basename(root), switch: 'frozen', check_subjects: [], budget_per_day: null,
       limits: { persona_max_bytes: 1, instructions_max_bytes: 1 },

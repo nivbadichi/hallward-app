@@ -26,7 +26,8 @@ const { commit, recover } = require('./transaction');
 const { TRIGGER_FILE, TRIGGER_RULES, triggerInOrder, triggerShapeProblems } = require('./triggers');
 const { dataFolderProblem, withTownHeld } = require('./data-folder');
 const { timeSettingsProblem } = require('./guard');
-const { capProblem } = require('./limits');
+const { capProblem, BILLING_MODES } = require('./limits');
+const { pauseProblem } = require('./usage');
 
 // Where the registry office keeps its books, inside the town's folder (docs/adr/0012).
 const LOG_FILE = 'registry/changes.jsonl';
@@ -351,7 +352,18 @@ const OPERATIONS = {
         said: `One run may cost at most ${amount} US dollar(s).`,
       };
     }
-    return refusal(REFUSALS.input, 'a budget is set for: agent <id>, district <id>, town, or run');
+    // How the town is paid for (docs/adr/0050): the owner's own Claude plan, or a paid key.
+    if (scope === 'mode') {
+      if (!BILLING_MODES.includes(id)) return refusal(REFUSALS.input, `the town is paid for by: ${BILLING_MODES.join(' or ')}`);
+      return { target: 'town', settings: { ...town.settings, billing_mode: id }, said: id === 'plan' ? 'The town is paid for by your own Claude plan: no dollar budget, your Claude limits are watched instead.' : 'The town is paid for by a paid key: the daily and per-run dollar caps hold.' };
+    }
+    // Where HallWard pauses new work on the owner's own plan: a share of his two Claude limits.
+    if (scope === 'usage') {
+      const problem = pauseProblem(amount);
+      if (problem) return refusal(REFUSALS.input, problem);
+      return { target: 'town', settings: { ...town.settings, usage_guard: { pause_pct: amount } }, said: `HallWard pauses new work when either of your Claude limits is ${amount} percent used.` };
+    }
+    return refusal(REFUSALS.input, 'a budget is set for: agent <id>, district <id>, town, run, mode <plan|key> or usage <percent>');
   },
 
   road(town, { from, to, open }) {

@@ -350,7 +350,7 @@ test('a data file from slice 2a is brought up to date without losing a job: old 
   const made = mail(place, 'message-1').jobs[0];
   // Put the file back to how slice 2a left it: step 3, no runs, no pin.
   const old = openData(place.data);
-  old.exec('DROP INDEX runs_job_attempt; DROP INDEX runs_job; DROP TABLE runs; ALTER TABLE jobs DROP COLUMN agent_version; ALTER TABLE jobs DROP COLUMN project; ALTER TABLE jobs DROP COLUMN parent_job; ALTER TABLE jobs DROP COLUMN maker; DROP TABLE questions; DROP TABLE letterbox; DROP TABLE awake; DROP INDEX notes_scope; DROP TABLE notes; PRAGMA user_version = 3;');
+  old.exec('DROP INDEX runs_job_attempt; DROP INDEX runs_job; DROP TABLE runs; ALTER TABLE jobs DROP COLUMN agent_version; ALTER TABLE jobs DROP COLUMN project; ALTER TABLE jobs DROP COLUMN parent_job; ALTER TABLE jobs DROP COLUMN maker; DROP TABLE questions; DROP TABLE letterbox; DROP TABLE awake; DROP TABLE usage_log; DROP INDEX notes_scope; DROP TABLE notes; PRAGMA user_version = 3;');
   old.close();
 
   const { queue, runs } = onDisk(t, place);

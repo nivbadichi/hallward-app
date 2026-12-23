@@ -4,6 +4,19 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
 
 ## Unreleased
 
+### Changed: on your own Claude plan HallWard counts no dollars; it watches your two Claude limits
+
+- **Plan is the default.** A town on the owner's own Claude plan has no separate dollar budget. The Budget tool shows his
+  5-hour and weekly limits as Claude states them, with their reset times, and the one thing he sets: where HallWard pauses
+  new work (50 to 95 percent, default 90; the warning comes ten points earlier). There is no value that switches the guard
+  off. The dollar caps of the previous change remain for a paid key (`billing_mode: key`). ADR-0050.
+- **Your other Claude work keeps room.** At the pause line jobs wait, nothing is lost, and they go on when the limit resets
+  or the line is raised. A limit that cannot be read never stops work and is shown as not read.
+- **An estimate that says it is one.** After a few finished jobs the tool says what a job usually takes of each limit; before
+  that it says there is no estimate yet.
+- **New:** `hallward budget <town> mode <plan|key>`, `hallward budget <town> usage <percent>`, door `POST /usage-guard` and
+  `GET /usage`, app core `set_usage_guard`.
+
 ### Changed: the two caps on money are the owner's, and visible
 
 - **The hidden ceiling is gone.** A real run on the person's own computer used to be held to one US dollar a run

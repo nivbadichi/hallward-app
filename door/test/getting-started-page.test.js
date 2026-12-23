@@ -920,7 +920,7 @@ function livePage(o = {}) {
   const p = page({ money: { spent: 0.4, ceiling: 3 }, ...o });
   Object.assign(p, {
     HW: { open: null }, dmJobs: () => [], dmList: (x, k) => (x && Array.isArray(x[k]) ? x[k] : []), uc: (x) => String(x), hwX: () => '', money: (v) => '$' + v,
-    dmTxt: (x) => String(x == null ? '' : x), NR: 'not recorded', dmLimHtml: () => '', dmRunHtml: () => '', dmRunCeil: () => null, dmRunMoney: (n) => '$' + n, dmCapNote: () => '', AB: {}, an: (x) => String(x), kw: (x) => String(x), announce() {}, dmLock() {},
+    dmTxt: (x) => String(x == null ? '' : x), NR: 'not recorded', dmMode: () => 'key', dmLimHtml: () => '', dmRunHtml: () => '', dmRunCeil: () => null, dmRunMoney: (n) => '$' + n, dmCapNote: () => '', AB: {}, an: (x) => String(x), kw: (x) => String(x), announce() {}, dmLock() {},
   });
   p.dmM = (v) => '$' + Number(v).toFixed(2);
   return p;
@@ -942,6 +942,26 @@ test("34. the real Budget card draws the hint once, keeps it on a redraw, and no
   const q = livePage({ fs: { fin: false } });
   vm.runInContext(pageFn('dmToolHtml'), q);
   assert.doesNotMatch(run(q, "dmToolHtml('budget')"), /gs-hint/, 'not in the first start');
+});
+
+test('34b. on a plan the real Budget card shows the two Claude limits, not dollars, and says when a limit could not be read', { skip }, () => {
+  const p = livePage();
+  const use = { guard: { pause_pct: 90, warn_pct: 80 }, reading: { session: { pct: 83, resets_at: '2026-12-23T18:00:00Z' }, week: { pct: 40, resets_at: null } },
+    standing: { state: 'near', window: 'session' }, estimate: { session: 6, week: 1, runs: 5 } };
+  Object.assign(p, { dmMode: () => 'plan', dmUse: () => use, dmPzHtml: () => '<div data-test="stepper"></div>', dmWhen: () => '23 Dec, 20:00', gsHintShow: () => '' });
+  for (const n of ['dmWin', 'dmUseNote', 'dmPlanHtml', 'dmToolHtml']) vm.runInContext(pageFn(n), p);
+  const html = run(p, "dmToolHtml('budget')");
+  assert.match(html, /5-hour limit/);
+  assert.match(html, /83% used/);
+  assert.match(html, /Weekly limit/);
+  assert.match(html, /an estimate from 5 measured jobs/);
+  assert.match(html, /dir="rtl" lang="he"/, 'the word before a limit is full is also in Hebrew, right to left');
+  assert.doesNotMatch(html, /hw-money|\$/, 'no dollars on a plan');
+  assert.match(html, /data-test="stepper"/);
+  use.reading = null; use.estimate = null; use.standing = { state: 'unknown' };
+  const none = run(p, "dmToolHtml('budget')");
+  assert.match(none, /could not be read/);
+  assert.match(none, /No estimate yet/);
 });
 
 test('35. the real dmSend makes the job hint due only when a job was made, and redraws the talk after the job lines', { skip }, async () => {

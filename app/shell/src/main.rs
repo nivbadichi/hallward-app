@@ -86,7 +86,7 @@ fn first_page(debug: bool, mut args: impl Iterator<Item = String>) -> &'static s
 // Each answers with the door's own status and the door's own answer as text; the page reads it
 // as it reads the door. A failure says only that the town did not answer, or why the team is not up.
 
-/// One of the door's reads: town, agents, jobs, runs, questions, change-log, money, starter. No other name.
+/// One of the door's reads: town, agents, jobs, runs, questions, change-log, money, starter, usage. No other name.
 #[tauri::command]
 async fn town_read(team: State<'_, Arc<Team>>, what: String) -> Result<(u16, String), String> {
     let team = team.inner().clone();
@@ -134,6 +134,13 @@ async fn set_day_budget(team: State<'_, Arc<Team>>, dollars: u64) -> Result<(u16
 async fn set_run_budget(team: State<'_, Arc<Team>>, dollars: f64) -> Result<(u16, String), String> {
     let team = team.inner().clone();
     tauri::async_runtime::spawn_blocking(move || team.set_run_budget(dollars)).await.map_err(|_| NO_ANSWER.to_string())?
+}
+
+/// Where HallWard pauses new work on the owner's own Claude plan, in percent of his Claude limits from 50 to 95 in steps of five (refused in the core outside that, before anything is sent).
+#[tauri::command]
+async fn set_usage_guard(team: State<'_, Arc<Team>>, pause: u64) -> Result<(u16, String), String> {
+    let team = team.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || team.set_usage_guard(pause)).await.map_err(|_| NO_ANSWER.to_string())?
 }
 
 // ---------- the person's own Claude plan (plan.rs, ADR-0045) ----------
@@ -235,7 +242,7 @@ fn main() {
 
     tauri::Builder::default()
         // The closed list of what a page may ask the core.
-        .invoke_handler(tauri::generate_handler![town_read, say_to_lead, line_open, guarded_yes, say_no, set_day_budget, set_run_budget, plan_status, runs_are_on, key_state, key_open, key_keep, key_remove, key_close])
+        .invoke_handler(tauri::generate_handler![town_read, say_to_lead, line_open, guarded_yes, say_no, set_day_budget, set_run_budget, set_usage_guard, plan_status, runs_are_on, key_state, key_open, key_keep, key_remove, key_close])
         // Closing the window ends the program there and then: the process ends itself and
         // Windows takes the window and the page viewer with it. It does not wait for the
         // window library to take the page viewer down first: on the walk, that way left a

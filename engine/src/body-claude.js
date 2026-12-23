@@ -26,6 +26,7 @@ const { compileRecord, CLAUDE_TOOLS, PERMISSION_MODE, fileNameFor } = require('.
 const { isPlainObject } = require('./record');
 const { secretProblem, ownGateProblem, ownRunUsd } = require('./own-computer');
 const { denyRules } = require('./act-guard');
+const { parseEvents, limitHitIn } = require('./usage');
 
 // Where the look before an act lives, and where its stops are written while a run works.
 const ACT_HOOK = path.join(__dirname, 'act-hook.js');
@@ -406,11 +407,12 @@ function createClaudeBody({
   };
 
   // One process. Resolves { ok, text, sessionId, cost, turns, why }.
-  function runOnce(prompt, { agent, tools, cwd, resume, signal, maxUsd = null, who, hook = null, definition = null, maxTurns = null }) {
+  function runOnce(prompt, { agent, tools, cwd, resume, signal, maxUsd = null, who, hook = null, definition = null, maxTurns = null, plan: onPlan = false }) {
     return new Promise((resolve) => {
       // The worker stopped this run before it began (its own limit, docs/adr/0023): start nothing.
       if (signal && signal.aborted) { resolve({ ok: false, cost: null, spawned: false, why: 'the worker stopped the run' }); return; }
-      const args = ['-p', '--agent', agent, '--output-format', 'json', '--permission-mode', PERMISSION_MODE, '--allowedTools', ...tools];
+      // On the owner's own plan (docs/adr/0050) the output is a stream, so that the lines in which Claude says where his two limits stand are heard; its last line is the same answer.
+      const args = ['-p', '--agent', agent, '--output-format', onPlan ? 'stream-json' : 'json', ...(onPlan ? ['--verbose'] : []), '--permission-mode', PERMISSION_MODE, '--allowedTools', ...tools];
       // The ceiling on what this run may cost: Claude itself stops at it (docs/adr/0031). It goes
       // before the list of tools, which takes every word after it.
       if (maxUsd !== null) args.unshift('--max-budget-usd', String(maxUsd));
@@ -462,6 +464,7 @@ function createClaudeBody({
         if (stopped) { resolve({ ok: false, why: `the run took longer than its limit of ${Math.round(limitMs / 1000)} seconds and was stopped` }); return; }
         let answer;
         try { answer = JSON.parse(out.trim().split('\n').pop()); } catch { answer = null; }
+        const usage = onPlan ? parseEvents(out, Date.now()) : null;
         if (!answer || typeof answer !== 'object') {
           log('claude gave nothing readable', code, err.slice(0, 500), out.slice(0, 500));
           resolve({ ok: false, why: `Claude ended with code ${code} and no readable answer` });
@@ -475,6 +478,7 @@ function createClaudeBody({
           text: String(answer.result || '').trim(),
           sessionId: typeof answer.session_id === 'string' ? answer.session_id : null,
           cost,
+          usage,
           turns: Number.isInteger(answer.num_turns) ? answer.num_turns : null,
           why: code === 0 ? 'Claude reported an error' : `Claude ended with code ${code}`,
         });
@@ -555,7 +559,9 @@ function createClaudeBody({
     const passed = isPlainObject(call.ceilings) ? call.ceilings : {};
     const givenUsd = typeof passed.usd === 'number' && Number.isFinite(passed.usd) && passed.usd > 0 ? passed.usd : null;
     // On the person's own computer one dollar is the most, whatever was passed or left out.
-    const maxUsd = ownComputer === null ? givenUsd : ownRunUsd(givenUsd);
+    // On the owner's own plan (docs/adr/0050) no dollar ceiling is set: Claude's own limits and the steps and minutes of the run are.
+    const onPlan = passed.plan === true && ownComputer !== null;
+    const maxUsd = onPlan ? null : (ownComputer === null ? givenUsd : ownRunUsd(givenUsd));
     const maxTurns = Number.isInteger(passed.turns) && passed.turns >= 1 ? passed.turns : (call.agent.record.limits ? call.agent.record.limits.max_turns : null);
     const stoppedAt = (which) => `the run reached its ceiling of ${which === 'money' ? `${maxUsd} US dollar(s)` : `${maxTurns} step(s)`} and was stopped; it is not tried again by itself`;
 
@@ -591,8 +597,8 @@ function createClaudeBody({
     // What a process is charged against the day: what Claude reported, or, when it reported nothing
     // (stopped, timed out, crashed, no price in its answer), the whole ceiling of the run. A process
     // that was never started costs nothing. Outside the person's own computer a second process (the retry) is a new run and a new ceiling; on it there is none.
-    const charged = (ran) => (ran.spawned === false ? 0 : (typeof ran.cost === 'number' ? ran.cost : maxUsd));
-    let run = await runOnce(jobCard(call), { agent: call.agent.id, tools, cwd, signal, maxUsd, who, hook, definition, maxTurns });
+    const charged = (ran) => (ran.spawned === false || onPlan ? 0 : (typeof ran.cost === 'number' ? ran.cost : maxUsd));
+    let run = await runOnce(jobCard(call), { agent: call.agent.id, tools, cwd, signal, maxUsd, who, hook, definition, maxTurns, plan: onPlan });
     if (meter) meter.charge += charged(run);
     let cost = run.cost;
     // On the person's own computer there is no second try of its own: it would be a second process with a second
@@ -606,8 +612,8 @@ function createClaudeBody({
       if (again.cost !== null) cost = again.cost;
       if (again.ok && again.text) run = again;
     }
-    if (!run.ok && run.ceiling) return { outcome: 'failed', error: stoppedAt(run.ceiling), cost, final: true, ceiling: run.ceiling };
-    if (!run.ok) return { outcome: 'failed', error: run.why, cost };
+    if (!run.ok && run.ceiling) return { outcome: 'failed', error: stoppedAt(run.ceiling), cost, final: true, ceiling: run.ceiling, ...(run.usage ? { usage: run.usage } : {}) };
+    if (!run.ok) return { outcome: 'failed', error: limitHitIn(run.text) ? `Claude stopped the run: ${run.text.slice(0, 200)}` : run.why, cost, ...(run.usage ? { usage: run.usage } : {}) };
     const asked = readAsked(run.text);
     const handing = asked.handOvers;
     const result = { text: asked.text, turns: run.turns, session: run.sessionId, folder: cwd };
@@ -619,6 +625,7 @@ function createClaudeBody({
       // What the engine itself saw, not what the agent says it did.
       checked: ['Claude ended the run without an error and gave an answer that could be read'],
       cost,
+      ...(run.usage ? { usage: run.usage } : {}),
       // Only what was asked. The engine judges each one when it records the run.
       hand_overs: handing.asked,
       notes: asked.notes.asked,
@@ -638,4 +645,26 @@ function createClaudeBody({
   return body;
 }
 
-module.exports = { seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };
+// Asks Claude one thing that is not a job and answers with what it printed, or null (no answer in
+// time, or it could not be started). Used by usage-probe.js for `/usage`, which Claude answers
+// itself: no model turn, nothing spent. This file is the only one that starts a program.
+function askClaude({ bin, args, cwd, env, limitMs = 30000, maxBytes = 4 * 1024 * 1024 }) {
+  return new Promise((resolve) => {
+    let plan;
+    try { plan = startPlan(bin, args); } catch { resolve(null); return; }
+    let child;
+    try { child = spawn(plan.command, plan.args, { cwd, env, shell: plan.shell, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch { resolve(null); return; }
+    let out = '';
+    let done = false;
+    const finish = (value) => { if (done) return; done = true; clearTimeout(timer); resolve(value); };
+    const timer = setTimeout(() => { try { child.kill('SIGTERM'); } catch { /* gone */ } finish(null); }, limitMs);
+    child.stdout.on('data', (data) => { if (out.length < maxBytes) out += data; });
+    child.stderr.on('data', () => {});
+    child.on('error', () => finish(null));
+    child.on('close', () => finish(out));
+    child.stdin.on('error', () => {});
+    child.stdin.end();
+  });
+}
+
+module.exports = { askClaude, seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };

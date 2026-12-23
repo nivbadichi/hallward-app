@@ -321,7 +321,7 @@ mod tests {
         let built = listed(BUILD, ".commands(&[", "]");
         let answered = listed(MAIN, "tauri::generate_handler![", "]");
         assert_eq!(built, answered);
-        assert_eq!(built.len(), 14);
+        assert_eq!(built.len(), 15);
     }
 
     #[test]
@@ -347,6 +347,13 @@ mod tests {
     fn the_daily_limit_is_asked_by_the_town_page_only() {
         assert!(granted("main").iter().any(|p| p == "allow-set-day-budget"));
         assert!(!granted("key").iter().any(|p| p.contains("budget")));
+    }
+
+    #[test]
+    fn where_hallward_pauses_is_asked_by_the_town_page_only() {
+        assert!(granted("main").iter().any(|p| p == "allow-set-usage-guard"));
+        assert!(!granted("key").iter().any(|p| p.contains("usage")));
+        assert!(BUILD.contains("\"set_usage_guard\"") && MAIN.contains("async fn set_usage_guard("), "the operation is not on the closed list");
     }
 
     #[test]

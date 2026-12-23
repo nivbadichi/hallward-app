@@ -17,7 +17,8 @@ const { spentOn } = require('../../engine/src/worker');
 const { townDay } = require('../../engine/src/guard');
 const { isPlainObject } = require('../../engine/src/record');
 const { starterOf } = require('../../engine/src/starter-pack');
-const { budgetCapsOf, dayStanding, BUDGET_DEFAULTS, BUDGET_RANGE, WARN_AT } = require('../../engine/src/limits');
+const { budgetCapsOf, dayStanding, billingOf, BUDGET_DEFAULTS, BUDGET_RANGE, WARN_AT } = require('../../engine/src/limits');
+const { usageCapsOf, USAGE_DEFAULTS, USAGE_RANGE } = require('../../engine/src/usage');
 
 const NOT_RECORDED = 'not recorded';
 
@@ -176,8 +177,13 @@ function readMoney({ townDir, dataDir, now }) {
     // word for the app to show ("ok", "near" from four fifths, "stopped" when it is all used), in
     // the engine's own numbers (limits.js), so the page counts nothing itself.
     const caps = budgetCapsOf(town.settings);
+    const guard = usageCapsOf(town.settings);
     return {
       day,
+      // How the town is paid for: 'plan' (the owner's own Claude plan: no dollars, his real limits are watched) or
+      // 'key' (a paid key: the two caps below hold). docs/adr/0050.
+      mode: billingOf(town.settings),
+      usage_guard: { pause_pct: guard.pausePct, warn_pct: guard.warnPct, default_pause_pct: USAGE_DEFAULTS.pausePct, range: { min: USAGE_RANGE.min, max: USAGE_RANGE.max, step: USAGE_RANGE.step } },
       caps: {
         per_run_usd: caps.perRunUsd,
         per_day_usd: caps.perDayUsd === null ? NOT_RECORDED : caps.perDayUsd,

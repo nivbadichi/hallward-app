@@ -537,6 +537,12 @@ impl Team {
         self.door()?.set_run_budget(dollars)
     }
 
+    /// Where HallWard pauses new work on the owner's own Claude plan: percent of his Claude limits from 50 to 95 in steps of five.
+    /// Refused here, before any request, outside that; otherwise the door's own status and words. Nothing is asked of the person.
+    pub fn set_usage_guard(&self, pause: u64) -> Result<(u16, String), String> {
+        self.door()?.set_usage_guard(pause)
+    }
+
     /// Operation 1 of 6: one of the door's reads, by its name. A name not on the list is refused here.
     pub fn read(&self, what: &str) -> Result<(u16, String), String> {
         let door = self.door()?;

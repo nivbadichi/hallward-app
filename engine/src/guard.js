@@ -105,7 +105,12 @@ function nearlyUsed(town, record, spent, share) {
 // the town's cap on a run (one dollar until the owner sets another) and what is left today in each
 // purse and in the day, in whole cents. A job with less than one cent left does not start. The answer
 // then carries it: { start: true, level, tools, usd }.
-function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approved = false, ownComputer = false }) {
+// planBilling: the run is a real run on the owner's own Claude plan and the town is paid for by it
+// (docs/adr/0050). Then no dollar is counted: the purses and the day's money are not asked, and what
+// is asked instead is where the owner's own Claude limits stand (`usage`, from usage.js standingOf):
+// a window at or past the owner's pause line holds the job until it resets. The same holds for his
+// own start. With no reading ('unknown') the job starts: the guard cannot stop on what it cannot read.
+function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approved = false, ownComputer = false, planBilling = false, usage = null }) {
   const no = (hold, reason) => ({ start: false, hold, reason });
   const byOwner = startedBy === 'owner';
 
@@ -131,7 +136,7 @@ function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approv
 
   // 6. The money. Checked against what is already on record, so the run that crosses a line still
   //    finishes; the next one does not start.
-  for (const [whose, cap, used] of pursesOf(town, now, spent)) {
+  if (!planBilling) for (const [whose, cap, used] of pursesOf(town, now, spent)) {
     if (cap === null || cap === undefined) return { ...no('budget', `${whose} has no daily budget, so there is nothing to spend`), scope: whose };
     if (used >= cap) return { ...no('budget', `${whose} has used up today's budget (${used} of ${cap})`), scope: whose };
   }
@@ -140,9 +145,13 @@ function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approv
   //     limit, which is already the third purse, so no second number of the mode is counted beside
   //     it. Under a plan these are Claude's own estimates of use, not charges; the rule is a ceiling
   //     on them all the same.
+  // 6a. On the owner's own plan: his real limits, not dollars.
+  if (planBilling && usage && usage.state === 'paused') {
+    return { ...no('waits', `your Claude ${usage.window === 'week' ? 'weekly' : '5-hour'} limit is ${usage.pct} percent used, past the pause line`), scope: 'usage', usage };
+  }
   let usd;
   let full;
-  if (ownComputer) {
+  if (ownComputer && !planBilling) {
     const left = pursesOf(town, now, spent).map(([whose, cap, used]) => ({ whose, left: cap - used, why: `${whose} has less than one cent left of today's budget (${shown(used)} of ${cap})` }));
     const tightest = left.reduce((low, one) => (one.left < low.left ? one : low));
     if (centsDown(tightest.left) < CENT) return { ...no('budget', tightest.why), scope: tightest.whose };
@@ -164,7 +173,7 @@ function judge({ town, job, pinned, spent = {}, at, startedBy = 'engine', approv
   // The lead hands work out and never does a specialist's work itself: no tool that edits or
   // runs, whatever its record says. The check refuses such a record too; this is the second wall.
   if (now.reports_to === null) tools = tools.filter((tool) => !ACTING_TOOLS.includes(tool));
-  return { start: true, level, tools, ...(ownComputer ? { usd, full } : {}) };
+  return { start: true, level, tools, ...(ownComputer && !planBilling ? { usd, full } : {}) };
 }
 
 module.exports = { judge, pursesOf, nearlyUsed, isQuiet, townDay, localTime, timeSettingsProblem, isTimeZone };
