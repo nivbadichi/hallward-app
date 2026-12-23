@@ -2462,8 +2462,9 @@ test('80b. part 6 carries the Quick Start in English and in Hebrew (right to lef
   act(p, 'skip');
   act(p, 'part', 6);
   const v = view(p);
-  assert.match(v, /<b>Quick Start<\/b>/);
-  assert.match(v, /<div dir="rtl" lang="he"><b>התחלה מהירה<\/b>/);
+  assert.match(v, /<b id="gs-qs-en" role="heading" aria-level="3">Quick Start<\/b>/, 'a screen reader can jump to it');
+  assert.match(v, /<div dir="rtl" lang="he" role="group" aria-labelledby="gs-qs-he"><b id="gs-qs-he" role="heading" aria-level="3">התחלה מהירה<\/b>/, 'the Hebrew part is its own right-to-left group with its own heading');
+  assert.match(v, /<ol class="gs-s" aria-label="התחלה מהירה, חמישה צעדים">/);
   assert.equal(run(p, 'GSQS.length'), 5);
   assert.equal(run(p, 'GSQSHE.length'), 5);
   const docs = path.join(__dirname, '..', '..', 'docs');

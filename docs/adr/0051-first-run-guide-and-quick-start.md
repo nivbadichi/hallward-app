@@ -54,7 +54,7 @@ change, and nothing marked unverified is relied on here):
 - A separate full-screen "game-like" prologue and a second practice project: ADR-0043 and ADR-0047 already give the
   spoken prologue with Douglas and the six parts; adding another path would double the maintenance without a real
   person having walked the current one. The next step is to watch two people use it (precedent: Portal's playtests).
-- A screen reader walk-through: not done, as in ADR-0047.
+- A walk-through with a real screen reader: not done. What was done (2026-12-23): the Quick Start is a labelled group with a level-3 heading and a labelled list in each language, the Hebrew part its own right-to-left group (dir and lang), and a page test holds that structure. Reading order and announcements still need a person with a screen reader.
 
 ## Consequences
 
