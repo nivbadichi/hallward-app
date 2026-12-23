@@ -69,11 +69,11 @@ test('the starter read: the safe settings are the town\'s own values, and the da
   const place = placeFor(t);
   const { door, token } = await doorFor(t, place);
   const rows = (await ask(door, { path: '/starter', token })).body.defaults;
-  assert.deepEqual(rows.map((r) => [r.key, r.value]), [['limit', 'Not set'], ['send', 'Ask first'], ['delete', 'Never'], ['money', 'Never']]);
+  assert.deepEqual(rows.map((r) => [r.key, r.value]), [['limit', '90% of your Claude limits'], ['send', 'Ask first'], ['delete', 'Never'], ['money', 'Never']], 'on the owner\'s own plan the setting that holds is where HallWard pauses (ADR-0050)');
 
   openWithMoney(place);
   const open = (await ask(door, { path: '/starter', token })).body.defaults;
-  assert.equal(open[0].value, '$20.00 a day', 'the limit is the town\'s own ceiling');
+  assert.equal(open[0].value, '90% of your Claude limits');
   assert.equal(loadTown(place.dir).settings.budget_per_day, 20);
 });
 

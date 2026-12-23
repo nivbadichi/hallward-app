@@ -4,6 +4,15 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
 
 ## Unreleased
 
+### Changed: the first run follows the plan, and a Quick Start in two languages
+
+- **No dollar question on a plan.** Stage 6 of the first start asks where HallWard pauses (50 to 95 percent in fives, 90 to start)
+  instead of a daily dollar limit, and says that no dollars are counted. The set-up check says "Where HallWard pauses" and "Paid by your
+  own Claude plan"; the cost answer and the look at Budget speak of the two Claude limits. A town paid for by a key keeps the dollar
+  wording. The starter read's safe-settings row follows the same mode.
+- **Quick Start.** Five lines in part 6 of Getting started, in English and in Hebrew (right to left), and as `docs/quick-start.md` and
+  `docs/quick-start.he.md`. ADR-0051 lists what was taken from other first-run guides and what was dropped.
+
 ### Changed: on your own Claude plan HallWard counts no dollars; it watches your two Claude limits
 
 - **Plan is the default.** A town on the owner's own Claude plan has no separate dollar budget. The Budget tool shows his

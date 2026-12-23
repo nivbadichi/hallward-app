@@ -35,6 +35,7 @@ function page({ town = 'log T1', store = new Map(), app = true, door = false, mo
     esc: (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
     hwMark: (a) => '<i class="hw-m">' + a.name.charAt(0) + '</i>',
     dmM: (v) => '$' + v.toFixed(2),
+    dmMode: () => 'key', dmPzV: () => null,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, v) },
     store,
   };
@@ -578,12 +579,13 @@ test('21. each tab says only what the engine and the page can back up', { skip }
   assert.match(tab(p, 0), /one thing you ask for, in one sentence/);
   assert.match(tab(p, 0), /another agent may check/);
   // 2 cost: the plan way is built and switched off, so the text says "built to"; the dollars are estimates; the limit stops the next run
-  assert.match(tab(p, 1), /With Claude installed and signed in, a job you give Douglas runs on your own Claude plan and counts against it/);
-  assert.match(tab(p, 1), /Claude's own estimate of use, not a charge/);
-  assert.match(tab(p, 1), /Without it the town's agents are stand-ins and nothing is spent/);
-  assert.match(tab(p, 1), /Without Claude The town's agents are stand-ins; nothing is spent/, 'the rows say the same, conditionally');
+  assert.match(tab(p, 1), /With Claude installed and signed in, a job you give Douglas runs on your own Claude plan, so nothing is counted in dollars/);
+  assert.match(tab(p, 1), /two limits, a 5-hour one and a weekly one/);
+  assert.match(tab(p, 1), /Without Claude the town's agents are stand-ins and nothing is used/);
+  assert.match(tab(p, 1), /Without Claude The town's agents are stand-ins; nothing is used/, 'the rows say the same, conditionally');
+  assert.match(tab(p, 1), /Your two Claude limits, as Claude reports them/);
   assert.match(tab(p, 1), /Your own Claude plan, when signed in/);
-  assert.match(tab(p, 1), /next run does not start/);
+  assert.match(tab(p, 1), /pauses new work at the line you set in Budget/);
   assert.doesNotMatch(tab(p, 1), /your week|busy day/i);
   // 3 the table of kinds, from the engine itself
   for (const k of ['send_or_post', 'release', 'release_go']) assert.equal(JOB_KINDS.levelOf(k), 'ask', k + ' waits for a yes');
@@ -1204,7 +1206,7 @@ test('40. each missing row shows exactly one step; "Not now" sets it aside and "
   assert.equal((t.box.innerHTML.match(/class="gs-card gs-step"/g) || []).length, 2);
   assert.equal(t.focused[t.focused.length - 1], '[data-gs-step="0"]', 'the step card of that row is focused explicitly');
   assert.match(t.box.innerHTML, /data-gs-su="skip:0" aria-label="Not now: Claude on this computer">Not now</);
-  assert.match(t.box.innerHTML, /data-gs-su="skip:2" aria-label="Not now: Daily limit set">/);
+  assert.match(t.box.innerHTML, /data-gs-su="skip:2" aria-label="Not now: Where HallWard pauses">/);
   assert.match(t.box.innerHTML, /<div class="gs-card gs-step" tabindex="-1" role="group" aria-label="Install Claude yourself" data-gs-step="0">/);
   // a press on a row that is not missing does nothing
   run(t.p, "gsSetupAct('go:3')");
@@ -2443,4 +2445,32 @@ test('90. the corner drawn inside the window is a named group', { skip }, () => 
   act(p, 'resume');
   act(p, 'part', 6);
   assert.match(view(p), /class="gs-tools" role="group" aria-label="The tools in the corner/);
+});
+
+test('38b. on a plan part 3 says where HallWard pauses instead of asking for a dollar limit, and has nothing to fix', { skip }, async () => {
+  const t = setup3({ answer: [2, true, '2027-01-08'], money: { spent: 0, ceiling: null } });
+  run(t.p, "dmMode=function(){return'plan'};dmPzV=function(){return 85}");
+  run(t.p, 'gsSetupWatch()');
+  await t.tick();
+  assert.deepEqual(stOf(t.p), ['ok:Ready', 'ok:Ready', 'ok:Ready', 'ok:Ready']);
+  assert.match(rows(t.p)[2].s, /Paid by your own Claude plan\. HallWard pauses at 85% of your limits\./);
+  assert.doesNotMatch(rows(t.p)[2].s, /\$/, 'no dollars on a plan');
+});
+
+test('80b. part 6 carries the Quick Start in English and in Hebrew (right to left), five lines each, the same five as the two files in docs/', { skip }, () => {
+  const p = fresh();
+  act(p, 'skip');
+  act(p, 'part', 6);
+  const v = view(p);
+  assert.match(v, /<b>Quick Start<\/b>/);
+  assert.match(v, /<div dir="rtl" lang="he"><b>התחלה מהירה<\/b>/);
+  assert.equal(run(p, 'GSQS.length'), 5);
+  assert.equal(run(p, 'GSQSHE.length'), 5);
+  const docs = path.join(__dirname, '..', '..', 'docs');
+  const items = (file) => fs.readFileSync(path.join(docs, file), 'utf8').replace(/\r\n/g, '\n').split('\n').filter((l) => /^[1-5]\. /.test(l));
+  assert.equal(items('quick-start.md').length, 5);
+  assert.equal(items('quick-start.he.md').length, 5);
+  const he = fs.readFileSync(path.join(docs, 'quick-start.he.md'), 'utf8');
+  assert.match(he, /<div dir="rtl" lang="he">/);
+  assert.doesNotMatch(v, /yours/, 'nothing amber');
 });

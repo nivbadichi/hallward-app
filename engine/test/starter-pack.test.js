@@ -74,7 +74,10 @@ test('days: whole days since the town\'s first change; nothing when there is non
 test('defaults: every row is held by the town, and the words follow the engine\'s own table', () => {
   assert.equal(levelOf('send_or_post'), 'ask');
   assert.ok(NEVER_KINDS.includes('delete') && NEVER_KINDS.includes('move_money'));
-  const rows = defaultsOf({ budget_per_day: 3 });
+  // On a key the dollars show; on the owner's own plan (the default) the setting that holds is where HallWard pauses (ADR-0050).
+  assert.deepEqual(defaultsOf({ budget_per_day: 3 })[0], { key: 'limit', label: 'Pause line', value: '90% of your Claude limits', lamp: 'on' });
+  assert.deepEqual(defaultsOf({ billing_mode: 'plan', usage_guard: { pause_pct: 75 } })[0].value, '75% of your Claude limits');
+  const rows = defaultsOf({ billing_mode: 'key', budget_per_day: 3 });
   assert.deepEqual(rows, [
     { key: 'limit', label: 'Daily limit', value: '$3.00 a day', lamp: 'on' },
     { key: 'send', label: 'Sending and posting', value: 'Ask first', lamp: 'yes' },
@@ -84,10 +87,11 @@ test('defaults: every row is held by the town, and the words follow the engine\'
 });
 
 test('defaults: a limit the town never set says so, and a limit it set is shown as it is', () => {
-  assert.deepEqual(defaultsOf(sampleSettings())[0], { key: 'limit', label: 'Daily limit', value: 'Not set', lamp: 'yes' });
-  assert.equal(defaultsOf({ budget_per_day: 4.5 })[0].value, '$4.50 a day');
-  assert.equal(defaultsOf({ budget_per_day: 0 })[0].value, 'Not set');
-  assert.equal(defaultsOf(null)[0].value, 'Not set');
+  const key = (extra) => ({ billing_mode: 'key', ...extra });
+  assert.deepEqual(defaultsOf({ ...sampleSettings(), billing_mode: 'key' })[0], { key: 'limit', label: 'Daily limit', value: 'Not set', lamp: 'yes' });
+  assert.equal(defaultsOf(key({ budget_per_day: 4.5 }))[0].value, '$4.50 a day');
+  assert.equal(defaultsOf(key({ budget_per_day: 0 }))[0].value, 'Not set');
+  assert.equal(defaultsOf(null)[0].value, '90% of your Claude limits', 'a town with no settings is on a plan');
 });
 
 test('defaults: no row for a setting the town does not hold (folders to read, quiet hours)', () => {

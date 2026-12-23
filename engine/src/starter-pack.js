@@ -15,7 +15,8 @@
 // This file only reads and decides. It writes nothing and starts nothing.
 
 const { levelOf, NEVER_KINDS } = require('./job-kinds');
-const { isAmount } = require('./limits');
+const { isAmount, billingOf } = require('./limits');
+const { usageCapsOf } = require('./usage');
 const { isPlainObject } = require('./record');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -61,7 +62,12 @@ function gearOf(skills, jobsDone, days) {
 function defaultsOf(settings) {
   const rows = [];
   const limit = isPlainObject(settings) && isAmount(settings.budget_per_day) ? settings.budget_per_day : null;
-  rows.push({ key: 'limit', label: 'Daily limit', value: limit === null ? 'Not set' : `$${limit.toFixed(2)} a day`, lamp: limit === null ? 'yes' : 'on' });
+  if (billingOf(settings) === 'plan') {
+    // On the owner's own Claude plan no dollars are counted (docs/adr/0050): the setting that holds is where HallWard pauses.
+    rows.push({ key: 'limit', label: 'Pause line', value: `${usageCapsOf(settings).pausePct}% of your Claude limits`, lamp: 'on' });
+  } else {
+    rows.push({ key: 'limit', label: 'Daily limit', value: limit === null ? 'Not set' : `$${limit.toFixed(2)} a day`, lamp: limit === null ? 'yes' : 'on' });
+  }
   // The guard's table: a job of this kind parks until the owner says yes.
   if (levelOf('send_or_post') === 'ask') rows.push({ key: 'send', label: 'Sending and posting', value: 'Ask first', lamp: 'yes' });
   // What is never a kind of job at all, so no job and no agent can do it.
