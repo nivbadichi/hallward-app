@@ -66,7 +66,7 @@ function defaultsOf(settings) {
     // On the owner's own Claude plan no dollars are counted (docs/adr/0050): the setting that holds is where HallWard pauses.
     rows.push({ key: 'limit', label: 'Pause line', value: `${usageCapsOf(settings).pausePct}% of your Claude limits`, lamp: 'on' });
   } else {
-    rows.push({ key: 'limit', label: 'Daily limit', value: limit === null ? 'Not set' : `${limit.toFixed(2)} a day`, lamp: limit === null ? 'yes' : 'on' });
+    rows.push({ key: 'limit', label: 'Daily limit', value: limit === null ? 'Not set' : `$${limit.toFixed(2)} a day`, lamp: limit === null ? 'yes' : 'on' });
   }
   // The guard's table: a job of this kind parks until the owner says yes.
   if (levelOf('send_or_post') === 'ask') rows.push({ key: 'send', label: 'Sending and posting', value: 'Ask first', lamp: 'yes' });
