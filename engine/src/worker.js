@@ -24,7 +24,9 @@ const { judge, nearlyUsed, townDay } = require('./guard');
 const { dataFolderProblem, withTownHeld, openData } = require('./data-folder');
 const { isPlainObject } = require('./record');
 const { judgeHandOver, leadOf, MAX_HAND_OVERS, SORT_OUT_KIND } = require('./hand-overs');
-const { maxMinutesOf, maxTriesOf, maxTurnsOf, maxUsdPerRunOf, budgetWords, WARN_AT, MINUTE_MS } = require('./limits');
+const { maxMinutesOf, maxTriesOf, maxTurnsOf, maxUsdPerRunOf, budgetWords, billingOf, WARN_AT, MINUTE_MS } = require('./limits');
+const usage = require('./usage');
+const usageLog = require('./usage-log');
 const { ownRunUsd } = require('./own-computer');
 const { askOwner, approvedByOwner, yesKey } = require('./questions');
 const { createArchive, scopesOf } = require('./archive');
@@ -57,6 +59,12 @@ function spentOn(db, day) {
   return { byAgent, total };
 }
 
+// A reset time as the owner reads it, in the town's own time zone.
+function resetWords(ms, zone) {
+  if (!Number.isFinite(ms)) return 'at a time Claude has not said';
+  try { return new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)); } catch { return new Date(ms).toISOString(); }
+}
+
 function addSpending(db, day, agent, usd) {
   db.prepare(`INSERT INTO budget (day, agent, usd) VALUES (?, ?, ?)
               ON CONFLICT (day, agent) DO UPDATE SET usd = usd + excluded.usd`).run(day, agent, usd);
@@ -72,6 +80,10 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
   // A body that was made for the person's own computer (docs/adr/0040) is held to its ceilings here too.
   // A body may say it per job (the door's, which does a job with Claude only when that job asked for it).
   const ownFor = (job) => (typeof body.ownComputer === 'function' ? body.ownComputer(job) === true : body.ownComputer === true);
+  // A body may say a job runs on the owner's own Claude plan (the door's, in the plan way): then its limits are the plan's two windows (docs/adr/0050).
+  const planFor = (job) => (typeof body.planWay === 'function' ? body.planWay(job) === true : body.planWay === true);
+  // And what the door read of those windows just before (nothing, when it could not read them).
+  const usageNow = typeof body.usageReading === 'function' ? body.usageReading() : null;
   const at = new Date(now);
   if (now === undefined || now === null || Number.isNaN(at.getTime())) throw new Error('starting a job needs the time, passed in');
   const ms = at.getTime();
@@ -92,6 +104,12 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
     const noticed = db.prepare("SELECT 1 AS yes FROM timeline WHERE kind = 'budget_notice' AND text = ? LIMIT 1");
     const warned = db.prepare("SELECT 1 AS yes FROM timeline WHERE kind = 'budget_warning' AND text = ? LIMIT 1");
     runs.closeAbandoned();
+    // What was read of the owner's own limits is kept, and is what the guard stands on.
+    const zone = town.settings.time_zone || 'UTC';
+    const usageCaps = usage.usageCapsOf(town.settings);
+    const usageBefore = usageNow || usageLog.latest(db);
+    if (usageNow) usageLog.record(db, { ts: ms, source: 'probe', reading: usageNow });
+    const usageStanding = usage.standingOf(usageBefore, usageCaps, ms);
     // Jobs that waited for money are looked at again: it may be a new day, or a raised budget.
     queue.wakeBudgetHolds();
 
@@ -149,7 +167,15 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
         if (!warned.get(text)) line.run(ms, job.agent, job.id, 'budget_warning', text);
       }
       const approved = approvedByOwner(db, job.id);
-      const verdict = judge({ town, job, pinned, spent: spentFor(job.agent), at, startedBy, approved, ownComputer: ownFor(job) });
+      const planBilling = ownFor(job) && planFor(job) && billingOf(town.settings) === 'plan';
+      // On the owner's own plan the limits spoken of are his real ones, once on their window (docs/adr/0050).
+      if (planBilling && usageStanding.state !== 'unknown' && usageStanding.state !== 'ok') {
+        const words = usage.usageWords(usageStanding.state === 'paused' ? 'paused' : 'near', { window: usageStanding.window, resets: resetWords(usageStanding.resetsAt, zone), ...usageCaps });
+        const kind = usageStanding.state === 'paused' ? 'usage_notice' : 'usage_warning';
+        const text = `${words.en}\n${words.he}`;
+        if (!db.prepare('SELECT 1 AS yes FROM timeline WHERE kind = ? AND text = ? LIMIT 1').get(kind, text)) line.run(ms, job.agent, job.id, kind, text);
+      }
+      const verdict = judge({ town, job, pinned, spent: spentFor(job.agent), at, startedBy, approved, ownComputer: ownFor(job), planBilling, usage: planBilling ? usageStanding : null });
       const reason = verdict.start ? null : verdict.reason;
       if (!verdict.start && verdict.hold === 'yes') {
         // The job needs the owner's yes: it is parked before it reaches any body, and the question
@@ -191,15 +217,15 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
       // today in each purse and in the day of the computer (docs/adr/0045).
       // The most a fresh day could give this run (the guard says it); a run told less that stops at its ceiling
       // ran short of today's money only, and its job waits for money (docs/adr/0045).
-      const runUsd = own ? ownRunUsd(maxUsdPerRunOf(town.settings)) : null;
-      const fullUsd = own ? (typeof verdict.full === 'number' ? Math.min(verdict.full, runUsd) : runUsd) : null;
-      const ownUsd = own ? Math.min(typeof verdict.usd === 'number' ? verdict.usd : Infinity, runUsd) : null;
-      if (own) line.run(ms, taken.agent, taken.id, 'run_not_walled', `run ${runId} of job ${taken.id} is on the person's own computer: it is not walled off from the rest of the computer; every act is looked at first, and it may cost at most ${ownUsd} US dollar(s)`);
+      const runUsd = own && !planBilling ? ownRunUsd(maxUsdPerRunOf(town.settings)) : null;
+      const fullUsd = own && !planBilling ? (typeof verdict.full === 'number' ? Math.min(verdict.full, runUsd) : runUsd) : null;
+      const ownUsd = own && !planBilling ? Math.min(typeof verdict.usd === 'number' ? verdict.usd : Infinity, runUsd) : null;
+      if (own) line.run(ms, taken.agent, taken.id, 'run_not_walled', `run ${runId} of job ${taken.id} is on the person's own computer: it is not walled off from the rest of the computer; every act is looked at first, ${planBilling ? 'and it is paid for by your own Claude plan: no dollar is counted, your Claude limits are watched instead' : `and it may cost at most ${ownUsd} US dollar(s)`}`);
       // And what it may spend is held from now until its cost is known: runs may overlap (up to
       // max_running at once, and a start of the owner's own beside the town's), and a second run
       // must never be told the same remainder. The difference is given back when the run is recorded;
       // a run that never comes back keeps its whole ceiling charged (docs/adr/0040 decision 7).
-      if (own) addSpending(db, day, taken.agent, ownUsd);
+      if (own && !planBilling) addSpending(db, day, taken.agent, ownUsd);
       const record = town.agents.map((e) => e.record).find((r) => isPlainObject(r) && r.id === taken.agent);
       const minutes = maxMinutesOf(record, pinned.record);
       // Who this agent may hand work to, as things stand now, with the kinds of job each holds:
@@ -215,8 +241,8 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
         writes: scopesOf(record, 'writes', taken),
       } : { remembered: [], writes: [] };
       // No run is without a ceiling: what it may cost and how many steps it may take.
-      const ceilings = { usd: own ? ownUsd : maxUsdPerRunOf(town.settings), turns: maxTurnsOf(record, pinned.record) };
-      return { ok: true, started: { job: taken, runId, pinned, level: verdict.level, tools: verdict.tools, day, minutes, colleagues, memory, ceilings, approved, own, fullUsd }, held };
+      const ceilings = { usd: planBilling ? null : (own ? ownUsd : maxUsdPerRunOf(town.settings)), turns: maxTurnsOf(record, pinned.record), ...(planBilling ? { plan: true } : {}) };
+      return { ok: true, started: { job: taken, runId, pinned, level: verdict.level, tools: verdict.tools, day, minutes, colleagues, memory, ceilings, approved, own, fullUsd, planBilling, usageBefore }, held };
     }
     return { ok: true, started: null, held };
   }, { busyMs });
@@ -224,7 +250,7 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
   if (chosen.busy) return refused(WORK_REFUSALS.busy, 'another program is changing this town right now; nothing was started, try again');
   const first = chosen.result;
   if (!first.ok || !first.started) return first;
-  const { job, runId, pinned, level, tools, day, minutes, colleagues, memory, ceilings, approved, own, fullUsd } = first.started;
+  const { job, runId, pinned, level, tools, day, minutes, colleagues, memory, ceilings, approved, own, fullUsd, planBilling, usageBefore } = first.started;
   const limitMs = Number.isInteger(maxRunMs) && maxRunMs > 0 ? maxRunMs : minutes * MINUTE_MS;
 
   // ---- 2. The body works, with the town let go. While it works the hold on the job is renewed,
@@ -295,9 +321,10 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
   // whole ceiling of the run is charged (docs/adr/0040 decision 7). Its ceiling was held when it
   // started, so what is written now is the difference (docs/adr/0045). Under a plan these dollars
   // are Claude's own estimate of use; a run may pass its ceiling by what the step it is in costs.
-  const charged = !own ? cost
+  const charged = planBilling ? 0 : !own ? cost
     : (typeof report.charge === 'number' && Number.isFinite(report.charge) && report.charge >= 0 ? Math.max(report.charge, cost ?? 0) : (cost ?? ceilings.usd));
   const charge = (db) => {
+    if (planBilling) return;
     if (own) { if (charged !== ceilings.usd) addSpending(db, day, job.agent, charged - ceilings.usd); return; }
     if (charged !== null && charged > 0) addSpending(db, day, job.agent, charged);
   };
@@ -320,7 +347,7 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
     // held for it beyond that is given back in a step of its own, so the day is not charged a whole
     // ceiling for a report that could not be written. If the town stays held, the hold stays, which
     // errs on the side of spending less (docs/adr/0045).
-    if (own) { try { withTownHeld(dataDir, (db) => { charge(db); }, { busyMs: 60000 }); } catch { /* the hold stays */ } }
+    if (own && !planBilling) { try { withTownHeld(dataDir, (db) => { charge(db); }, { busyMs: 60000 }); } catch { /* the hold stays */ } }
     throw recorded.failed || new Error(`run ${runId} could not be recorded: the town stayed held by another program`);
   }
 
@@ -348,6 +375,8 @@ async function attempt({ townDir, dataDir, body, now, worker = 'worker-1', jobId
     }
     // What was spent is on record even when the report came too late to count for the job.
     charge(db);
+    // On the owner's own plan: where his limits stood when the run ended, and how far it moved them (an estimate, not a charge).
+    if (planBilling && report.usage) usageLog.record(db, { ts: tick(), source: 'run', runId, kind: job.kind, reading: report.usage, before: usageBefore });
     // Work the agent asked to hand on, judged and written in this same step (hand-overs.js).
     const asked = closed.ok && ['result', 'nothing'].includes(report.outcome) && Array.isArray(report.hand_overs) ? report.hand_overs : [];
     const passed = handOn(db, { townDir, job, runId, asked, clock: tick, ready: ms });

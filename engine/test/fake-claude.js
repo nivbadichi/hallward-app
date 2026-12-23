@@ -134,7 +134,18 @@ process.stdin.on('data', (data) => { prompt += data; }).on('end', () => {
     Object.assign(answer, { is_error: true, subtype: 'error_max_budget_usd', result: '', total_cost_usd: Number(after('--max-budget-usd')) });
   }
   if (mode === 'overturns') Object.assign(answer, { is_error: true, subtype: 'error_max_turns', result: '' });
-  const say = () => process.stdout.write(`${JSON.stringify(answer)}\n`);
+  // Claude ends a run at one of the plan's limits: an error, with the words of the limit (docs/adr/0050).
+  if (mode === 'limit') Object.assign(answer, { is_error: true, subtype: 'success', result: "You've hit your session limit · resets 3:45pm" });
+  const say = () => {
+    // In the plan way the output is a stream (docs/adr/0050). A stand-in that is told where the owner's
+    // two limits stand (FAKE_CLAUDE_UTIL="0.31,0.52": the 5-hour window, then the week) says it the way Claude does.
+    if (after('--output-format') === 'stream-json' && process.env.FAKE_CLAUDE_UTIL) {
+      const [five, week] = process.env.FAKE_CLAUDE_UTIL.split(',').map(Number);
+      const far = 4102444800;
+      process.stdout.write(`${JSON.stringify({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', resetsAt: far, rateLimitType: 'five_hour', utilization: five, unifiedWindows: { five_hour: { utilization: five, resetsAt: far, status: 'allowed' }, seven_day: { utilization: week, resetsAt: far + 100000, status: 'allowed' } } } })}\n`);
+    }
+    process.stdout.write(`${JSON.stringify(answer)}\n`);
+  };
   if (mode === 'reach') {
     require('./reach').reach().then((report) => {
       answer.result = report;

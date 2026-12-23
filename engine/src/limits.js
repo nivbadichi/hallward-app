@@ -114,7 +114,15 @@ function budgetWords(kind, { whose, cap }) {
   };
 }
 
+// How the town's work is paid for (docs/adr/0050). 'plan' is the owner's own Claude subscription and
+// the way a town starts: nothing is counted in dollars, and the owner's real limits (the 5-hour
+// window and the week) are what the guard watches. 'key' is for a paid API key (an outside client's
+// install): the two caps on money above hold there, as before.
+const BILLING_MODES = Object.freeze(['plan', 'key']);
+const billingOf = (settings) => (isPlainObject(settings) && settings.billing_mode === 'key' ? 'key' : 'plan');
+
 module.exports = {
+  BILLING_MODES, billingOf,
   maxMinutesOf, maxTriesOf, maxTurnsOf, maxUsdPerRunOf, isAmount, budgetCapsOf, dayStanding, capProblem, budgetWords,
   DEFAULT_MAX_MINUTES, DEFAULT_MAX_TRIES, DEFAULT_MAX_TURNS, DEFAULT_MAX_USD_PER_RUN, BUDGET_DEFAULTS, BUDGET_RANGE, WARN_AT, MINUTE_MS,
 };

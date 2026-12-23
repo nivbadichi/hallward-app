@@ -82,6 +82,12 @@ const MIGRATIONS = [
   // 11: awake or dormant (docs/adr/0036): who is the town's one waker now, until when its hold
   //     counts, and how many arrivals knocked while it was at work. One row.
   'CREATE TABLE awake (id INTEGER PRIMARY KEY CHECK (id = 1), holder TEXT, since INTEGER, lease_until INTEGER, knocks INTEGER NOT NULL DEFAULT 0);',
+  // 12: what was read of the owner's own Claude limits, and how far each measured run moved them
+  //     (docs/adr/0050). Numbers of Claude's own, about the whole plan; never a charge.
+  `CREATE TABLE usage_log (
+     id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, source TEXT NOT NULL, run_id INTEGER, kind TEXT,
+     session_pct REAL, session_resets INTEGER, week_pct REAL, week_resets INTEGER,
+     delta_session REAL, delta_week REAL);`,
 ];
 
 const DEFAULT_BUSY_MS = 5000;

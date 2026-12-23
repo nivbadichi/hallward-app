@@ -3560,7 +3560,7 @@ function fsCut(){if(!FS.fin||!FS.link)return;var n=FSL[FS.link].n;FS.link='';fsS
    Every read asks the door. What the door does not give is hidden or said as "not recorded", never filled from the stand-in day.
    One open line (GET /line) says when something changed, and the page reads again then: nothing is read by a clock.
    When the line drops, the page says so, keeps the last state with its time, and sends nothing until the owner tries again. */
-var NR='not recorded',DMP=['town','agents','jobs','runs','questions','change-log','money','starter'],DMNEED={town:1,agents:1,jobs:1};
+var NR='not recorded',DMP=['town','agents','jobs','runs','questions','change-log','money','starter','usage'],DMNEED={town:1,agents:1,jobs:1};
 var DMWORD={queued:'Waiting',running:'Working',done:'Done',failed:'Stopped',dead:'Stopped',waiting_budget:'Waits for money',waiting_approval:'Waits for your yes'};
 var DMSIGN={queued:'wait',running:'work',done:'done',failed:'stop',dead:'stop',waiting_budget:'wait',waiting_approval:'wait'};
 var DMRUN={result:'Result',nothing:'Nothing to do',failed:'Failed'};
@@ -3600,7 +3600,7 @@ function dmTake(d){var first=!DM.data;DM.data=d;DM.at=new Date();
   else{dmList(d.agents,'agents').forEach(function(x){var a=AB[x.id];if(!a)return;var st=a.status;dmCopy(a,x);if(a.tag)a.tag.textContent=a.name;if(st!==a.status){yardLook(a);if(a.el)drawChips()}});
     if(!DM.sending)dmNews()}
   /* the page says it is live only while the line is open; a read that lands after the line dropped updates the last state only */
-  gearAll();gsStart();dmFig(dmJobs());fsTkRead();if(DM.up)dmUp(!first);else if(DM.down&&$('banner').querySelector('.dm-at'))$('banner').querySelector('.dm-at').textContent='Last state '+hms(DM.at);dmLimRead();dmRunRead();dmRender()}
+  gearAll();gsStart();dmFig(dmJobs());fsTkRead();if(DM.up)dmUp(!first);else if(DM.down&&$('banner').querySelector('.dm-at'))$('banner').querySelector('.dm-at').textContent='Last state '+hms(DM.at);dmLimRead();dmRunRead();dmPzRead();dmRender()}
 /* the door's agents take the stand-in figures' looks by their ids; an agent the page has no look for takes the next free one */
 function dmCopy(a,x){a.name=dmTxt(x.name,60)||dmTxt(x.id,60);a.role=dmTxt(x.role,200);a.district=dmTxt(x.district,60);a.status=dmTxt(x.status,20)||NR}
 function dmWord(s){return DMWORD[s]||(s?kw(s):'Not recorded')}
@@ -3752,7 +3752,52 @@ function dmCapNote(){var c=dmCap(),t=c&&c.today;
   if(t==='near')return'<p class="dm-cap-note" role="status">Today is at 80% of your daily limit. When it is all used, jobs wait until tomorrow or until you raise the limit.</p><p class="dm-cap-note" dir="rtl" lang="he">היום הגיע ל-80% מהתקרה היומית. כשהיא תנוצל, העבודות ימתינו למחר או עד שתעלה את התקרה.</p>';
   if(t==='stopped')return'<p class="dm-cap-note stop" role="alert">The limit for today is all used, so jobs are waiting. Nothing was lost. Raise the limit here, or they go on tomorrow.</p><p class="dm-cap-note stop" dir="rtl" lang="he">התקרה היומית נוצלה במלואה, ולכן העבודות ממתינות. שום דבר לא אבד. אפשר להעלות את התקרה כאן, או שהן יימשכו מחר.</p>';
   return''}
+/* paid for by the owner's own Claude plan (app mode, Budget tool; docs/adr/0050): no dollars are counted. The town says how it is paid for (money.mode) and where the two
+   Claude limits stand (the door's usage read: Claude's own words about the 5-hour limit and the week). The owner sets only where HallWard pauses. Nothing is made up:
+   a limit that could not be read says so, and an estimate says it is one. */
+function dmMode(){var m=DM&&DM.data&&DM.data.money;return m&&m.mode==='key'?'key':'plan'}
+function dmUse(){var u=DM&&DM.data&&DM.data.usage;return u&&typeof u==='object'&&!Array.isArray(u)?u:null}
+function dmPzV(){var u=dmUse(),g=u&&u.guard;return g&&typeof g.pause_pct==='number'&&isFinite(g.pause_pct)?g.pause_pct:null}
+function dmPzS(){return DM.pz||(DM.pz={n:null,busy:false,err:'',want:null,seen:0})}
+function dmPzN(){var s=dmPzS(),c=dmPzV();return s.n!=null?s.n:c===null?90:Math.max(50,Math.min(95,Math.round(c/5)*5))}
+function dmPzEnd(){var s=dmPzS();s.busy=false;s.n=null;s.want=null}
+function dmPzHtml(){var s=dmPzS(),n=dmPzN(),c=dmPzV(),off=s.busy||DM.down,dis=function(on){return on?' aria-disabled="true"':''};
+  return'<div class="hw-lim'+(s.busy?' busy':'')+'" role="group" aria-labelledby="dm-pz-t"><p class="hw-sub" id="dm-pz-t">HallWard pauses new work when a limit is this full</p><div class="fs-stp">'+
+    '<button type="button" data-dm-pz="less" aria-label="Less"'+dis(off||n<=50)+'>'+hwSvg('minus')+'</button>'+
+    '<div class="fs-val" id="dm-pz-val" role="spinbutton" tabindex="0" data-dm-pz="val" aria-label="Pause new work at this share of your Claude limits" aria-valuemin="50" aria-valuemax="95" aria-valuenow="'+n+'" aria-valuetext="'+n+' percent">'+n+'%</div>'+
+    '<button type="button" data-dm-pz="more" aria-label="More"'+dis(off||n>=95)+'>'+hwSvg('plus')+'</button>'+
+    '<button class="hw-btn'+(off||(c!==null&&n===c)?'':' go')+'" type="button" data-dm-pz="set"'+dis(off||(c!==null&&n===c))+'>Set</button></div>'+
+    (s.err?'<p class="dm-lim-no">'+esc(s.err)+'</p>':'')+'</div>'}
+function dmPzPick(n,sel){var s=dmPzS();if(s.busy||DM.down)return;n=Math.max(50,Math.min(95,Math.round(n/5)*5));if(n===dmPzN()&&!s.err)return;s.n=n;s.err='';hwRedrawTool(sel);announce('Pause at '+n+' percent')}
+function dmPzSet(){var s=dmPzS(),n=dmPzN(),c=dmPzV();if(!DM.app||s.busy||DM.down||(c!==null&&n===c))return;s.busy=true;s.err='';s.n=n;s.want=null;hwRedrawTool('[data-dm-pz="set"]');
+  CORE.core.invoke('set_usage_guard',{pause:n}).then(function(a){var j=null;try{j=JSON.parse(a[1])}catch(e){}
+    if(a[0]>=200&&a[0]<300){s.want=n;s.seen=0;if(!DM.down)dmRead()}
+    else{dmPzEnd();s.err=dmRefusal(j,a[0]);announce(s.err);hwRedrawTool('[data-dm-pz="set"]')}},
+  function(e){dmPzEnd();s.err=dmWhy(e)||DMLIMLATE;announce(s.err);hwRedrawTool('[data-dm-pz="set"]');if(!DM.down)dmRead()})}
+function dmPzRead(){var s=DM.pz;if(!s||s.want==null)return;if(dmPzV()===s.want){var w=s.want;dmPzEnd();announce('HallWard now pauses at '+w+' percent.')}else if(++s.seen>=2){var h=dmPzV();dmPzEnd();s.err=h===null?'The town did not show where it pauses.':'The town pauses at '+h+' percent.';announce(s.err)}}
+function dmWhen(iso){var d=new Date(iso);if(isNaN(d.getTime()))return'';try{return d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return iso}}
+function dmWin(label,w,warn,pause){if(!w||typeof w.pct!=='number'||!isFinite(w.pct))return'<li class="hw-li dm-win"><b>'+esc(label)+'</b><span>Not read</span></li>';
+  var p=Math.max(0,Math.min(100,Math.round(w.pct))),hot=p>=warn;
+  return'<li class="hw-li dm-win"><b>'+esc(label)+'</b><span class="hw-bar big'+(hot?' hot':'')+'" role="img" aria-label="'+esc(label+': '+p+'% used')+'"><i style="width:'+p+'%"></i></span><span>'+p+'% used'+(w.resets_at&&dmWhen(w.resets_at)?' · resets '+esc(dmWhen(w.resets_at)):'')+'</span></li>'}
+/* the word before a limit is full (from ten points under the pause line) and when HallWard has paused: English and Hebrew, the Hebrew right to left, never silent */
+function dmUseNote(u){var st=u&&u.standing&&u.standing.state,g=u&&u.guard,pz=g&&g.pause_pct,wn=g&&g.warn_pct,w=u&&u.standing&&u.standing.window==='week'?'weekly':'5-hour',wh=u&&u.standing&&u.standing.window==='week'?'המגבלה השבועית':'מגבלת 5 השעות';
+  if(st==='near')return'<p class="dm-cap-note" role="status">Your '+w+' Claude limit is more than '+wn+'% used. All your Claude work counts, not only HallWard\'s. At '+pz+'% HallWard pauses new work, so your other Claude work keeps room.</p><p class="dm-cap-note" dir="rtl" lang="he">'+wh+' של Claude מנוצלת מעל '+wn+'%. כל העבודה שלך ב-Claude נספרת, לא רק של HallWard. ב-'+pz+'% HallWard תעצור עבודות חדשות, כדי שיישאר מקום לשאר העבודה שלך ב-Claude.</p>';
+  if(st==='paused')return'<p class="dm-cap-note stop" role="alert">HallWard has paused new work: your '+w+' Claude limit is '+pz+'% used or more. Nothing was lost. Jobs wait and go on after the limit resets, or when you raise the pause line here.</p><p class="dm-cap-note stop" dir="rtl" lang="he">HallWard עצרה עבודות חדשות: '+wh+' של Claude מנוצלת '+pz+'% ומעלה. שום דבר לא אבד. העבודות ממתינות וימשכו אחרי שהמגבלה תתאפס, או כשתעלה את קו העצירה כאן.</p>';
+  return''}
+function dmPlanHtml(){var u=dmUse(),g=u&&u.guard,r=u&&u.reading,wn=g&&typeof g.warn_pct==='number'?g.warn_pct:80,pz=g&&typeof g.pause_pct==='number'?g.pause_pct:90,e=u&&u.estimate;
+  var h='<p class="hw-sub">Paid by your own Claude plan. No dollars are counted. HallWard watches your two Claude limits instead, which all your Claude work shares: chat, Claude Code and HallWard.</p>';
+  h+=r?'<ul class="hw-ul">'+dmWin('5-hour limit',r.session,wn,pz)+dmWin('Weekly limit',r.week,wn,pz)+'</ul>'
+    :'<p class="hw-sub dm-nr">Your Claude limits could not be read yet. That is normal until you are signed in to Claude and a job has run. HallWard never stops work for a number it cannot read.</p>';
+  h+=dmUseNote(u);
+  h+=e&&(typeof e.session==='number'||typeof e.week==='number')?'<p class="hw-sub">A job usually takes about '+(typeof e.session==='number'?e.session+'% of the 5-hour limit':'')+(typeof e.session==='number'&&typeof e.week==='number'?' and ':'')+(typeof e.week==='number'?e.week+'% of the weekly one':'')+'. This is an estimate from '+e.runs+' measured jobs; your other Claude work moves the numbers too.</p>'
+    :'<p class="hw-sub">No estimate yet. HallWard needs a few finished jobs to measure what one takes of your limits.</p>';
+  return h+(DM.app?dmPzHtml():'')}
 if(DM&&DM.app){
+  document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-pz]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmPz;
+    if(k==='set')dmPzSet();else if(k==='less')dmPzPick(dmPzN()-5,'[data-dm-pz="less"]');else if(k==='more')dmPzPick(dmPzN()+5,'[data-dm-pz="more"]')});
+  document.addEventListener('keydown',function(e){var t=e.target;if(!t||t.id!=='dm-pz-val')return;var d={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:10,PageDown:-10}[e.key];
+    if(d){e.preventDefault();dmPzPick(dmPzN()+d,'#dm-pz-val')}else if(e.key==='Home'){e.preventDefault();dmPzPick(50,'#dm-pz-val')}else if(e.key==='End'){e.preventDefault();dmPzPick(95,'#dm-pz-val')}
+    else if(e.key==='Enter'){e.preventDefault();dmPzSet()}});
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-lim]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmLim;
     if(k==='set')dmLimSet();else if(k==='less')dmLimPick(dmLimN()-1,'[data-dm-lim="less"]');else if(k==='more')dmLimPick(dmLimN()+1,'[data-dm-lim="more"]')});
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-dm-run]');if(!t||!$('hw-pop').contains(t))return;var k=t.dataset.dmRun;
@@ -3801,6 +3846,7 @@ function dmToolHtml(k){var o=HW.open,d=DM.data||{},J=dmJobs(),h;
         return'<li><button class="hw-row dm-row" type="button" data-hw-p="'+esc(j.id)+'" aria-label="'+esc('Job '+j.id+', '+kw(j.kind)+', '+an(j.agent)+', '+w)+'">'+hwSign(DMSIGN[j.status]||'wait')+'<b>'+esc(kw(j.kind))+'</b><span>'+esc(an(j.agent)+' · '+w)+'</span></button></li>'}).join('')+'</ul>':'<p class="hw-sub">No jobs yet</p>')+
       (Q.length?'<p class="hw-sub">Questions</p><ul class="hw-ul">'+Q.map(function(q){return'<li class="hw-li">'+hwSign('wait')+'<b>'+esc(dmTxt(q.text,160)||'A question')+'</b><span>'+esc(an(q.agent))+'</span></li>'}).join('')+'</ul>':'')+
       (C.length?'<p class="hw-sub">Changes</p><ul class="hw-ul">'+C.map(function(c){var t=dmTxt(c.target,60);return'<li class="hw-li"><b>'+esc(kw(c.operation)+(t?' · '+t:''))+'</b><span>'+esc(tm(c.at))+'</span></li>'}).join('')+'</ul>':'')}
+  if(k==='budget'&&dmMode()==='plan')return h+gsHintShow('budget',true)+dmPlanHtml();
   if(k==='budget'){var m=d.money,t=m&&m.town||{},sp=t.spent,ce=t.ceiling,num=typeof sp==='number'&&typeof ce==='number'&&ce>0,pc=num?Math.min(100,Math.round(100*sp/ce)):0,
       A=dmList(m,'agents'),tot=0,nw=typeof t.runs_without_a_reported_cost==='number'?t.runs_without_a_reported_cost:0;A.forEach(function(x){if(typeof x.spent==='number')tot+=x.spent});
     return h+gsHintShow('budget',true)+'<p class="hw-money"><b'+(typeof sp==='number'?'':' class="dm-nr"')+'>'+esc(dmM(sp))+'</b><span>/ '+esc(typeof ce==='number'?money(ce):'no ceiling recorded')+'</span></p>'+

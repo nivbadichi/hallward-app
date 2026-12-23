@@ -106,7 +106,9 @@ const USAGE = [
   '       hallward budget <town> agent <id> <amount|none>',
   '       hallward budget <town> district <id> <amount|none>',
   '       hallward budget <town> town <amount|none>',
-  '       hallward budget <town> run <amount>     (the most one run may cost)',
+  '       hallward budget <town> run <amount>     (the most one run may cost, for a town paid for by a key)',
+  '       hallward budget <town> mode <plan|key>  (paid for by your own Claude plan, or by a key)',
+  '       hallward budget <town> usage <percent>  (pause new work at this share of your Claude limits, 50 to 95)',
   '       hallward road <town> open|close <from district> <to district>',
   '       hallward quiet <town> <from HH:MM> <to HH:MM> [--zone <time zone>]   or: quiet <town> none',
   '       hallward freeze <town>',
@@ -577,12 +579,13 @@ const COMMANDS = {
     make: (plain) => {
       const [scope] = plain;
       const amountWord = plain[plain.length - 1];
-      const right = (['town', 'run'].includes(scope) && plain.length === 2) || (['agent', 'district'].includes(scope) && plain.length === 3);
+      if (scope === 'mode' && plain.length === 2) return ['budget', { scope, id: amountWord, amount: null }];
+      const right = (['town', 'run', 'usage'].includes(scope) && plain.length === 2) || (['agent', 'district'].includes(scope) && plain.length === 3);
       const amount = amountWord === 'none' ? null : Number(amountWord);
       if (!right || (amount !== null && (amountWord.trim() === '' || !Number.isFinite(amount)))) {
-        return { error: 'budget is written: agent <id> <amount|none>, district <id> <amount|none>, town <amount|none>, or run <amount>.' };
+        return { error: 'budget is written: agent <id> <amount|none>, district <id> <amount|none>, town <amount|none>, run <amount>, mode <plan|key> or usage <percent>.' };
       }
-      return ['budget', { scope, id: ['town', 'run'].includes(scope) ? null : plain[1], amount }];
+      return ['budget', { scope, id: ['town', 'run', 'usage'].includes(scope) ? null : plain[1], amount }];
     },
   },
   road: {

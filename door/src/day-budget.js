@@ -24,6 +24,7 @@ const SHAPE = `the town's daily ceiling is sent as JSON: { "amount": <a whole nu
 const STATUS = Object.freeze({
   'day-budget-not-understood': 400,
   'run-budget-not-understood': 400,
+  'usage-guard-not-understood': 400,
   'town-busy': 503,
   'town-interrupted': 409,
   'town-refused': 409,

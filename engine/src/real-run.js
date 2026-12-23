@@ -71,6 +71,15 @@ function createRealRun({ townDir, work, claude = 'claude', plan = false, say = (
       return { ok: true };
     },
     gatekeeper: () => (gate === null ? null : { ...gate }),
+    // Where the person's two Claude limits stand, asked of Claude itself (docs/adr/0050). Only in the plan
+    // way, and only of the Claude program found as a run finds it; null when it cannot be had.
+    async probeUsage() {
+      if (!plan) return null;
+      fs.mkdirSync(work, { recursive: true });
+      const found = resolveClaude(claude, work);
+      if (!found.ok) return null;
+      return require('./usage-probe').probeUsage({ bin: found.bin, cwd: work });
+    },
     body() {
       if (!plan && gate === null) throw new Error('a real run needs a gatekeeper');
       if (made === null) {

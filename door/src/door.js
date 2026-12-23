@@ -56,6 +56,11 @@ const { parseOwnerKey, signedBy } = require('./owner-key');
 const { standInLead } = require('./stand-in-lead');
 const { amountFrom, setDayBudget, statusOf, SHAPE: DAY_BUDGET_SHAPE } = require('./day-budget');
 const { amountFrom: runAmountFrom, setRunBudget, SHAPE: RUN_BUDGET_SHAPE } = require('./run-budget');
+const { pauseFrom, setUsageGuard, SHAPE: USAGE_GUARD_SHAPE } = require('./usage-guard');
+const usageOf = require('../../engine/src/usage');
+const usageLog = require('../../engine/src/usage-log');
+const { billingOf } = require('../../engine/src/limits');
+const { loadTown } = require('../../engine/src/town');
 const { createRealRun } = require('../../engine/src/real-run');
 const { dataFolderProblem, openData, withTownHeld } = require('../../engine/src/data-folder');
 const { stayAwake } = require('../../engine/src/awake');
@@ -69,7 +74,11 @@ const SLIP = '/slip';
 const ANSWER = '/answer';
 const DAY_BUDGET = '/day-budget';
 const RUN_BUDGET = '/run-budget';
-const KNOWN = new Set([...Object.keys(READS), LINE, SENTENCE, SLIP, ANSWER, DAY_BUDGET, RUN_BUDGET]);
+const USAGE = '/usage';
+const USAGE_GUARD = '/usage-guard';
+const KNOWN = new Set([...Object.keys(READS), LINE, SENTENCE, SLIP, ANSWER, DAY_BUDGET, RUN_BUDGET, USAGE, USAGE_GUARD]);
+// A reading of the owner's Claude limits is asked for again only when it is older than this: asking is free, but takes a few seconds.
+const USAGE_FRESH_MS = 45 * 1000;
 
 // The engine's refusals of an event, as answers a page understands.
 const STATUS_OF = Object.freeze({
@@ -187,6 +196,21 @@ async function openDoor(settings = {}) {
   // own Claude program himself, and a run that finds him signed out fails as Claude says. The key way
   // needs its gatekeeper there, holding a key.
   const ready = () => (realRun !== null && realRun.way === 'plan' ? Promise.resolve(true) : holdsKey());
+  // Where the owner's two Claude limits stand (docs/adr/0050): asked of Claude itself in the plan way, at most every
+  // 45 seconds, one asking at a time. Nothing is spent by asking. `null` when it cannot be had (no Claude, not signed
+  // in to a plan, no answer in time); then nothing is held back for want of a reading.
+  let usageSeen = { reading: null, at: 0 };
+  let usageAsking = null;
+  function readUsage() {
+    if (realRun === null || realRun.way !== 'plan') return Promise.resolve(null);
+    if (Date.now() - usageSeen.at < USAGE_FRESH_MS) return Promise.resolve(usageSeen.reading);
+    if (usageAsking === null) {
+      usageAsking = realRun.probeUsage()
+        .catch(() => null)
+        .then((reading) => { usageSeen = { reading, at: Date.now() }; usageAsking = null; return reading; });
+    }
+    return usageAsking;
+  }
   // A token that was handed in is used as it is and never written anywhere.
   const given = Object.hasOwn(settings, 'token');
   if (given && givenTokenProblem(settings.token)) return refusal('token', givenTokenProblem(settings.token));
@@ -248,12 +272,16 @@ async function openDoor(settings = {}) {
         // gatekeeper has gone fails, charged nothing, and is tried again by the town's own rules;
         // nothing else does it in its place.
         const stand = standInLead();
+        // On the owner's own plan his limits are read first, once for this waking (docs/adr/0050).
+        const seenUsage = realRun !== null && realRun.way === 'plan' && realJobs.size > 0 ? await readUsage() : null;
         const chosen = async (call) => {
           if (!asksForReal(call.job)) return stand(call);
           if (!(await ready())) return { outcome: 'failed', error: 'the real run did not start: the gatekeeper is not there with a key', charge: 0 };
           return realRun.body()(call);
         };
         chosen.label = stand.label;
+        chosen.planWay = (job) => realRun !== null && realRun.way === 'plan' && asksForReal(job);
+        chosen.usageReading = () => seenUsage;
         // The worker asks this for each job: only a job that asked for a real run has the rules of the person's own computer.
         chosen.ownComputer = (job) => {
           if (!asksForReal(job)) return false;
@@ -503,6 +531,53 @@ async function openDoor(settings = {}) {
     }
   }
 
+  // Where the owner's Claude limits stand, for the Budget tool (docs/adr/0050): how the town is paid for, the
+  // guard he set, the two windows as Claude states them, where they stand against the guard, and what a run usually
+  // takes of them (an estimate from measured runs, said as one, and absent before three runs were measured).
+  async function usageRoute(req, res) {
+    let town;
+    try { town = loadTown(townDir); } catch { send(req, res, 409, { refused: [{ rule: 'town-unreadable', message: 'the town could not be read' }] }); return; }
+    const live = await readUsage();
+    let stored = null;
+    let samples = [];
+    let db = null;
+    try { db = openData(dataDir, { busyMs: 0 }); stored = usageLog.latest(db); samples = usageLog.samples(db); } catch { /* the town is held for a moment: what is known live is shown */ } finally { if (db) db.close(); }
+    const reading = live || stored;
+    const caps = usageOf.usageCapsOf(town.settings);
+    const nowMs = now().getTime();
+    const standing = usageOf.standingOf(reading, caps, nowMs);
+    const shape = (w) => (w ? { pct: usageOf.pctNow(w, nowMs), resets_at: w.resetsAt === null ? null : new Date(w.resetsAt).toISOString() } : null);
+    send(req, res, 200, {
+      mode: billingOf(town.settings),
+      way: realRun === null ? 'stand-in' : realRun.way,
+      readable: live !== null,
+      guard: { pause_pct: caps.pausePct, warn_pct: caps.warnPct, default_pause_pct: usageOf.USAGE_DEFAULTS.pausePct, range: { min: usageOf.USAGE_RANGE.min, max: usageOf.USAGE_RANGE.max, step: usageOf.USAGE_RANGE.step } },
+      reading: reading ? { session: shape(reading.session), week: shape(reading.week), read_at: new Date(reading.at).toISOString() } : null,
+      standing: { state: standing.state, window: standing.window || null, stale: standing.stale === true },
+      estimate: usageOf.estimateShare(samples),
+    });
+  }
+
+  // Where HallWard pauses (src/usage-guard.js), written the same way as the day's ceiling.
+  async function usageGuardRoute(req, res) {
+    const body = await readBody(req, USAGE_GUARD_SHAPE);
+    if (!body.ok && body.refused[0].rule === 'too-big') {
+      res.on('finish', () => req.destroy());
+      send(req, res, 413, { refused: body.refused }, { connection: 'close' });
+      return;
+    }
+    if (!body.ok) { send(req, res, 400, { refused: body.refused }); return; }
+    const taken = pauseFrom(body.value);
+    if (!taken.ok) { send(req, res, statusOf(taken.refused[0].rule), { refused: taken.refused }); return; }
+    const done = setUsageGuard({ townDir, dataDir, outDir, pause: taken.pause, now: now(), busyMs });
+    if (!done.ok) { send(req, res, statusOf(done.refused[0].rule), { refused: done.refused }); return; }
+    send(req, res, 200, { set: done.set, pause: done.pause, said: done.said });
+    if (done.set) {
+      announce('written');
+      wake();
+    }
+  }
+
   function openLine(req, res) {
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
@@ -551,6 +626,8 @@ async function openDoor(settings = {}) {
     if (req.method === 'POST' && where === ANSWER) { await answerRoute(req, res); return; }
     if (req.method === 'POST' && where === DAY_BUDGET) { await dayBudgetRoute(req, res); return; }
     if (req.method === 'POST' && where === RUN_BUDGET) { await runBudgetRoute(req, res); return; }
+    if (req.method === 'POST' && where === USAGE_GUARD) { await usageGuardRoute(req, res); return; }
+    if (req.method === 'GET' && where === USAGE) { await usageRoute(req, res); return; }
     if (KNOWN.has(where)) { send(req, res, 405, { refused: refusal('wrong-method', `${where} does not take ${req.method}`).refused }); return; }
     send(req, res, 404, { refused: refusal('not-a-door', `the door has no ${where}`).refused });
   }

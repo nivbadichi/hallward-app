@@ -367,7 +367,8 @@ test('only the real body may start a program, and the only thing it starts is th
   }
   for (const loader of loaders) assert.ok(mayLoadPrograms.some((name) => loader === `test/${name}`), `${loader} loads the program starter of the tests`);
   const body = fs.readFileSync(path.join(engine, 'src', 'body-claude.js'), 'utf8');
-  assert.equal(body.split('spawn(').length - 1, 1, 'one place starts a program');
+  // Two places, both in this one file: a run (runOnce) and the one question that is not a job, `/usage` (askClaude, docs/adr/0050).
+  assert.equal(body.split('spawn(').length - 1, 2, 'two places start a program, both in the real body');
   assert.ok(!/exec\(|execSync|execFile|fork\(/.test(body));
 });
 
