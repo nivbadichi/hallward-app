@@ -654,6 +654,8 @@ html.hw-door .hw-f input:disabled,html.hw-door .hw-send:disabled{opacity:.55;cur
 .gs-lamp{display:block;width:12px;height:12px;box-sizing:border-box;border:2px solid var(--hw-ink)}
 .gs-lamp.on{background:var(--hw-green);border-color:var(--hw-green)}.gs-lamp.ask{background:var(--hw-paper)}.gs-lamp.off{border-color:var(--hw-mute);background:transparent}.gs-lamp.never{background:var(--hw-ink)}
 /* part 6: the six parts and how each stands */
+.dm-win{display:grid;grid-template-columns:1fr auto;row-gap:6px;align-items:baseline}.dm-win .hw-bar{grid-column:1/-1;grid-row:2}
+.gs-qs{margin-top:12px}.gs-qs ol{margin:8px 0 12px;padding-inline-start:22px;display:flex;flex-direction:column;gap:6px}.gs-qs [dir=rtl]{text-align:start;border-top:1px solid var(--line,#ddd);padding-top:12px}
 .gs-ways{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .gs-wend{display:flex;gap:8px;align-items:center;justify-content:flex-end}
 .gs-tag.gs-at{color:var(--hw-ink)}
@@ -2165,7 +2167,7 @@ function gsCount(){return GS?GS.d.length:0}
    browser stand-in and door mode have no live read, so every row says "Not checked here". HallWard opens nothing and installs nothing here: the only action is "Open Budget", on the
    person's click, and the other steps are words. A set-aside row is kept in memory for this showing only. */
 var GSU={on:false,p:undefined,n:0,busy:false,ns:[]};
-var GSSU=['Claude on this computer','Signed in to a plan','Daily limit set','A folder the team may use'];
+var GSSU=['Claude on this computer','Signed in to a plan','Where HallWard pauses','A folder the team may use'];
 function gsApp(){return!!DM&&!!DM.app}
 function gsTownMoney(){var m=DM&&DM.data&&DM.data.money,t=m&&typeof m==='object'?m.town:null;return t&&typeof t==='object'?t:null}   /* a money read that failed is no town at all, never "no limit" */
 function gsCeil(){var t=gsTownMoney(),c=t&&t.ceiling;return typeof c==='number'&&isFinite(c)&&c>0?c:null}
@@ -2179,7 +2181,7 @@ function gsSetupRows(){var app=gsApp(),p=GSU.p,c=gsCeil(),data=app&&!!DM.data,mo
     w?chk:off?offr:!a?{st:'hold',tag:'Waits for Claude',s:'This needs Claude to answer first.'}
       :p[1]===true?{st:'ok',tag:'Ready',s:'Signed in to a plan.'}:{st:'miss',tag:'Not signed in',s:'Claude shows no sign-in to a plan.',
       step:'Sign in inside Claude\'s own window',how:'Open Claude and sign in to your plan there, yourself. HallWard never sees the sign-in and has no sign-in button.'},
-    !money?{st:'hold',tag:'Not read',s:'The town did not answer.'}:c!==null?{st:'ok',tag:'Ready',s:esc(dmM(c))+' a day.'}
+    !money?{st:'hold',tag:'Not read',s:'The town did not answer.'}:dmMode()==='plan'?{st:'ok',tag:'Ready',s:'Paid by your own Claude plan. HallWard pauses at '+(dmPzV()===null?90:dmPzV())+'% of your limits.'}:c!==null?{st:'ok',tag:'Ready',s:esc(dmM(c))+' a day.'}
       :{st:'miss',tag:'No limit set',s:'The town holds no daily limit.',step:'Set the limit in Budget',how:'Budget opens beside the town, and you pick the amount there.',go:'Open Budget'},
     data?{st:'ok',tag:'Ready',s:'HallWard\'s own folder, on this computer. The team has no other folder today.'}:{st:'hold',tag:'Not read',s:'The town did not answer.'}];
   return r.map(function(x,i){x.t=GSSU[i];return x})}
@@ -2236,6 +2238,7 @@ function gsCap(t){return'<div class="gs-cap">'+t+'</div>'}
 function gsHead(c,t){return'<div>'+gsCap(c)+'<h2 class="gs-h" tabindex="-1" data-h>'+t+'</h2></div>'}
 function gsTools(hl){return'<div class="gs-tools" role="group" aria-label="The three tools in the corner of the town">'+['Projects','Budget','Team'].map(function(t){return'<span class="gs-tool'+(t===hl?' hl':'')+'"><i class="gs-sq"></i>'+t+'</span>'}).join('')+'</div>'}
 function gsBudget(){var t=DM&&DM.data&&DM.data.money&&DM.data.money.town;
+  if(dmMode()==='plan'&&gsApp())return'<div class="gs-card"><b>Your Claude limits</b><div class="gs-s">How much of your 5-hour and weekly limits is used, when each resets, and the line where HallWard pauses. No dollars.</div></div>';
   if(t&&typeof t.spent==='number'&&typeof t.ceiling==='number'&&t.ceiling>0)return'<div class="gs-card"><div class="gs-between"><b>Today</b><span>'+esc(dmM(t.spent))+' / '+esc(dmM(t.ceiling))+'</span></div><div class="gs-bar"><i style="width:'+Math.min(100,Math.round(100*t.spent/t.ceiling))+'%"></i></div></div>';
   return'<div class="gs-card"><b>Today</b><div class="gs-s">What the day has used against your daily limit, and a bar for each agent.</div></div>'}
 /* part 2, "Explained": four short answers, one tab each. Every sentence is checked against the engine, the door and the page (DESIGN.md 0.8): the table of job kinds
@@ -2248,8 +2251,8 @@ var GSXT=[
    say:'<p>A job is one thing you ask for, in one sentence. I pass it to the agent who fits, another agent may check the work, and it ends as a result or as a plain reason it stopped.</p>',
    vis:'<div class="gs-chain" role="img" aria-label="A job in four stops: your sentence, an owner, a check where one fits, an end"><span class="gs-n">Your sentence</span><i class="gs-ar"></i><span class="gs-n">An owner</span><i class="gs-ar"></i><span class="gs-n">A check, where one fits</span><i class="gs-ar"></i><span class="gs-n">An end</span></div>'},
   {t:'What it costs, and who pays',when:'Shown once, the next time you open Budget.',
-   say:'<p>With Claude installed and signed in, a job you give Douglas runs on your own Claude plan and counts against it. The dollars are then Claude\'s own estimate of use, not a charge. Without it the town\'s agents are stand-ins and nothing is spent. When today\'s limit is used up, the next run does not start.</p>',
-   vis:gsXRow('off','Pays for the work','Your own Claude plan, when signed in','You')+gsXRow('off','Counts the use','Then Claude\'s own estimate, in dollars','Estimate')+gsXRow('on','Stops the next run','Your daily limit, which you set in Budget','You')+gsXRow('off','Without Claude','The town\'s agents are stand-ins; nothing is spent','Else')},
+   say:'<p>With Claude installed and signed in, a job you give Douglas runs on your own Claude plan, so nothing is counted in dollars. Your plan has two limits, a 5-hour one and a weekly one, and everything you do in Claude shares them. HallWard watches both and pauses new work at the line you set in Budget, so your other Claude work keeps room. Without Claude the town\'s agents are stand-ins and nothing is used.</p>',
+   vis:gsXRow('off','Pays for the work','Your own Claude plan, when signed in','You')+gsXRow('off','Counts the use','Your two Claude limits, as Claude reports them','Claude')+gsXRow('on','Pauses new work','The line you set in Budget, 90% to start','You')+gsXRow('off','Without Claude','The town\'s agents are stand-ins; nothing is used','Else')},
   {t:'What the team may and may never do',when:'Shown once, the next time a job asks for your yes.',
    say:'<p>The team may read, plan and check on its own. Some work it does and then shows you, such as a draft, a calendar entry or a filed document. It stops for your yes before it sends, posts or releases. Deleting, moving money and changing a security setting are never a job: the engine does not do them for anyone.</p>',
    vis:gsXRow('on','May: read, plan, check','','No yes needed')+gsXRow('on','Does, then shows you','A draft, a calendar entry, a filed document, a change request','You see it')+gsXRow('ask','Asks first: send, post, release','','Your yes')+gsXRow('never','Never: delete, move money, change security','','Never')},
@@ -2288,7 +2291,12 @@ function gsWayBack(){return gsHead('Part 6 of 6 · A way back','Getting started 
   gsSay('<p>Leave any time. A small entry waits in the corner of the town, and it remembers where you were.</p>')+
   '<div class="gs-mini">'+gsCorner()+'<div class="gs-card paper gs-stack"><div class="gs-between"><b>Getting started</b><span class="gs-cap">Progress is kept</span></div>'+
   '<ol class="gs-ways" aria-label="The six parts">'+GSPARTS.map(gsWayRow).join('')+'</ol>'+
-  '<div class="gs-chk"><button class="gs-btn pri" type="button" data-gs-part="1">Open the whole phase</button><span class="gs-s">or open any single part above</span></div></div></div>'}
+  '<div class="gs-chk"><button class="gs-btn pri" type="button" data-gs-part="1">Open the whole phase</button><span class="gs-s">or open any single part above</span></div></div></div>'+gsQuick()}
+/* the Quick Start (ADR-0051): five lines for the first hour, in English and in Hebrew (right to left). The same words are in docs/quick-start.md and docs/quick-start.he.md. */
+var GSQS=['Check that everything is ready: Part 3 shows what is, and the one thing only you can do is install Claude and sign in.','Give Douglas one sentence. He passes it to the agent who fits.','Watch it in Projects. A job ends as a result, or as a plain reason it stopped.','Anything sent, posted or released waits for your yes. Deleting, moving money and changing security are never done.','Budget shows your two Claude limits. HallWard pauses new work at the line you set, 90% to start, so your other Claude work keeps room.'],
+  GSQSHE=['בדקו שהכול מוכן: חלק 3 מראה מה מוכן, והדבר היחיד שרק אתם יכולים לעשות הוא להתקין את <bdi>Claude</bdi> ולהיכנס אליה.','תנו לדאגלס משפט אחד. הוא מעביר אותו לסוכן המתאים.','עקבו אחריו בלשונית <bdi>Projects</bdi>. עבודה מסתיימת בתוצאה, או בסיבה פשוטה לכך שנעצרה.','כל מה שנשלח, מתפרסם או יוצא לעולם ממתין לאישור שלכם. מחיקה, העברת כסף ושינוי הגדרות אבטחה לא נעשים לעולם.','הלשונית <bdi>Budget</bdi> מראה את שתי המגבלות של <bdi>Claude</bdi>. <bdi>HallWard</bdi> עוצרת עבודות חדשות בקו שקבעתם, ובהתחלה הוא <bdi>90%</bdi>, כדי שיישאר מקום לשאר העבודה שלכם עם <bdi>Claude</bdi>.'];
+function gsQuick(){return'<div class="gs-card gs-qs"><b>Quick Start</b><ol class="gs-s">'+GSQS.map(function(t){return'<li>'+esc(t)+'</li>'}).join('')+'</ol>'
+  +'<div dir="rtl" lang="he"><b>התחלה מהירה</b><ol class="gs-s">'+GSQSHE.map(function(t){return'<li>'+t+'</li>'}).join('')+'</ol></div></div>'}
 /* the closing screen. It says how many parts are done, and claims nothing about what is set up */
 function gsEndHtml(){var n=gsCount();return'<div class="gs-enter">'+gsHead(n===6?'All six parts':n+' of 6 parts done','That is the start')+
   gsSay('<p>That was the last part. Touch me when you need something. Getting started stays in the corner for any part you want again.</p>')+gsPlan(true)+
@@ -2950,14 +2958,14 @@ var FSEND='Agreed. Next, I switch your team on.';
    and when "Check again" is pressed. One plain line for each answer; signed in turns the mark green and goes on to stage 6. No key box, no password field. */
 var FSPL1='Your team thinks with your own Claude plan.',FSPL2='Sign in to Claude once, in Claude itself. I check here.',
   FSPLN=['Claude is not installed on this computer.','Claude did not answer. Checking again.','Claude is not signed in to a plan yet.','Signed in to Claude.','Real work is off, so Claude is not checked yet.'],
-  FSPLWAIT='Checking Claude.',FSPLOK='Signed in. Next, your daily limit.';
+  FSPLWAIT='Checking Claude.',FSPLOK='Signed in. Next, where I pause.';
 /* the app, stage 6 and what follows it (2026-12-13): the limit is set through the core; "Your team is on" is said only when the core says real runs are on */
-var FSBUDLATE='No answer came. Your limit may not be set. Try again.',FSBUDDOWN='The town is out of reach. Set the limit when it is back.',
+var FSBUDLATE='No answer came. Your line may not be set. Try again.',FSBUDDOWN='The town is out of reach. Set the line when it is back.',
   FSON='Your team is on.',FSOFF='Signed in to Claude? Close HallWard and open it again to switch your team on.';
 /* the app, stage 7: nothing can link a service yet, so the one line says so (ADR-0043 decision 5) */
 var FSLINK='Links come later. I ask when a job needs one.';
 /* the app, stage 8: Douglas's words and the box's, in one place (ADR-0043 decision 6) */
-var FSDEF=['These are set already.','Your daily limit changes any time, in Budget.'],FSPICK='Pick one to start. Each is small, and your daily limit holds.',FSTKH='Your sentence',FSTKC='What to change',FSTKGO='Go',
+var FSDEF=['These are set already.','Your pause line changes any time, in Budget.'],FSPICK='Pick one to start. Each is small, and your pause line holds.',FSTKH='Your sentence',FSTKC='What to change',FSTKGO='Go',
   FSTKDONE='Done. Take a look.',FSTKCHG='Changed. Take a look.',FSTKNO='No answer came. Send it again when the town is back; it will not be made twice.',
   FSTKMAX=200,FSTKCMAX=80,FSTKIDS=5,FSTKDOWN='The town is out of reach. Send it again when it is back; it will not be made twice.',FSTKUNK='The town is not known yet. Try again in a moment.';
 /* who fits the two answers, by whole words; the order is the order of first mention; two at least, three at most */
@@ -2998,7 +3006,7 @@ function fsAppStage(st,same){return!same?Math.min(st,5):st>=8?8:st}   /* an unfi
 /* the saved state: one key; a page that refuses storage keeps it in memory, silently */
 function fsLoad(){var s=null;if(typeof gsMigrate==='function')gsMigrate();try{s=localStorage.getItem(FSK)}catch(e){s=FSMEM}if(s==null)s=FSMEM;var o=null;try{o=s?JSON.parse(s):null}catch(e){o=null}return o&&typeof o==='object'?o:null}
 /* THE KEY IS NEVER KEPT: the saved state holds only the step reached in stage 5 and, in the browser only, that the team is on (stage 6 and after); the app never writes that field */
-function fsSave(){var r={stage:FS.stage,name:FS.name,work:FS.work,help:FS.help,team:FS.team,skip:FS.skip,pstep:FS.pstep,power:FS.stage>=6&&!fsAppMode(),budget:FS.budget,link:FS.link,job:FS.job,fin:FS.fin};
+function fsSave(){var r={stage:FS.stage,name:FS.name,work:FS.work,help:FS.help,team:FS.team,skip:FS.skip,pstep:FS.pstep,power:FS.stage>=6&&!fsAppMode(),budget:FS.budget,pz:FS.pz,link:FS.link,job:FS.job,fin:FS.fin};
   if(fsAppMode()){r.app=1;r.town=FS.town||'';if(FS.parked)r.parked=FS.parked}   /* in the app the record also says which town it was made over, and a stage the person set aside */
   fsWrite(r)}
 function fsWrite(r){var v=JSON.stringify(r);FSMEM=v;try{localStorage.setItem(FSK,v)}catch(e){}}
@@ -3011,23 +3019,23 @@ function fsInit(){var q=location.search.match(/[?&]start(?:=([^&#]*))?(?:[&#]|$)
     if(!(q&&q[1]==='new')){var o0=fsLoad();if(o0&&o0.fin===true&&fsSameTown(o0,town)){if(known&&!o0.town){o0.town=town;fsWrite(o0)}return}}}   /* finished, or set aside at stage 5 by "To my town": the daily screen */
   else if(!q)return;
   FS={town:town,stage:1,name:'',work:'',help:'',team:[],skip:false,th:[],seq:0,need:true,sayT:'',mode:'',q:0,ans:['','',''],redo:false,draft:'',walk:null,card:false,back:false,
-    pstep:0,budget:3,bud:3,link:'',job:null,fin:false,busy:false,quiet:0,crowd:null,res:null,wk:null,req:'',
+    pstep:0,budget:3,bud:3,pz:90,link:'',job:null,fin:false,busy:false,quiet:0,crowd:null,res:null,wk:null,req:'',
     tx:null,cx:null,ev:null,evWait:0,meK:'',qo:0,said:{},live:false,unk:app&&!known};   /* the last eight are the app's stage 8; unk: the town is not known yet, so a saved job is neither sent nor followed */
   if(q&&q[1]==='new'){fsForget();if(app)try{history.replaceState(null,'',location.pathname)}catch(e){}}else{var o=fsLoad();if(o){var st=parseInt(o.stage,10);FS.stage=st>=1&&st<=9?st:1;
     FS.name=typeof o.name==='string'?o.name.slice(0,24):'';FS.work=typeof o.work==='string'?o.work.slice(0,60):'';FS.help=typeof o.help==='string'?o.help.slice(0,60):'';FS.skip=!!o.skip;
     FS.team=(Array.isArray(o.team)?o.team:[]).filter(function(id,i,l){return typeof id==='string'&&AB.hasOwnProperty(id)&&id!=='douglas'&&l.indexOf(id)===i}).slice(0,3);
     if(FS.stage>=3&&FS.team.length<2)FS.team=fsTeam(FS.work,FS.help);
-    var ps=parseInt(o.pstep,10);FS.pstep=ps>=0&&ps<=3?ps:0;var bd=parseInt(o.budget,10);FS.budget=FS.bud=bd>=1&&bd<=20?bd:3;
+    var ps=parseInt(o.pstep,10);FS.pstep=ps>=0&&ps<=3?ps:0;var bd=parseInt(o.budget,10);FS.budget=FS.bud=bd>=1&&bd<=20?bd:3;var pz=parseInt(o.pz,10);FS.pz=pz>=50&&pz<=95&&pz%5===0?pz:90;
     FS.link=FSL.hasOwnProperty(o.link)?o.link:'';FS.job=fsJobOk(o.job);if(FS.stage>8&&!FS.fin)FS.fin=true;if(o.fin===true&&FS.stage===9)FS.fin=true;
     /* the app, built so far to the key: the answers, the team and the rules kept in any town; what comes after them is drawn again for a town that is not the one the record was made over */
-    if(app){var same=fsSameTown(o,town);if(!same){FS.job=null;FS.budget=FS.bud=3;FS.pstep=0}FS.link='';   /* nothing can link in the app: no town keeps a link */
+    if(app){var same=fsSameTown(o,town);if(!same){FS.job=null;FS.budget=FS.bud=3;FS.pz=90;FS.pstep=0}FS.link='';   /* nothing can link in the app: no town keeps a link */
     if(same&&!known)FS.town=String(o.town||'');FS.fin=false;FS.stage=fsAppStage(FS.stage,same);if(FS.stage!==8)FS.job=null}}}   /* a job belongs to stage 8 alone: a damaged record at an earlier stage holds none */
   if(app&&known)fsSave();   /* an unknown town saves nothing: the record keeps the town it has */
   /* coming back: the team already chosen stands in its yards at once, no walk-in again */
   if(FS.stage>=3){FS.team.forEach(function(id){AB[id].fsIn=true;AB[id].fsLit=true});FS.walk={i:FS.team.length,done:FS.team.length,end:true}}
   var nm=FS.name?', '+fsIso(FS.name):'';
   FS.sayT=FS.stage===1?'Hi. I\'m Douglas. I run your team.':FS.stage===2?(app?'Welcome back. Next, a few words about you.':'Welcome back. We stopped at you.'):FS.stage===3?(app?'Welcome back'+nm+'. Next, your team.':'Welcome back'+nm+'. We stopped at your team.'):FS.stage===4?(app?'Welcome back'+nm+'. Next, the house rules.':'Welcome back'+nm+'. We stopped at house rules.'):
-    FS.stage===5?(app?FSPL2:'Welcome back'+nm+'. Next, I switch your team on.'):FS.stage===6?(app?'Welcome back'+nm+'. Next, your daily limit.':'Welcome back'+nm+'. We stopped at your budget.'):FS.stage===7?(app?'Welcome back'+nm+'. Next, the first link.':'Welcome back'+nm+'. We stopped at the first link.'):(app?'Welcome back'+nm+'. Next, your first job.':'Welcome back'+nm+'. We stopped at your first job.');
+    FS.stage===5?(app?FSPL2:'Welcome back'+nm+'. Next, I switch your team on.'):FS.stage===6?(app?'Welcome back'+nm+'. Next, where I pause.':'Welcome back'+nm+'. We stopped at your budget.'):FS.stage===7?(app?'Welcome back'+nm+'. Next, the first link.':'Welcome back'+nm+'. We stopped at the first link.'):(app?'Welcome back'+nm+'. Next, your first job.':'Welcome back'+nm+'. We stopped at your first job.');
   FS.back=FS.stage>1;cv.setAttribute('aria-label','City');
   /* the app, stage 8 with a job on record: it is followed and nothing is sent (fsTkBoot sends again only a sentence whose answer never came) */
   if(app&&FS.stage===8&&FS.job){FS.mode='tf';FS.back=false;FS.need=false;fsPush(FS.job.chg?FS.job.chg.text:FS.job.text,true)}
@@ -3041,7 +3049,7 @@ function fsInit(){var q=location.search.match(/[?&]start(?:=([^&#]*))?(?:[&#]|$)
     if(!f.hasAttribute('data-fs-form'))return;e.preventDefault();var i=f.querySelector('input');fsSubmit(i?i.value:'')});
   document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-fs]');if(!t)return;var k=t.getAttribute('data-fs');
     if(k==='later')fsLater();else if(k==='right')fsRight();else if(k==='no')fsNo();else if(k==='part')fsPart(+t.getAttribute('data-part'));else if(k==='agree')fsAgree();
-    else if(k==='step')fsStep();else if(k==='test')fsTest();else if(k==='less')fsBud(FS.bud-1,true);else if(k==='more')fsBud(FS.bud+1,true);else if(k==='set')fsSetBud();
+    else if(k==='step')fsStep();else if(k==='test')fsTest();else if(k==='less')fsBud(FS.bud-(fsAppMode()?5:1),true);else if(k==='more')fsBud(FS.bud+(fsAppMode()?5:1),true);else if(k==='set')fsSetBud();
     else if(k==='connect')fsConnect();else if(k==='ok')fsDefOk();else if(k==='start')fsStart(+t.getAttribute('data-i'));else if(k==='go')fsGo();else if(k==='accept')fsAccept();else if(k==='change')fsChange();else if(k==='cut')fsCut();else if(k==='town')fsToTown();else if(k==='next')fsLinkNext();else if(k==='again')fsPlanAgain()});
   if(app)document.addEventListener('visibilitychange',function(){if(!document.hidden&&fsPlanIs()&&fsOpenD())fsPlanAsk()});   /* back in sight: Claude is asked at once, not at the next beat */
   document.addEventListener('input',function(e){var t=e.target;if(!FS||!t||!t.id)return;if(t.id==='fs-tk')FS.tx=t.value;else if(t.id==='fs-chg'&&fsAppMode())FS.cx=t.value});   /* the app's boxes keep what is typed when the talk is redrawn or closed */
@@ -3051,7 +3059,7 @@ function fsInit(){var q=location.search.match(/[?&]start(?:=([^&#]*))?(?:[&#]|$)
     if(e.repeat&&e.key==='Enter'&&HWSAY&&t&&t.matches&&t.matches('[data-hw-who]')){e.preventDefault();return}   /* after stage 9 a held Enter on his name does not open his talk */
     if(!t||!t.id)return;
     if(t.id==='fs-key'&&e.key==='Enter'){e.preventDefault();if(!e.repeat)fsTest();return}
-    if(t.id==='fs-val'){var d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1,PageUp:5,PageDown:-5}[e.key];if(d){e.preventDefault();fsBud(FS.bud+d,false)}else if(e.key==='Home'){e.preventDefault();fsBud(1,false)}else if(e.key==='End'){e.preventDefault();fsBud(20,false)}}})}
+    if(t.id==='fs-val'){var pz=fsAppMode(),u=pz?5:1,d={ArrowUp:u,ArrowRight:u,ArrowDown:-u,ArrowLeft:-u,PageUp:pz?10:5,PageDown:pz?-10:-5}[e.key];if(d){e.preventDefault();fsBud(FS.bud+d,false)}else if(e.key==='Home'){e.preventDefault();fsBud(pz?50:1,false)}else if(e.key==='End'){e.preventDefault();fsBud(pz?95:20,false)}}})}
 /* a saved first job is checked field by field before it is used */
 function fsTkOk(j,max,top){if(!j||typeof j!=='object'||typeof j.key!=='string'||!j.key||j.key.length>64||typeof j.text!=='string'||!j.text.trim()||j.text.length>max||!Array.isArray(j.ids)||j.ids.length>FSTKIDS||
     !j.ids.every(function(n){return typeof n==='number'&&isFinite(n)&&n>0&&Math.floor(n)===n}))return null;
@@ -3118,6 +3126,7 @@ function fsBegin(s){FS.th=[];FS.mode='';FS.draft='';FS.busy=false;
 function fsLead(s){var L=[];
   if(s===5&&fsAppMode()){FS.mode='plan';FS.pl=-1;FS.pb=false;FS.pu=false;L=[FSPL1,FSPL2]}   /* the status is asked when the talk is drawn (fsPlanBegin) */
   else if(s===5){FS.mode='power';L=['Your team needs a key to think.','It is yours. You pay only for what you use.',FSP[FS.pstep].t]}
+  else if(s===6&&fsAppMode()){FS.mode='bud';FS.bud=FS.pz;L=['Your team uses your own Claude plan, so I count no dollars.','I watch your two Claude limits, the 5-hour one and the weekly one, and pause new work at a line you pick, so your other Claude work keeps room. I suggest 90%.']}
   else if(s===6){FS.mode='bud';FS.bud=FS.budget;L=['I suggest $3 a day. Enough for a few small jobs.']}
   else if(s===7&&fsAppMode()){FS.mode='link';L=[FSLINK]}
   else if(s===7){FS.mode='link';L=['The first job needs your '+FSL[fsLink()].say+'.']}
@@ -3262,6 +3271,10 @@ function fsBlkHtml(){var s=FS.stage,m=FS.mode,later='<div class="fs-foot"><butto
          A password field outside any form, marked for password managers to leave alone; emptied again if the page is left */
       if(st==='now'&&i===3&&!FS.busy)row+='<div class="hw-f fs-keyf"><input id="fs-key" type="password" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore spellcheck="false" autocapitalize="off" maxlength="200" placeholder="Your key" aria-label="Your key"><button class="hw-btn go" type="button" data-fs="test">Test</button></div>';
       return row+'</li>'}).join('')+'</ol>';
+  if(s===6&&m==='bud'&&fsAppMode())return'<div class="fs-stp"><button type="button" data-fs="less" aria-label="Less"'+(FS.bud<=50||FS.busy?' aria-disabled="true"':'')+'>'+hwSvg('minus')+'</button>'+
+      '<div class="fs-val" id="fs-val" role="spinbutton" tabindex="0" aria-label="Pause new work at this share of your Claude limits" aria-valuemin="50" aria-valuemax="95" aria-valuenow="'+FS.bud+'" aria-valuetext="'+FS.bud+' percent">'+FS.bud+'%</div>'+
+      '<button type="button" data-fs="more" aria-label="More"'+(FS.bud>=95||FS.busy?' aria-disabled="true"':'')+'>'+hwSvg('plus')+'</button></div>'+
+      (FS.busy?'<span class="fs-wt"><i class="hw-s wait" aria-hidden="true"></i>Setting</span>':'<div class="hw-yn"><button class="hw-btn go" type="button" data-fs="set">Set</button></div>');
   if(s===6&&m==='bud')return'<div class="fs-stp"><button type="button" data-fs="less" aria-label="Less"'+(FS.bud<=1||FS.busy?' aria-disabled="true"':'')+'>'+hwSvg('minus')+'</button>'+
       '<div class="fs-val" id="fs-val" role="spinbutton" tabindex="0" aria-label="Daily budget" aria-valuemin="1" aria-valuemax="20" aria-valuenow="'+FS.bud+'" aria-valuetext="$'+FS.bud+' a day">$'+FS.bud+' a day</div>'+
       '<button type="button" data-fs="more" aria-label="More"'+(FS.bud>=20||FS.busy?' aria-disabled="true"':'')+'>'+hwSvg('plus')+'</button></div>'+
@@ -3325,10 +3338,10 @@ function fsTest(){if(FS.stage!==5||FS.mode!=='power'||FS.busy||FS.pstep!==3)retu
 function fsPowerOn(){fsFilter(true);AG.forEach(function(a){if(fsShown(a))a.cheer=now+1.4});FS.team.forEach(function(id){var a=AB[id];if(!a.fsLit)fsLight(a)})}
 
 /* stage 6, Budget (no Later): whole dollars from 1 to 20, a minus sign, the number and a plus sign; arrow keys work on the number */
-function fsBud(n,said){if(FS.stage!==6||FS.mode!=='bud'||FS.busy)return;n=Math.max(1,Math.min(20,n|0));if(n===FS.bud)return;FS.bud=n;
-  var v=$('fs-val');if(v){v.textContent='$'+n+' a day';v.setAttribute('aria-valuenow',n);v.setAttribute('aria-valuetext','$'+n+' a day')}
-  var b=$('hw-bub');[['less',n<=1],['more',n>=20]].forEach(function(x){var e=b.querySelector('[data-fs='+x[0]+']');if(!e)return;if(x[1])e.setAttribute('aria-disabled','true');else e.removeAttribute('aria-disabled')});
-  if(said)announce('$'+n+' a day')}
+function fsBud(n,said){if(FS.stage!==6||FS.mode!=='bud'||FS.busy)return;var pz=fsAppMode(),lo=pz?50:1,hi=pz?95:20;n=pz?Math.round(n/5)*5:n|0;n=Math.max(lo,Math.min(hi,n));if(n===FS.bud)return;FS.bud=n;
+  var v=$('fs-val');if(v){v.textContent=pz?n+'%':'$'+n+' a day';v.setAttribute('aria-valuenow',n);v.setAttribute('aria-valuetext',pz?n+' percent':'$'+n+' a day')}
+  var b=$('hw-bub');[['less',n<=lo],['more',n>=hi]].forEach(function(x){var e=b.querySelector('[data-fs='+x[0]+']');if(!e)return;if(x[1])e.setAttribute('aria-disabled','true');else e.removeAttribute('aria-disabled')});
+  if(said)announce(pz?'Pause at '+n+' percent':'$'+n+' a day')}
 /* stage 6 in the app: the whole-dollar amount goes to the core (set_day_budget), as the daily screen's Set does. Nothing is said or saved as set until the town takes it;
    a refusal or no answer is one honest line and the same Set can be pressed again. On success: the limit said back in one line, then whether real runs are on
    (runs_are_on) decides the next line, and the talk goes on to stage 7. */
@@ -3337,12 +3350,12 @@ function fsBudApp(){var n=FS.bud,st=FS;if(DM.down){fsOne(FSBUDDOWN);return}
   function fail(t){if(FS!==st||FS.stage!==6||!FS.busy)return;FS.busy=false;FS.mode='bud';fsOne(t);fsBlk();if(!fsOpenD()){FS.need=true;fsRefresh()}else fsFocusIn(null)}
   var done=false;function once(f){return function(x){if(done)return;done=true;f(x)}}   /* one outcome for this press: an answer after the ten seconds is dropped */
   setTimeout(once(function(){fail(FSBUDLATE)}),10000);   /* the core can wait a minute while the team starts: the page gives up after ten seconds and Set is ready again */
-  CORE.core.invoke('set_day_budget',{dollars:n}).then(once(function(a){if(FS!==st||FS.stage!==6||!FS.busy)return;
+  CORE.core.invoke('set_usage_guard',{pause:n}).then(once(function(a){if(FS!==st||FS.stage!==6||!FS.busy)return;
     if(!Array.isArray(a)||typeof a[0]!=='number'){fail(FSBUDLATE);return}
     var j=null;try{j=JSON.parse(a[1])}catch(e){}
     if(a[0]>=200&&a[0]<300)fsBudDone(n);else fail(dmRefusal(j,a[0]))}),
   once(function(e){fail(dmWhy(e)||FSBUDLATE)}))}
-function fsBudDone(n){FS.budget=n;FS.mode='set';fsStage(7);fsBlk();fsFocusIn(null);fsOne('Your daily limit is $'+n+'.');
+function fsBudDone(n){FS.pz=n;FS.mode='set';fsStage(7);fsBlk();fsFocusIn(null);fsOne('I pause new work when a Claude limit is '+n+'% used.');
   fsLater2(7,RM?200:700,function(){fsRuns(function(on){   /* "Your team is on" only when real runs are on; otherwise nothing is lit and nothing is claimed */
     if(on){FS.on=true;fsPowerOn();fsSay(FSON)}else fsSay(FSOFF);
     fsLater2(7,RM?600:1300,function(){fsNext(7)})})})}
@@ -3479,7 +3492,7 @@ function fsTkWait(e,t){t=t||FSTKNO;FS.busy=false;FS.need=true;var last=FS.th[FS.
 /* the town is not known (its change log could not be read) when the page opened: when a read shows it, a saved job of this town is taken up, one of another town is dropped as at the start */
 function fsTkTown(){if(!FS||!FS.unk)return;var t=fsTown();if(t===null)return;FS.unk=false;
   if(FS.town===''||FS.town===t){FS.town=t;fsSave();return}
-  FS.job=null;FS.ev=null;FS.town=t;FS.budget=FS.bud=3;FS.pstep=0;FS.on=false;fsStage(5);FS.th=[];fsLead(5);FS.need=true;if(fsOpenD())fsRender(true);else{FS.sayT=FSPL2;fsRefresh()}}
+  FS.job=null;FS.ev=null;FS.town=t;FS.budget=FS.bud=3;FS.pz=90;FS.pstep=0;FS.on=false;fsStage(5);FS.th=[];fsLead(5);FS.need=true;if(fsOpenD())fsRender(true);else{FS.sayT=FSPL2;fsRefresh()}}
 /* a refusal, a job that stopped, or no job made: Douglas says it, the box comes back with the words, and the next Go makes a new key */
 function fsTkAgain(c,line){var chg=c!==FS.job;
   if(chg){FS.job.chg=null;FS.cx=c.text;FS.mode='tc'}else{FS.job=null;FS.tx=c.text;FS.mode='tk'}
@@ -3781,8 +3794,8 @@ function dmWin(label,w,warn,pause){if(!w||typeof w.pct!=='number'||!isFinite(w.p
   return'<li class="hw-li dm-win"><b>'+esc(label)+'</b><span class="hw-bar big'+(hot?' hot':'')+'" role="img" aria-label="'+esc(label+': '+p+'% used')+'"><i style="width:'+p+'%"></i></span><span>'+p+'% used'+(w.resets_at&&dmWhen(w.resets_at)?' · resets '+esc(dmWhen(w.resets_at)):'')+'</span></li>'}
 /* the word before a limit is full (from ten points under the pause line) and when HallWard has paused: English and Hebrew, the Hebrew right to left, never silent */
 function dmUseNote(u){var st=u&&u.standing&&u.standing.state,g=u&&u.guard,pz=g&&g.pause_pct,wn=g&&g.warn_pct,w=u&&u.standing&&u.standing.window==='week'?'weekly':'5-hour',wh=u&&u.standing&&u.standing.window==='week'?'המגבלה השבועית':'מגבלת 5 השעות';
-  if(st==='near')return'<p class="dm-cap-note" role="status">Your '+w+' Claude limit is more than '+wn+'% used. All your Claude work counts, not only HallWard\'s. At '+pz+'% HallWard pauses new work, so your other Claude work keeps room.</p><p class="dm-cap-note" dir="rtl" lang="he">'+wh+' של Claude מנוצלת מעל '+wn+'%. כל העבודה שלך ב-Claude נספרת, לא רק של HallWard. ב-'+pz+'% HallWard תעצור עבודות חדשות, כדי שיישאר מקום לשאר העבודה שלך ב-Claude.</p>';
-  if(st==='paused')return'<p class="dm-cap-note stop" role="alert">HallWard has paused new work: your '+w+' Claude limit is '+pz+'% used or more. Nothing was lost. Jobs wait and go on after the limit resets, or when you raise the pause line here.</p><p class="dm-cap-note stop" dir="rtl" lang="he">HallWard עצרה עבודות חדשות: '+wh+' של Claude מנוצלת '+pz+'% ומעלה. שום דבר לא אבד. העבודות ממתינות וימשכו אחרי שהמגבלה תתאפס, או כשתעלה את קו העצירה כאן.</p>';
+  if(st==='near')return'<p class="dm-cap-note" role="status">Your '+w+' Claude limit is more than '+wn+'% used. All your Claude work counts, not only HallWard\'s. At '+pz+'% HallWard pauses new work, so your other Claude work keeps room.</p><p class="dm-cap-note" dir="rtl" lang="he">'+wh+' של <bdi>Claude</bdi> מנוצלת מעל <bdi>'+wn+'%</bdi>. כל העבודה שלך עם <bdi>Claude</bdi> נספרת, לא רק של <bdi>HallWard</bdi>. בקו של <bdi>'+pz+'%</bdi> היא תעצור עבודות חדשות, כדי שיישאר מקום לשאר העבודה שלך עם <bdi>Claude</bdi>.</p>';
+  if(st==='paused')return'<p class="dm-cap-note stop" role="alert">HallWard has paused new work: your '+w+' Claude limit is '+pz+'% used or more. Nothing was lost. Jobs wait and go on after the limit resets, or when you raise the pause line here.</p><p class="dm-cap-note stop" dir="rtl" lang="he"><bdi>HallWard</bdi> עצרה עבודות חדשות: '+wh+' של <bdi>Claude</bdi> מנוצלת <bdi>'+pz+'%</bdi> ומעלה. שום דבר לא אבד. העבודות ממתינות וימשכו אחרי שהמגבלה תתאפס, או כשתעלה את קו העצירה כאן.</p>';
   return''}
 function dmPlanHtml(){var u=dmUse(),g=u&&u.guard,r=u&&u.reading,wn=g&&typeof g.warn_pct==='number'?g.warn_pct:80,pz=g&&typeof g.pause_pct==='number'?g.pause_pct:90,e=u&&u.estimate;
   var h='<p class="hw-sub">Paid by your own Claude plan. No dollars are counted. HallWard watches your two Claude limits instead, which all your Claude work shares: chat, Claude Code and HallWard.</p>';

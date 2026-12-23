@@ -498,6 +498,8 @@ Built on the owner's "Yes to the starter pack as shown on your 3 screens: build 
 
 ## 0.8 Getting started: the frame and the six parts (2026-12-13 to 2026-12-17)
 
+*Update 2026-12-23 (ADR-0051, following ADR-0050):* on a Claude plan, stage 6 of the first start is "where I pause" (a 50 to 95% stepper in fives, 90 to start, `set_usage_guard`), part 3's third row reads "Where HallWard pauses", the cost tab and the Budget card speak of the two Claude limits, and part 6 carries a Quick Start (five lines, English and Hebrew right to left; the same words are in `docs/quick-start.md` and `docs/quick-start.he.md`). A key-paid town keeps the dollar wording.
+
 The owner approved the preview of this phase with the words "build as drawn". Slices 1 to 6 built the frame and all six parts, one at a time.
 
 - **Where it sits.** At the end of the first start and the starter pack, after stage 9, a window opens over the town on part 1, step 1, one beat after Douglas's last line. It opens only when the first start ends in this page. A town that finished its first start before this existed has no record, so the window never opens by itself for it. It still has the corner tool "Getting started" (0/6), which opens part 1, step 1 and writes its first record then.
