@@ -7,7 +7,7 @@
 // measured runs the estimate of "what a run usually takes" rests on. Nothing here is a charge: the
 // numbers are Claude's own, about the whole plan, and other Claude work moves them too.
 
-const KEEP = 400;
+// The ledger only grows (a test holds every engine file to it): nothing is removed here, and the rows are small.
 
 const rowToReading = (row) => (row ? {
   session: row.session_pct === null ? null : { pct: row.session_pct, resetsAt: row.session_resets },
@@ -36,7 +36,6 @@ function record(db, { ts, source, runId = null, kind = null, reading, before = n
                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(ts, source, runId, kind, s ? s.pct : null, s ? s.resetsAt : null, w ? w.pct : null, w ? w.resetsAt : null,
       before ? moved(before.session, s) : null, before ? moved(before.week, w) : null);
-  db.prepare('DELETE FROM usage_log WHERE id <= ?').run(Number(info.lastInsertRowid) - KEEP);
   return Number(info.lastInsertRowid);
 }
 
@@ -45,4 +44,4 @@ function samples(db, limit = 60) {
   return db.prepare('SELECT kind, delta_session AS session, delta_week AS week FROM usage_log WHERE run_id IS NOT NULL AND (delta_session IS NOT NULL OR delta_week IS NOT NULL) ORDER BY id DESC LIMIT ?').all(limit);
 }
 
-module.exports = { latest, record, samples, moved, KEEP };
+module.exports = { latest, record, samples, moved };

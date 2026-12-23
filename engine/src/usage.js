@@ -161,7 +161,7 @@ function estimateShare(samples, kind = null) {
 }
 
 // The text Claude puts in a run's answer when a window ends the run.
-const LIMIT_WORDS = /hit your (session|weekly|opus|sonnet|fable)[a-z ]*limit/i;
+const LIMIT_WORDS = /hit your [a-z]+[a-z ]*limit/i;
 const limitHitIn = (text) => LIMIT_WORDS.test(String(text || ''));
 
 // What the owner is told, in his two languages. The Hebrew is its own line wrapped as a right to

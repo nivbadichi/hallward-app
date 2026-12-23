@@ -31,8 +31,8 @@ test('db: migrates to the latest schema, and migrating again is a no-op', () => 
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all().map((r) => r.name);
   // Changed once since the copy, and only here: slice 2b added the table of runs (docs/adr/0017).
   // And once more: step 10 added the letterbox's one row (docs/adr/0034), and step 11 the one
-  // row that says who is awake (docs/adr/0036).
-  assert.deepEqual(tables, ['approvals', 'awake', 'budget', 'events', 'jobs', 'letterbox', 'notes', 'questions', 'runs', 'timeline']);
+  // row that says who is awake (docs/adr/0036), and step 12 the reading of the owner's Claude limits (docs/adr/0050).
+  assert.deepEqual(tables, ['approvals', 'awake', 'budget', 'events', 'jobs', 'letterbox', 'notes', 'questions', 'runs', 'timeline', 'usage_log']);
 });
 
 test('db: a file database survives reopening (restart safety)', () => {

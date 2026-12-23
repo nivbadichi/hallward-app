@@ -59,14 +59,14 @@ test('the plan way through the door: a real run starts with no gatekeeper, as th
   assert.equal(made.foundTheKey, false);
   assert.ok(!made.args.includes('--bare'));
   assert.ok(made.args.includes('--settings'), 'every act of the run is looked at first');
-  assert.equal(made.args[made.args.indexOf('--max-budget-usd') + 1], '1');
+  assert.ok(!made.args.includes('--max-budget-usd'), 'on the person\'s own plan no dollar cap is passed (ADR-0050)');
 
   const [run] = fromData(place, (db) => db.prepare('SELECT outcome, result_json FROM runs').all());
   assert.equal(run.outcome, 'result');
   assert.equal(JSON.parse(run.result_json).walled_off, false);
   const lines = fromData(place, (db) => db.prepare("SELECT text FROM timeline WHERE kind = 'run_not_walled'").all());
   assert.equal(lines.length, 1);
-  assert.match(lines[0].text, /may cost at most 1 US dollar/);
+  assert.match(lines[0].text, /paid for by your own Claude plan/);
 });
 
 test('the plan way through the door takes no gatekeeper, and a sentence that asks for no real run is still done by the stand-in', async (t) => {
