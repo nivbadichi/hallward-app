@@ -73,7 +73,22 @@ function parseProbe(output, at) {
     };
     return { session: pick('session'), week: pick('weekly_all'), at };
   }
-  return null;
+  return parseProbeText(output, at);
+}
+
+// Claude fills the structured limits only when it already has a fresh answer from its account; a cold
+// start answers `limits: null` but still writes the same figures in words ("Current session: 8% used").
+// The percents are what the guard needs, so they are read from the words; the reset times are written
+// there in the person's local clock and are left unknown (null) rather than guessed.
+function parseProbeText(output, at) {
+  const text = String(output || '');
+  const read = (label) => {
+    const m = text.match(new RegExp(`${label}: (\\d{1,3}(?:\\.\\d+)?)% used`));
+    return m ? windowOf(Number(m[1]), null) : null;
+  };
+  const session = read('Current session');
+  const week = read('Current week \\(all models\\)');
+  return session || week ? { session, week, at } : null;
 }
 
 // A reading from the rate_limit_event lines of a run's output: Claude's own words for where the two

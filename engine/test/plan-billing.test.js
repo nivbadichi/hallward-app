@@ -57,6 +57,13 @@ test('the answer to /usage gives the session and the week for all models, and no
   assert.equal(got.at, AT);
 });
 
+test('a cold answer (limits null) still gives both percents from its words, with the reset times unknown', () => {
+  const text = 'You are using your plan\\n\\nCurrent session: 8% used \u00b7 resets later\\nCurrent week (all models): 3% used \u00b7 resets later\\nCurrent week (X): 90% used';
+  const out = `{"type":"assistant","usage_report":{"rate_limits":{"limits":null}},"message":{"content":[{"type":"text","text":"${text}"}]}}\n`;
+  assert.deepEqual(usage.parseProbe(out, AT), { session: { pct: 8, resetsAt: null }, week: { pct: 3, resetsAt: null }, at: AT });
+  assert.equal(usage.parseProbe('{"type":"result","result":"Current session: 120% used"}', AT), null);
+});
+
 test('an answer with no usage report, or with garbage, is no reading', () => {
   assert.equal(usage.parseProbe('', AT), null);
   assert.equal(usage.parseProbe('not json at all\n{"usage_report":', AT), null);
