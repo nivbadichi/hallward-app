@@ -34,7 +34,7 @@ test('a key in a file fails the gate, exit 1, and the line says where', (t) => {
 
 test('a private key block and a GitHub token are found; a made-up key in a test folder or marked as made up is not', (t) => {
   const dir = folder(t, {
-    'x.txt': '-----BEGIN PRIVATE KEY-----\n',
+    'x.txt': '-----BEGIN PRI' + 'VATE KEY-----\n',
     'y.md': 'token ghp_' + 'b'.repeat(36) + '\n',
     'test/z.js': 'const k = "sk-ant-' + 'c'.repeat(30) + '";\n',
     'ok.js': 'const k = "sk-ant-' + 'd'.repeat(30) + '"; // made-up\n',
