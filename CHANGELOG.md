@@ -4,6 +4,10 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
 
 ## Unreleased
 
+### Fixed: the usage reading no longer goes missing on a cold start
+
+- Claude fills the structured limits of `/usage` only when it already has a fresh answer, so a cold start sometimes gave no reading and the pause line had nothing to act on. The two percents are now also read from the words of the same answer ("Current session: 8% used"); the reset times, which the words give in the local clock, stay unknown rather than guessed. An unknown reading still never stops work.
+
 ### Changed: the first run follows the plan, and a Quick Start in two languages
 
 - **No dollar question on a plan.** Stage 6 of the first start asks where HallWard pauses (50 to 95 percent in fives, 90 to start)
