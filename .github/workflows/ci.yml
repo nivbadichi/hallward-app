@@ -63,6 +63,8 @@ jobs:
       - run: node --test scripts/gate-check.test.mjs
       # The role agent files and skills against the role pages; reviewers have no write tools.
       - run: node --test scripts/role-files.test.mjs
+      # The measurement tools (cost record of a run, weekly usage snapshot).
+      - run: node --test scripts/measure.test.mjs
       - run: node scripts/gate-check.mjs --check secrets agents skills
       - run: node scripts/gate-check.mjs --check secrets .
       - run: node scripts/gate-check.mjs --check rtl docs/handbook docs/quick-start.he.md
