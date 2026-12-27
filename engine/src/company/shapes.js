@@ -90,6 +90,20 @@ const made = {
   },
 };
 
+// The written parts of the package, 2 to 6. Part 1 is the product.
+const PACKAGE_FILES = ['install.md', 'controls.md', 'manual.md', 'support.md', 'handover.md'];
+function files(v, wanted) {
+  list(v.files, 'files', { min: 1, max: 20 });
+  for (const f of v.files) {
+    need(isObject(f) && safePath(f.path) && /\.(md|txt)$/i.test(f.path), 'every file needs a plain "path" ending in .md or .txt');
+    text(f.text, 'files.text');
+  }
+  need(new Set(v.files.map((f) => f.path.toLowerCase())).size === v.files.length, 'every path must be different');
+  const missing = wanted.filter((name) => !v.files.some((f) => f.path === name));
+  need(missing.length === 0, `"files" must hold ${missing.join(', ')}`);
+  return v;
+}
+
 const SHAPES = {
   intake: {
     example: {
@@ -116,7 +130,7 @@ const SHAPES = {
   },
   interview: {
     example: {
-      fields: { purpose: { text: 'what was understood', status: 'confirmed' } }, in_scope: ['what is included'], out_of_scope: ['what is not'],
+      fields: { purpose: { text: 'what was understood', status: 'confirmed', from: { round: 1, item: 'q1' } } }, in_scope: ['what is included'], out_of_scope: ['what is not'],
       assumptions: [{ id: 'a1', text: 'in plain words', scope_changing: true }], intro: 'one or two sentences that open the round',
       questions: [{ id: 'q1', topic: 'users', text: 'the question', why: 'why it matters', options: ['one', 'two'], recommended: 0, free_text: true, allow_delegate: true }],
       playback: null,
@@ -161,24 +175,26 @@ const SHAPES = {
     },
   },
   estimate: {
-    example: { runs: 13, share_pct: 40, risks: ['one risk and what is done about it'], doc: DOC, gate_text: GATE },
+    example: { runs: 13, share_pct: 40, risks: ['one risk and what is done about it'], doc: DOC, plan: 'the project plan in markdown: the stages, what the person will be asked and when', gate_text: GATE },
     check(v) {
       need(Number.isInteger(v.runs) && v.runs > 0, '"runs" must be a whole number above 0');
       need(typeof v.share_pct === 'number' && Number.isFinite(v.share_pct) && v.share_pct >= 0, '"share_pct" must be a number');
       list(v.risks, 'risks');
       text(v.doc, 'doc');
+      text(v.plan, 'plan');
       gateText(v, true);
       return v;
     },
   },
   architecture: {
-    example: { units: [{ id: 'u1', title: 'short name', does: 'what it does', files: ['tip.mjs'], accept: ['what can be checked'] }], doc: DOC },
+    example: { units: [{ id: 'u1', title: 'short name', does: 'what it does', covers: ['R1'], files: ['tip.mjs'], accept: ['what can be checked'] }], doc: DOC },
     check(v) {
       list(v.units, 'units', { min: 1, max: LIMITS.units });
       for (const u of v.units) {
         need(isObject(u) && isText(u.id) && isText(u.title) && isText(u.does), 'every unit needs "id", "title" and "does"');
         list(u.files, 'units.files').forEach((f) => need(safePath(f), `"${f}" is not a plain path inside the project`));
         texts(u.accept, 'units.accept', { min: 1 });
+        texts(u.covers, 'units.covers');
       }
       unique(v.units, 'units');
       text(v.doc, 'doc');
@@ -188,17 +204,12 @@ const SHAPES = {
   tests: made,
   build: made,
   manual: {
-    example: { files: [{ path: 'manual.md', text: 'the whole manual' }, { path: 'support.md', text: 'who to turn to and how' }], handoff: 'what the next person must know' },
-    check(v) {
-      list(v.files, 'files', { min: 1, max: 20 });
-      for (const f of v.files) {
-        need(isObject(f) && safePath(f.path) && /\.(md|txt)$/i.test(f.path), 'every file needs a plain "path" ending in .md or .txt');
-        text(f.text, 'files.text');
-      }
-      need(new Set(v.files.map((f) => f.path.toLowerCase())).size === v.files.length, 'every path must be different');
-      need(typeof v.handoff === 'string', '"handoff" must be a text');
-      return v;
-    },
+    example: { files: PACKAGE_FILES.map((path) => ({ path, text: 'the whole page' })), handoff: 'what the next person must know' },
+    check(v) { return files(v, PACKAGE_FILES); },
+  },
+  release: {
+    example: { files: ['install.md', 'handover.md'].map((path) => ({ path, text: 'the whole page, finished' })), summary: 'two sentences', gate_text: GATE },
+    check(v) { gateText(v, false); return files(v, ['install.md', 'handover.md']); },
   },
   'package-check': {
     example: { passed: true, parts: [1, 2, 3, 4, 5].map((n) => ({ n, ok: true, evidence: 'what shows it' })), findings: [], gate_text: GATE },
@@ -222,7 +233,7 @@ const stepOf = (step) => (typeof step === 'string' ? { id: step } : step);
 function shapeOf(step) {
   const s = stepOf(step);
   if (Object.hasOwn(SHAPES, s.id)) return SHAPES[s.id];
-  return s.mode === 'review' || /-review$|^(qa|security)$/.test(s.id) ? review : doc;
+  return s.mode === 'review' || /-review$|^(qa|security|finance)$/.test(s.id) ? review : doc;
 }
 
 // The last block that opens with ```json at the start of a line. A document inside the answer may
