@@ -16,7 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { startClaude, lookAnswers } = require('../body-claude');
+const { startClaude, lookAnswers, withoutSession } = require('../body-claude');
 const { denyRules, rulePath, touchesSignIn, claudePlaces } = require('../act-guard');
 const { resolveClaude } = require('../real-run');
 const { probeUsage } = require('../usage-probe');
@@ -31,7 +31,7 @@ const SEARCH_FILE = 'search';
 const READ_TOOLS = ['Read', 'Grep', 'Glob'];
 const OFFERED = { build: [...READ_TOOLS, 'Edit', 'Write'], tests: [...READ_TOOLS, 'Edit', 'Write'], review: READ_TOOLS, write: READ_TOOLS, none: [], search: ['WebSearch'], look: ['Read'] };
 const EVERY_TOOL = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'Agent', 'NotebookEdit', 'Skill', 'Read', 'Grep', 'Glob', 'Edit', 'Write'];
-const DEFAULT_LIMITS = Object.freeze({ maxTurns: 60, maxMinutes: 30 });
+const DEFAULT_LIMITS = Object.freeze({ maxTurns: 120, maxMinutes: 30 });
 const MOST_DEFINITION = 6000;
 const MOST_STOPS = 50;
 
@@ -216,7 +216,7 @@ function createRunRole({ claude = 'claude', env = process.env, limits = {}, work
 // `cwd` is a folder of the engine's own, never a project's.
 async function readUsage({ claude = 'claude', cwd, env = process.env, platform = process.platform }) {
   const found = resolveClaude(claude, cwd, env, platform);
-  return found.ok ? probeUsage({ bin: found.bin, cwd, env }) : null;
+  return found.ok ? probeUsage({ bin: found.bin, cwd, env: withoutSession(env) }) : null;
 }
 
 module.exports = { createRunRole, readUsage, resolveClaude };

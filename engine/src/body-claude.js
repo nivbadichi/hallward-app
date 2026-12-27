@@ -701,18 +701,21 @@ function listenTo({ bin, args, cwd, env, limitMs, signal = null, input = null, o
 }
 
 // Names that belong to the Claude session or the Node program the engine itself may have been started from,
-// and would change how the run (or the look, which is a Node program) starts.
-const SESSION_NAMES = Object.freeze(['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'NODE_OPTIONS', 'NODE_PATH', 'NODE_V8_COVERAGE', 'NODE_TEST_CONTEXT']);
+// and would change how the run (or the look, which is a Node program) starts. Everything of Claude Code's own
+// goes but where Git Bash is and the wait of childEnv; CLAUDE_CONFIG_DIR stays, since the sign-in is found by it.
+const SESSION_NAME = /^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT_|CLAUDE_PREVIEW_|CLAUDE_EFFORT$|CLAUDE_PID$|NODE_(OPTIONS|PATH|V8_COVERAGE|TEST_CONTEXT)$)/;
+const SESSION_KEPT = Object.freeze(['CLAUDE_CODE_GIT_BASH_PATH', 'CLAUDE_CODE_MCP_STARTUP_WAIT_MS']);
+const withoutSession = (env) => Object.fromEntries(Object.entries(env).filter(([name]) => !SESSION_NAME.test(name.toUpperCase()) || SESSION_KEPT.includes(name.toUpperCase())));
 
 // One run of a role of the company (docs/adr/0053), on the person's own plan: the surroundings are
 // stripped as for every run, git is closed in them, and the task goes in on standard input. Answers
 // { started, code, stopped, err, events } where events are the lines the engine needs: the first
 // (the session), Claude's words on its limits and the final answer; the rest is not kept.
 async function startClaude({ bin, args, cwd, env = process.env, limitMs, signal = null, input }) {
-  const base = childEnv(env);
+  const base = childEnv(withoutSession(env));
   for (const name of Object.keys(base)) {
     const upper = name.toUpperCase();
-    if (upper.startsWith('HALLWARD_') || upper.startsWith('GIT_') || takenOff(name) || SESSION_NAMES.includes(upper)) delete base[name];
+    if (upper.startsWith('HALLWARD_') || upper.startsWith('GIT_') || takenOff(name)) delete base[name];
   }
   Object.assign(base, {
     GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'safe.bareRepository', GIT_CONFIG_VALUE_0: 'explicit', GIT_CONFIG_KEY_1: 'core.fsmonitor', GIT_CONFIG_VALUE_1: 'false',
@@ -739,4 +742,4 @@ async function startClaude({ bin, args, cwd, env = process.env, limitMs, signal 
   return { ...ended, events };
 }
 
-module.exports = { startClaude, askClaude, seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };
+module.exports = { withoutSession, startClaude, askClaude, seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };

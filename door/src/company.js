@@ -240,7 +240,8 @@ function createCompanyRoutes({ opened, setting, now, say, send, readBody, announ
     const text = value.text || '';
     const facts = await factsOf(value.gate, value.decision);
     if (facts.ok === false) { no(req, res, facts); return; }
-    let kind = 'person';
+    // A door opened for a test never records an answer as a person's, signed or not.
+    let kind = testSeat ? 'test' : 'person';
     // Only when neither came at all: half a slip or a wrong one is refused on a test door too.
     if (testSeat && value.slip == null && value.signature == null) {
       kind = 'test';

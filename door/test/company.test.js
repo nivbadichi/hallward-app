@@ -292,7 +292,7 @@ test('only a door opened with a test seat takes an answer with no slip, and reco
   const what = { ...GATE, gate: 8 };
   const signed = await slipFor(seat.post, what);
   assert.equal((await seat.post('gate', { ...what, slip: signed, signature: sign(signed) })).status, 200);
-  assert.equal(seat.company.calls[1][1].seat_kind, 'person');
+  assert.equal(seat.company.calls[1][1].seat_kind, 'test', 'a signed answer on a test door is a test too');
 });
 
 // ---- the door around it ----

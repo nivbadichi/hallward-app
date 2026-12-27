@@ -90,7 +90,7 @@ jobs:
       # The page the window carries is not stored in git: it is built here from its source.
       - name: The page is built from its source
         working-directory: .
-        run: node app/design/build-arena.mjs
+        run: node app/company/build.mjs
       # Before anything is downloaded or built: every package in the locked list against the known advisories.
       - name: The locked list of packages has no open security advisory
         run: node check-advisories.mjs

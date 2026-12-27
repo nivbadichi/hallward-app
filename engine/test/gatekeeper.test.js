@@ -236,8 +236,15 @@ test('the gatekeeper is a program of its own: it uses nothing of the engine, sta
 });
 
 test('no part of the engine itself listens to a network or speaks to one', () => {
-  for (const folder of ['src', 'bin']) {
-    for (const name of fs.readdirSync(path.join(__dirname, '..', folder))) {
+  // web-read.js reads public pages for the company and never listens (docs/adr/0055); test-preload.js
+  // names the network only to take it away from a project's tests (docs/adr/0053).
+  const named = ['src/company/web-read.js', 'src/company/test-preload.js'];
+  for (const folder of ['src', 'src/company', 'bin']) {
+    for (const name of fs.readdirSync(path.join(__dirname, '..', folder)).filter((n) => /\.[cm]?js$/.test(n))) {
+      if (named.includes(`${folder}/${name}`)) {
+        assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', folder, name), 'utf8'), /\.listen\(|createServer\(/, `${folder}/${name}`);
+        continue;
+      }
       const source = fs.readFileSync(path.join(__dirname, '..', folder, name), 'utf8');
       assert.doesNotMatch(source, /require\('node:(http|https|http2|net|tls|dgram|dns)'\)/, `${folder}/${name}`);
       assert.doesNotMatch(source, /\.listen\(|\bfetch\(/, `${folder}/${name}`);
