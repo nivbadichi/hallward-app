@@ -12,18 +12,32 @@ const { openCompany } = require('./projects');
 const { loadCompany } = require('./roles');
 const processes = require('./process');
 const { createOrchestrator } = require('./orchestrator');
-const { backUpOldTowns } = require('./migrate-town');
+const { backUpOldTownsInPieces } = require('./migrate-town');
+const { keepStoreCopy } = require('./store-backup');
 
 function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () => {}, onChange = () => {}, now = Date.now, seams = {} }) {
   const roles = loadCompany();
   fs.mkdirSync(base, { recursive: true });
-  // The old towns are copied and checked before anything new is written; the original is left as it is.
-  let backup = null;
-  if (townsDir && fs.existsSync(townsDir)) {
-    try { backup = backUpOldTowns({ townsDir, base, now }); } catch (error) { say(`The old towns were not copied: ${error.message}.`); }
-  }
+  // Before the store is opened, since opening it may change its tables. A copy that fails is said and stops nothing.
+  const kept = keepStoreCopy({ base, now });
+  if (kept.why) say(`The company's records were not copied: ${kept.why}.`);
   const company = openCompany({ base, now, company: roles });
-  company.setEngineInfo({ real: true, version: require('../../package.json').version, process_version: roles.process.version, old_town: { found: Boolean(townsDir && fs.existsSync(townsDir)), backup: backup && backup.ok ? { at: backup.at, files: backup.files } : null } });
+  const oldTown = (found, backup) => company.setEngineInfo({ old_town: { found, backup } });
+  company.setEngineInfo({ real: true, version: require('../../package.json').version, process_version: roles.process.version });
+  const anyTowns = Boolean(townsDir && fs.existsSync(townsDir));
+  oldTown(anyTowns, null);
+  // The old towns are copied and checked while the app is already open: many files take longer than the app
+  // waits for its door. Nothing here ever writes to the original. Until the copy is whole the page says there is none yet.
+  const closing = new AbortController();
+  let copying = null;
+  const copyTowns = async () => {
+    let made;
+    try { made = await backUpOldTownsInPieces({ townsDir, base, now, signal: closing.signal }); } catch (error) { made = { found: true, ok: false, why: error.message }; }
+    if (closing.signal.aborted) return;
+    if (made.found && !made.ok) say(`The old towns were not copied: ${made.why}.`);
+    oldTown(made.found, made.ok ? { at: made.at, files: made.files } : null);
+    onChange(null);
+  };
   // Asked for only here, so a program that never opens a company never loads the start of Claude.
   const { createRunRole } = require('./run-role');
   const runRole = seams.runRole || createRunRole({ claude, work: path.join(base, 'runs') });
@@ -35,10 +49,11 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
   company.onChange((project) => onChange(project));
   return {
     company,
-    wake: () => orchestrator.wake(),
-    settled: () => orchestrator.settled(),
+    // The door wakes the company once it listens; the first time, the copy of the old towns begins too.
+    wake: () => { if (anyTowns && copying === null) copying = copyTowns(); return orchestrator.wake(); },
+    async settled() { await copying; await orchestrator.settled(); },
     usage: readUsage,
-    async close() { await orchestrator.stop(); company.close(); },
+    async close() { closing.abort(); await copying; await orchestrator.stop(); company.close(); },
   };
 }
 
