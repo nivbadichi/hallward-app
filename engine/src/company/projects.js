@@ -401,8 +401,9 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   // ---- What the person does.
   function openProject({ key, kind, need, who_for: whoFor, have, deadline, links = [], files = [], client, language } = {}) {
     let made = null;
+    const clean = () => { if (made) fs.rmSync(made, { recursive: true, force: true }); };
     try {
-      return write(() => {
+      const out = write(() => {
         if (typeof key !== 'string' || !key || key.length > 200) no('key', 'The request has no key.');
         // The same press twice opens one project.
         const before = one('SELECT id FROM projects WHERE key = ?', key);
@@ -427,8 +428,12 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
           owner = { id: `c-${n}` };
           run('INSERT INTO clients (n, id, name, language, created) VALUES (?, ?, ?, ?, ?)', n, owner.id, name, lang, at);
         }
-        const n = store.nextNumber(db, 'project');
-        const id = `p-${n}`;
+        // A folder left by an opening that was cut off is not this project's: its number is passed over.
+        let n; let id;
+        do {
+          n = store.nextNumber(db, 'project');
+          id = `p-${n}`;
+        } while (fs.existsSync(path.join(root, 'clients', owner.id, id)));
         run(`INSERT INTO projects (n, id, client_id, key, title, request, language, opening_json, spec_json, created, updated)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, n, id, owner.id, key, titleFrom(said), said, lang, JSON.stringify(opening), JSON.stringify(emptySpec(lang)), at, at);
         for (const stage of FIRST_STAGES) run('INSERT INTO stages (project_id, stage, status, started) VALUES (?, ?, ?, ?)', id, stage, stage === 'S0' ? 'active' : 'todo', stage === 'S0' ? at : null);
@@ -443,8 +448,10 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
         addLog(id, 'opened', 'The project was opened.');
         return done(id, { ok: true, project: id, created: true });
       });
+      if (!out.ok) clean();
+      return out;
     } catch (error) {
-      if (made) fs.rmSync(made, { recursive: true, force: true });
+      clean();
       throw error;
     }
   }

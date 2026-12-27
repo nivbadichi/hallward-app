@@ -114,7 +114,7 @@ function nextNumber(db, kind) {
 
 // ---- Paths. A name is one plain word of a path: no drive, stream, dot name, 8.3 short name or
 // device name, and none of the files Claude reads by itself as instructions.
-const NAME = /^[\p{L}\p{N}_](?:[\p{L}\p{N}\p{M}_ .-]*[\p{L}\p{N}\p{M}_-])?$/u;
+const NAME = /^[\p{L}\p{N}_](?:[\p{L}\p{N}\p{M}_ .+-]*[\p{L}\p{N}\p{M}_-])?$/u;
 const DEVICE = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
 const INSTRUCTIONS = /^(claude|claude\.local|agents|gemini)(\.md)?$/i;
 const plainName = (name) => name.length <= 120 && NAME.test(name) && !DEVICE.test(name) && !INSTRUCTIONS.test(name);

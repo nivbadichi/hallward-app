@@ -551,3 +551,19 @@ test('a corrected point keeps the person\'s words, reopens the summary, and afte
   assert.equal(c.facts(id).references[0].points[0].decision, 'drop');
   assert.match(c.facts(id).changes[0].text, /חזרתי בי/);
 });
+
+test('the record of a joined gate is written and read by its own name', (t) => {
+  const c = open(t);
+  const id = begin(c);
+  ok(c.writeDoc(id, 'gates/G1+G2-1.json', '{}'));
+  assert.equal(ok(c.doc(id, 'docs/hallward/gates/G1+G2-1.json')).text, '{}');
+});
+
+test('a folder left by an opening that was cut off neither blocks the next one nor is touched', (t) => {
+  const c = open(t);
+  const left = path.join(c.base, 'clients', 'c-1', 'p-1');
+  fs.mkdirSync(left, { recursive: true });
+  fs.writeFileSync(path.join(left, 'kept.txt'), 'x');
+  assert.equal(begin(c), 'p-2');
+  assert.deepEqual(fs.readdirSync(left), ['kept.txt']);
+});
