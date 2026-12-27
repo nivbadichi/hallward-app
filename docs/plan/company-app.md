@@ -82,6 +82,67 @@ G5 today releases to a folder on this computer. Publishing to the internet is a 
 
 Next: merge in the order data, core, guard, flow, door, screens; run everything with stand-ins; rehearse with real Claude through the door by 12:50; independent review of the guard; proof through the window from 13:10; words last.
 
+## 7. The eleven required changes
+
+| # | Change | Unit |
+|---|---|---|
+| 1 | Fixed ceilings to the profile | done earlier (ADR-0050); shown as percentages in U4 |
+| 2 | Month and project budget, 80% and 100% | project share of the usage window: U2 (warn 80%, stop 100%). A month in dollars belongs to paid-key mode: not today |
+| 3 | Roles instead of characters | U1, U2 |
+| 4 | Project model, stages, gates | U2 |
+| 5 | Client register and separation | U2 (folders and records), U3 (read limits) |
+| 6 | Compiled process with a lock | U1, U2 |
+| 7 | Local worktrees and their cleaning | U3 |
+| 8 | Gate script and evidence | U2, reusing the rules of `scripts/gate-check.mjs` |
+| 9 | Second computer, signing | not today: needs another computer and a certificate |
+| 10 | Mode B, a paid key | not today: the existing key way stays off for company runs |
+| 11 | Anthropic's written approval | not today: needs their answer |
+
+## 8. Risks
+
+- **Tests written by an agent are programs.** They run only through the engine's test runner, under Node's permission model (files of the project only, no other program, no worker). Node 24 cannot switch the network off; the runner blocks Node's network modules, which is a rule and not a wall.
+- **A guard that is too tight stops the work, too loose harms the computer.** An adversarial set and a separate reviewer.
+- **The plan's five-hour window.** The orchestrator reads it before every run and stops at the owner's line.
+- **Two hours.** The end-to-end path for size XS and S web work comes first. Sizes M and L follow the same machine but are proven with stand-ins only.
+
+## 9. Test plan
+
+Pure tests for the machine (every stage, every decision, every refusal); store and migration tests on a copy; guard adversarial set; orchestrator end to end with a stand-in runner, including a stop in the middle; door route tests; shell tests; page checks in a browser in both languages; one real run through the built app on a throwaway sample.
+
+## 10. Not today
+
+Dependency installs inside a project (the guard refuses them; projects use what Node and the browser already have), publishing to the internet, items 9 to 11 above.
+
+## 11. Decided after the first review of this plan
+
+- **Frozen shapes.** `engine/test/company/fixtures/*.json` are what the door hands the window and what the window sends. Screens render them, the door is built against a fake company that returns them, and the store has a test that its views have the same keys and types. A change to a shape is made in `build.mjs` and told to every unit.
+- **Builders get no shell at all.** Tools: Read, Grep, Glob, Edit, Write. The engine runs the tests, makes the worktree, commits and merges, and hands failures back. Source endings are an allow-list (`.html .css .js .mjs .svg .md .txt .json .csv`); dot names, `.git` (a file in a worktree), `.gitattributes`, `package.json`, CLAUDE.md, links and names outside the unit's folder stay refused. Reads are held to the project's own folder.
+- **One file starts programs.** Every start goes through `engine/src/body-claude.js` (Claude) or `engine/src/company/programs.js` (git and Node's test runner, exact argument lists built by the engine, never by an agent). ADR-0053 names both; the test that holds the list is widened by exactly that one file.
+- **Git over agent-written files** always runs with hooks, fsmonitor, external diff, filters and the person's own git settings off.
+- **Tests** run as `node --permission --allow-fs-read=<unit> --allow-fs-write=<unit> --test --test-isolation=none <files>`. Tried on Windows on 2026-12-27: a read outside the folder and starting a program were both refused.
+- **Long words go in on standard input.** The agent's definition on the command line stays short; the role page and the brief go in with the task (Windows cuts a command line at about 32,000 characters).
+- **Old towns.** The app copies `towns/` to `company/backups/town-<date>/`, compares every file by hash, records the result, and leaves the original untouched. Nothing of a town is turned into a project. The old town can be opened again by the old version or by the engine's own commands.
+- **A yes at a gate** is signed by the app's own key over a slip that names gate, decision and project. A door opened with `testSeat: true` (never by the released app) also takes an unsigned decision and records `seat_kind: "test"`.
+- **Test build.** A debug build takes its data folder from `HALLWARD_TEST_BASE` and its one-copy name gets a suffix, so it never touches the installed app's data.
+
+### The path of an XS project (13 runs at least)
+
+intake and qualification (AM; G0 recorded by the engine) -> bundled questions to the person -> requirements (PM) -> testability review (QA) -> estimate and plan (DM) -> **G1+G2** -> design (UI) -> architecture and units (ARCH) -> per unit: acceptance tests (QA-P), build (FE), engine tests, code review (FE-R), QA check (QA), security (SEC), engine merge -> manual and support (TW) -> whole-package check (QA) -> **G4+G5 in one message, each recorded** -> engine makes the local release -> live. S adds a separate discovery, FIN, G4 apart from G5 and R1. M and L keep every gate apart.
+
+## 12. How each unit works
+
+- Work only in your own worktree and only in the files you own. The lead alone edits `engine/package.json`, `.github/workflows/ci.yml`, `app/shell/installer.conf.json`, `app/shell/build.rs`, `app/shell/tauri.conf.json` and this file: name what you need added there in your report.
+- Plain Node 24, no packages, CommonJS in the engine and the door, short comments that say why. Tests with `node --test` in `engine/test/company/` or `door/test/`.
+- No names of people, no e-mail, no absolute path of this computer, no client data: the repository is public. Hebrew always right to left.
+- Never weaken a test. Never start a real Claude run unless the brief says so. Never touch the installed app or its data. Never stop a process you did not start.
+- Commit to your branch (do not push). End with a report of at most 25 lines: what works and how it was proven, what is not proven, what the lead must add, the skills really loaded.
+
+## 13. Status (2026-12-27, 13:20)
+
+All units are written and joined. A project with real Claude, driven through the window as a test client, went from the opening through two rounds of questions, one correction, the requirements and their separate review, to the approval of the scope. An independent security review found holes in the way project tests are run; nothing is built for a client until they are closed and checked again.
+
+Left: those fixes; the full engine and door sets; the proof run with a restart in the middle; the documents; the installer's contents; a pull request with green CI.
+
 ## 14. The way in: a guided process, not a sentence (the owner's correction, 2026-12-27)
 
 A client who turns to a development company opens a process, and the company leads the client to a complete specification. This section replaces every "one sentence" above.

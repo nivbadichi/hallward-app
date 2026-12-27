@@ -82,9 +82,12 @@ test('every read-only role exists, and no other role is read-only by accident of
   }
 });
 
+// Skills a role reads for one kind of step, beside its own.
+const STEP_SKILLS = ['hw-interface-design', 'hw-motion', 'hw-reference-design'];
 test('each role skill has the five sections of the handbook and stays under 500 lines', () => {
   const dirs = fs.readdirSync(path.join(root, 'skills')).filter((d) => d.startsWith('hw-'));
-  assert.equal(dirs.length, PILOT_ROLES.length);
+  for (const d of STEP_SKILLS) assert.ok(dirs.includes(d), d);
+  assert.equal(dirs.filter((d) => !STEP_SKILLS.includes(d)).length, PILOT_ROLES.length);
   for (const d of dirs) {
     const text = read(`skills/${d}/SKILL.md`);
     assert.ok(text.split('\n').length <= 500, d);

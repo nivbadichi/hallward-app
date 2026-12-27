@@ -528,6 +528,18 @@ test('the text of a page is kept as evidence and reaches neither a view nor the 
   for (const bad of [{ id: 'ref-1', status: 'x' }, { id: 'ref-1', points: [{ ...POINTS[0], decision: 'copy' }] }, { id: 'ref-1', pages: ['x'] }]) refused(c.saveReference(id, bad), 'shape');
 });
 
+test('a link added while the scope waits for approval withdraws it, and the summary is confirmed again', (t) => {
+  const c = open(t);
+  const id = begin(c, { links: [] });
+  understood(c, id);
+  const gate = gateOpen(c, id);
+  c.setProject(id, { stage: 'S3' });
+  ok(c.addLink({ project: id, url: 'https://late.example' }));
+  const after = c.facts(id);
+  assert.deepEqual([after.playback.status, after.project.state, after.project.stage], ['corrected', 'active', 'S1']);
+  refused(go(c, gate), 'gate-closed');
+});
+
 test('a corrected point keeps the person\'s words, reopens the summary, and after G1 is a change request', (t) => {
   const c = open(t);
   const id = begin(c, { links: ['https://a.example'] });

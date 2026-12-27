@@ -530,14 +530,19 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   const notBusy = (id) => { if (runningOf(id)) no('busy', 'The team is working on this right now. Change it when this step ends.'); };
 
   const addLink = ({ project: id, url } = {}) => write(() => {
-    openProjectOr(id);
+    const p = openProjectOr(id);
     const link = checkLink(url);
     if (passed(id, 'G2')) no('too-late', 'The scope is already approved. Ask for a change and put the link in it.');
     const theirs = referencesOf(id).filter((r) => r.origin === 'client');
     const same = theirs.find((r) => r.url === link);
     if (same) return { silent: true, value: { ok: true, reference: same.id, created: false } };
     if (theirs.length >= MAX_LINKS) no('links', `At most ${MAX_LINKS} links can be added to a project.`);
+    // Once the requirements are being written the new site changes what they stand on, so what was
+    // understood is confirmed again after it is read, and an approval waiting on the old words is withdrawn.
+    const late = ['S2', 'S3'].includes(p.stage);
+    if (late) notBusy(id);
     const reference = newReference(id, link, 'client');
+    if (late) reopen(p, p.language !== 'en' ? `נוסף קישור לדוגמה: ${link}` : `A link was added as an example: ${link}`);
     touch(id);
     return done(id, { ok: true, reference, created: true });
   });
