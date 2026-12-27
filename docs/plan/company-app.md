@@ -138,11 +138,13 @@ intake and qualification (AM; G0 recorded by the engine) -> bundled questions to
 - Never weaken a test. Never start a real Claude run unless the brief says so. Never touch the installed app or its data. Never stop a process you did not start.
 - Commit to your branch (do not push). End with a report of at most 25 lines: what works and how it was proven, what is not proven, what the lead must add, the skills really loaded.
 
-## 13. Status (2026-12-27, 13:20)
+## 13. Status (2026-12-27, 13:50)
 
-All units are written and joined. A project with real Claude, driven through the window as a test client, went from the opening through two rounds of questions, one correction, the requirements and their separate review, to the approval of the scope. An independent security review found holes in the way project tests are run; nothing is built for a client until they are closed and checked again.
+All units, the documents and the installer's contents are joined. A project with real Claude, driven through the window as a test client, went from the opening through two rounds of questions, one correction, the requirements and their separate review, to the approval of the scope. No product has been built with real Claude yet.
 
-Left: those fixes; the full engine and door sets; the proof run with a restart in the middle; the documents; the installer's contents; a pull request with green CI.
+An independent security review found holes in the way project tests are run. They are fixed by the author of that part and wait for an independent recheck; until it passes, nothing is built for a client.
+
+Left: that recheck; the full proof run with a restart in the middle; a real installer, which has not been made; green CI on the joined result.
 
 ## 14. The way in: a guided process, not a sentence (the owner's correction, 2026-12-27)
 
