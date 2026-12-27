@@ -101,7 +101,11 @@ function rolePage(text, file, agentsOf) {
   const agents = agentsOf(code);
   const modes = agents.length ? modesFromAgents(code, agents) : modesFromPage(code, parts);
   // The handbook has finance check the cost model before G2; a check reads and never writes.
-  if (code === 'FIN' && !modes.review) modes.review = mode('review', modes.write.tools, modes.write.model, modes.write.maxTurns);
+  // The page gives stage S3 its own model, and the page wins over the agent file.
+  if (code === 'FIN' && !modes.review) {
+    const model = need(row(parts.get('שדות קובץ הסוכן') ?? '', '(model)')?.match(/S3[^;]*\((\w+)\)/)?.[1], 'FIN has no model for stage S3');
+    modes.review = mode('review', modes.write.tools, model, modes.write.maxTurns);
+  }
   // Reading references (plan, section 15): the researcher that gets the text of other people's pages has no
   // tool at all, and the one that searches can do nothing else.
   if (code === 'UXR') for (const [name, tools] of [['none', []], ['search', ['WebSearch']]]) modes[name] = mode(name, tools, modes.write.model, modes.write.maxTurns);

@@ -529,7 +529,7 @@
             "Grep",
             "Glob"
           ],
-          "model": "haiku",
+          "model": "sonnet",
           "maxTurns": 20,
           "maxMinutes": 12
         }

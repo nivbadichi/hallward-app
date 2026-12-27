@@ -73,6 +73,7 @@ test('no role has a shell or other agents, a reviewer only reads, and only the r
   assert.deepEqual(Object.keys(roles.QA.modes).sort(), ['plan', 'review']);
   assert.deepEqual(Object.keys(roles.FE.modes).sort(), ['build', 'review']);
   assert.deepEqual(Object.keys(roles.ARCH.modes).sort(), ['review', 'write']);
+  assert.equal(roles.FIN.modes.review.model, 'sonnet', 'the page gives the check in S3 the balanced model');
   assert.equal(roles.FE.modes.build.maxMinutes, 25);
   assert.equal(roles.QA.modes.review.maxMinutes, 12);
 });
