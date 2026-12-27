@@ -26,6 +26,7 @@ const DOC_OF = { prd: 'prd.md', closing: 'closure-report.md' };
 
 class Refused extends Error {}
 // The store answers a refusal with a value. Going on after one would leave the records and the work apart.
+const did = (answer, what) => { if (!answer || answer.ok === false) throw new Error(`${what}: ${answer?.why ?? 'no answer'}`); return answer; };
 function must(answer) {
   if (answer && answer.ok === false) throw new Refused(answer.refused?.map((r) => r.message).join(' ') || 'the store refused');
   return answer;
@@ -151,7 +152,8 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   // ---- One run of one role
   const unitDir = (f, unit) => path.join(c.paths(f.project.id).units, unit.id);
   const branchOf = (unit) => `unit/${unit.id}`;
-  const commitMain = (f, message) => git.commitAll({ dir: c.paths(f.project.id).repo, message });
+  const commit = async (dir, message) => did(await git.commitAll({ dir, message }), 'the work could not be committed');
+  const commitMain = (f, message) => commit(c.paths(f.project.id).repo, message);
 
   async function run(f, a, before) {
     const { id } = f.project;
@@ -166,10 +168,14 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       if (!fs.existsSync(path.join(dir, '.git'))) {
         write(() => c.setUnit(unit.id, { branch: branchOf(unit) }));
         await commitMain(f, 'docs: the records of the project');
-        await git.addWorktree({ repo, dir, branch: branchOf(unit) });
+        // A folder without its git file was cut off while it was being made; nothing was worked on in it.
+        fs.rmSync(dir, { recursive: true, force: true });
+        did(await git.addWorktree({ repo, dir, branch: branchOf(unit) }), 'the folder of the unit could not be made');
       }
       if (a.mode === 'review') {
-        work.diff = await git.diffOf({ dir });
+        await commit(dir, `work: ${unit.title}`);
+        const { diff, truncated } = did(await git.diffOf({ dir }), 'the change could not be read');
+        work.diff = truncated ? `${diff}\n[The change is longer than this. Read the files themselves for the rest.]` : diff;
         work.tests = machine.lastDone(machine.normal(f), 'build', unit.id)?.result.tests ?? null;
       }
       write(() => c.setUnit(unit.id, { status: a.mode === 'review' ? 'review' : 'building', rounds: Math.max(unit.rounds, a.rounds ?? 0) }));
@@ -314,7 +320,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     async lock(f) {
       const { id, size, playbook, language } = f.project;
       const lock = processes.compileProcess({ size, playbook, company: roles, language });
-      await git.initRepo({ repo: c.paths(id).repo });
+      did(await git.initRepo({ repo: c.paths(id).repo }), 'the repository could not be made');
       doc(f, 'process.lock.json', `${JSON.stringify(lock, null, 2)}\n`);
       await commitMain(f, 'docs: the request and the process');
       write(() => c.setProject(id, { lock, lock_hash: processes.lockHash(lock) }));
@@ -377,10 +383,11 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         await commitMain(f, 'docs: the records of the project');
         // A unit brings the product and its tests. The records on main are the only ones.
         putBack(path.join(dir, 'docs'), keep(path.join(repo, 'docs')));
-        await git.commitAll({ dir, message: `feat: ${unit.title}` });
+        await commit(dir, `feat: ${unit.title}`);
       }
-      const { commit } = await git.mergeUnit({ repo, branch: branchOf(unit), message: `merge: ${unit.title}` });
-      write(() => c.setUnit(unit.id, { status: 'passed', commit }));
+      const merged = did(await git.mergeUnit({ repo, branch: branchOf(unit), message: `merge: ${unit.title}` }), 'the unit could not be joined');
+      write(() => c.setUnit(unit.id, { status: 'passed', commit: merged.commit }));
+      // A folder that will not go is taken away at the release; the work itself is already on main.
       await git.removeWorktree({ repo, dir });
     },
     async release(f) {

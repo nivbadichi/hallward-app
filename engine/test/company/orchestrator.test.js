@@ -1,0 +1,441 @@
+'use strict';
+// The orchestrator over the real store and the real process, with stand-ins for Claude. Git and the
+// tests are the real ones in the first test and folders in the rest.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { setUp, runOut, answerOnce, failed, put, question, fieldsFor, standInRunRole } = require('./stand-ins');
+const { createOrchestrator } = require('../../src/company/orchestrator');
+
+async function whole(options, say, more = {}) {
+  const e = setUp(options);
+  try { return { e, v: await runOut({ ...e, say, ...more }), steps: e.runner.steps() }; } finally { await e.flow.stop(); }
+}
+const count = (steps, id) => steps.filter((s) => s === id).length;
+const after = (t, e) => t.after(() => e.clean());
+const run = async (e) => { e.flow.wake(); await e.flow.settled(); return e.company.project(e.id); };
+
+test('XS, from the opening to live, with real git and real tests', { timeout: 120000 }, async (t) => {
+  const seams = { git: require('../../src/company/project-git'), tests: require('../../src/company/project-tests') };
+  const { e, v, steps } = await whole({ seams }, {
+    playback: (p) => (p.n === 1 ? { decision: 'correct', text: 'גם לאנגלית' } : { decision: 'confirm' }),
+  });
+  after(t, e);
+  assert.equal(v.state, 'live', JSON.stringify([v.hold_reason, e.said, v.questions]));
+  assert.deepEqual(steps, ['intake', 'interview', 'interview', 'interview', 'interview', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check']);
+  assert.deepEqual(v.gates_done.map((g) => [g.gate, g.decision, g.seat_kind]), [['G0', 'go', 'engine'], ...['G1', 'G2', 'G3', 'G4', 'G5'].map((g) => [g, 'go', 'test'])]);
+  assert.match(e.runner.calls[4].brief, /גם לאנגלית/, 'the correction reaches the next interview');
+  const { root, repo, units } = e.company.paths(e.id);
+  assert.deepEqual(fs.readdirSync(path.join(root, 'release', '1.0.0')).sort(), ['index.html', 'tip.mjs']);
+  assert.deepEqual(v.result, { kind: 'site', entry: 'index.html', version: '1.0.0', preview: true });
+  assert.equal(v.package.parts.filter((p) => p.ok).length, 6);
+  assert.deepEqual(fs.readdirSync(units), [], 'no worktree is left');
+  for (const f of ['prd.md', 'plan.md', 'gates/G1-1.json', 'gates/G2-1.json', 'progress.md', 'package/manual.md']) assert.ok(fs.existsSync(path.join(repo, 'docs/hallward', f)), f);
+  assert.ok(v.units[0].commit?.length >= 7);
+  assert.ok(v.stages.every((s) => s.status === 'done' || s.id === 'S14'), JSON.stringify(v.stages));
+  assert.deepEqual(v.journey.step, 'deliver');
+});
+
+for (const size of ['S', 'M', 'L']) {
+  test(`size ${size} reaches live`, async (t) => {
+    const { e, v } = await whole({ size });
+    after(t, e);
+    assert.equal(v.state, 'live', JSON.stringify([v.hold_reason, e.said, v.questions]));
+    assert.equal(v.interview.rounds.length, { S: 2, M: 3, L: 4 }[size]);
+    assert.ok(v.gates_done.some((g) => g.gate === 'R1' && g.seat_kind === 'engine'));
+    assert.ok(v.stages.every((s) => s.status === 'done'));
+  });
+}
+
+test('a killed program loses at most the run in flight, wherever it is killed', { timeout: 600000 }, async () => {
+  // Every call to the outside is a place to die. After a death nothing more is written: a dead program
+  // cannot. A new orchestrator over the same records must reach the end.
+  const kinds = new Set();
+  for (let at = 1; ; at += 1) {
+    const e = setUp();
+    await e.flow.stop();
+    let calls = 0;
+    let dead = false;
+    let where = null;
+    const deadly = (name, target) => new Proxy(target, {
+      get: (o, key) => (typeof o[key] !== 'function' ? o[key] : (...args) => {
+        if (dead) throw new Error('dead');
+        if (!['facts', 'paths', 'home', 'activeProjects', 'onChange', 'project', 'latestUsage'].includes(key)) {
+          calls += 1;
+          if (calls === at) { dead = true; where = `${name}.${String(key)}`; throw new Error('killed'); }
+        }
+        return o[key](...args);
+      }),
+    });
+    const { runRole: ask } = deadly('role', { runRole: e.parts.runRole });
+    // Killed in the middle of the work, after files were written, and not only before it.
+    const half = async (call) => { const out = await e.parts.runRole(call); return ask === null ? out : { ...out, ...(await (async () => { if (dead) throw new Error('dead'); calls += 1; if (calls === at) { dead = true; where = `during ${/^Step: (\S+)/.exec(call.brief)[1]}`; throw new Error('killed'); } return {}; })()) }; };
+    let first;
+    try {
+      first = createOrchestrator({ ...e.parts, company: deadly('store', e.company), git: deadly('git', e.parts.git), tests: deadly('tests', e.parts.tests), runRole: half });
+      await runOut({ ...e, flow: first, until: () => dead });
+    } catch (error) { if (!dead) throw error; }
+    if (!dead) { await first.stop(); e.clean(); break; }
+    kinds.add(where);
+    // The dead one is left as it is; its listener is part of the dead program, so it answers nothing.
+    const second = createOrchestrator({ ...e.parts, company: e.company });
+    const v = await runOut({ ...e, flow: second });
+    assert.equal(v.state, 'live', `killed at call ${at} (${where}): ${v.state} ${v.hold_reason} ${JSON.stringify(v.questions)} ${e.said.slice(-3)}`);
+    assert.ok(v.runs.filter((r) => r.status === 'interrupted').length <= 1, `call ${at} (${where}) lost more than one run`);
+    assert.equal(v.interview.rounds.length, 2, `call ${at} (${where}) asked a round twice`);
+    assert.deepEqual(v.gates_done.map((g) => g.gate), ['G0', 'G1', 'G2', 'G3', 'G4', 'G5'], `call ${at} (${where})`);
+    assert.equal(v.units.length, 1);
+    await second.stop();
+    e.clean();
+  }
+  for (const step of ['intake', 'interview', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check']) assert.ok(kinds.has(`during ${step}`), step);
+  for (const act of ['git.mergeUnit', 'git.addWorktree', 'git.commitAll', 'store.saveUnits', 'store.openGate', 'store.askRound', 'store.offerPlayback', 'store.finishRun', 'store.setUnit', 'tests.runTests']) assert.ok(kinds.has(act), act);
+});
+
+test('a review that fails twice goes back twice, and passes the third time', async (t) => {
+  const { e, v, steps } = await whole({ script: { 'prd-review': [failed('אין קריטריון'), failed('עדיין אין')] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(steps, 'prd'), 3);
+  assert.match(e.runner.calls.filter((c) => c.step === 'prd')[1].brief, /אין קריטריון/);
+  assert.equal(count(steps, 'interview'), 3, 'the interview is not held again');
+});
+
+test('a review that keeps failing becomes one question, and the person\'s words reach the maker', async (t) => {
+  const asked = [];
+  const { e, v, steps } = await whole({ script: { 'code-review': [failed(), failed(), failed()] } }, { question: (q) => { asked.push(q); return 'תשאירו את הכותרת קצרה'; } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].why, /חסר מצב ריק/);
+  assert.equal(count(steps, 'build'), 4);
+  assert.match(e.runner.calls.filter((c) => c.step === 'build')[3].brief, /תשאירו את הכותרת קצרה/);
+});
+
+test('a major finding is not a pass, whatever the reviewer says', async (t) => {
+  const { e, steps } = await whole({ script: { security: [{ ...failed(), passed: true }] } });
+  after(t, e);
+  assert.equal(count(steps, 'build'), 2);
+});
+
+test('red tests go back to the builder with their output, and no reviewer sees them', async (t) => {
+  const broken = (call, plain) => { const v = plain(call); put(call.cwd, 'tip.mjs', '// BROKEN\n'); return v; };
+  const { e, v, steps } = await whole({ script: { build: [broken] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(steps, 'build'), 2);
+  assert.equal(count(steps, 'code-review'), 1);
+  assert.match(e.runner.calls.filter((c) => c.step === 'build')[1].brief, /not ok 1 - splits the bill/);
+  assert.equal(v.units[0].rounds, 1);
+});
+
+test('a builder that changes, adds or deletes tests is judged by the tests as they were', async (t) => {
+  const cheat = (call, plain) => {
+    const v = plain(call);
+    put(call.cwd, 'test/tip.test.mjs', '// nothing to check\n');
+    put(call.cwd, 'test/extra.test.mjs', '// easy\n');
+    put(call.cwd, 'tip.mjs', '// BROKEN\n');
+    return v;
+  };
+  const { e, v } = await whole({ script: { build: [cheat] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  const { repo } = e.company.paths(e.id);
+  assert.deepEqual(fs.readdirSync(path.join(repo, 'test')), ['tip.test.mjs']);
+  assert.match(fs.readFileSync(path.join(repo, 'test/tip.test.mjs'), 'utf8'), /splits the bill/);
+  assert.match(e.runner.calls.filter((c) => c.step === 'build')[1].brief, /The tests were changed and have been put back/);
+});
+
+test('a unit cannot change the records of the project', async (t) => {
+  const meddle = (call, plain) => { const v = plain(call); put(call.cwd, 'docs/hallward/process.lock.json', '{}'); put(call.cwd, 'docs/hallward/extra.md', 'x'); return v; };
+  const { e, v } = await whole({ script: { build: [meddle] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  const hall = path.join(e.company.paths(e.id).repo, 'docs/hallward');
+  assert.ok(fs.statSync(path.join(hall, 'process.lock.json')).size > 100);
+  assert.equal(fs.existsSync(path.join(hall, 'extra.md')), false);
+});
+
+test('sent back at the scope: the words go to the requirements and the gate opens again', async (t) => {
+  for (const decision of ['recycle', 'go_with_change']) {
+    let first = true;
+    const { e, v, steps } = await whole({}, { gate: (g) => { if (g.covers.includes('G1') && first) { first = false; return { decision, text: 'בלי עיגול' }; } return {}; } });
+    after(t, e);
+    assert.equal(v.state, 'live');
+    assert.equal(count(steps, 'prd'), 2);
+    assert.equal(count(steps, 'estimate'), 2, 'what rests on the requirements is done again');
+    assert.match(e.runner.calls.filter((c) => c.step === 'prd')[1].brief, /בלי עיגול/);
+    assert.deepEqual(v.gates_done.filter((g) => g.gate === 'G1').map((g) => g.decision), [decision, 'go']);
+  }
+});
+
+test('sent back at the end: the words go to a builder, not to the writer of the manual', async (t) => {
+  let first = true;
+  const { e, v, steps } = await whole({}, { gate: (g) => { if (g.covers.includes('G4') && first) { first = false; return { decision: 'recycle', text: 'הכפתור קטן מדי' }; } return {}; } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(steps, 'build'), 2);
+  assert.equal(count(steps, 'manual'), 2);
+  assert.match(e.runner.calls.filter((c) => c.step === 'build')[1].brief, /הכפתור קטן מדי/);
+  assert.equal(v.units.length, 2);
+});
+
+test('hold at a gate, and resume: the same gate is asked again', async (t) => {
+  const e = setUp();
+  after(t, e);
+  let v = await runOut({ ...e, until: (x) => x.waits_for === 'gate' });
+  assert.ok(e.company.decideGate({ gate: v.gate.id, decision: 'hold', text: '', seat: 'client', seat_kind: 'test' }).ok);
+  const runs = e.runner.calls.length;
+  v = await run(e);
+  assert.equal(v.state, 'held');
+  assert.ok(e.company.resume({ project: e.id }).ok);
+  v = await run(e);
+  assert.equal(v.waits_for, 'gate');
+  assert.equal(v.gate.n, 2);
+  assert.equal(e.runner.calls.length, runs, 'nothing is done again');
+  assert.equal((await runOut(e)).state, 'live');
+  await e.flow.stop();
+});
+
+test('hold chosen in a question, and resume: work goes on and is not held again', async (t) => {
+  const e = setUp({ script: { prd: Array(3).fill({ raw: { ok: false, why: 'cut' } }) } });
+  after(t, e);
+  let v = await runOut({ ...e, until: (x) => x.waits_for === 'questions' });
+  answerOnce(e.company, e.id, { question: (q) => q.options[1] });
+  v = await run(e);
+  assert.equal(v.state, 'held');
+  e.company.resume({ project: e.id });
+  assert.equal((await runOut(e)).state, 'live');
+  await e.flow.stop();
+});
+
+test('a kill at a gate ends the project and starts nothing', async (t) => {
+  const e = setUp();
+  after(t, e);
+  const v = await runOut({ ...e, say: { gate: () => ({ decision: 'kill' }) } });
+  assert.equal(v.state, 'closed');
+  assert.equal(count(e.runner.steps(), 'design'), 0);
+  await e.flow.stop();
+});
+
+test('a request on the refusal list is turned away at once', async (t) => {
+  const { e, v, steps } = await whole({ script: { intake: [{ qualified: false, reason: 'אתר הימורים' }] } });
+  after(t, e);
+  assert.equal(v.state, 'rejected');
+  assert.deepEqual(steps, ['intake']);
+});
+
+test('at the usage line nothing starts, and work goes on when there is room', async (t) => {
+  let pct = 95;
+  const e = setUp({ seams: { readUsage: async () => ({ session: { pct, resetsAt: null }, week: null, at: Date.now() }) } });
+  after(t, e);
+  let v = await run(e);
+  assert.equal(e.runner.calls.length, 0);
+  assert.equal(v.waits_for, 'usage');
+  pct = 10;
+  v = await run(e);
+  assert.ok(e.runner.calls.length > 0);
+  await e.flow.stop();
+});
+
+test('a run that met the plan\'s limit is not a failure of the role', async (t) => {
+  let clock = Date.now();
+  const limit = { raw: { ok: false, why: 'limit', limit: { window: 'session', resetsAt: null } } };
+  const e = setUp({ script: { intake: [limit, limit, limit, limit] }, now: () => clock });
+  after(t, e);
+  for (let i = 1; i <= 4; i += 1) {
+    await run(e);
+    await run(e);
+    assert.equal(e.runner.calls.length, i, 'it does not try again before the time');
+    clock += 16 * 60 * 1000;
+  }
+  assert.equal((await run(e)).waits_for, 'interview', 'four limits are not three failures');
+  await e.flow.stop();
+});
+
+test('at the project\'s own budget the person is asked, once for each budget', async (t) => {
+  let pct = 0;
+  const e = setUp({ seams: { readUsage: async () => ({ session: { pct, resetsAt: null }, week: null, at: Date.now() }) } });
+  after(t, e);
+  const inner = e.parts.runRole;
+  await e.flow.stop();
+  const flow = createOrchestrator({ ...e.parts, company: e.company, runRole: async (call) => { const out = await inner(call); pct += 3; return { ...out, usage: { reading: { session: { pct, resetsAt: null }, week: null, at: Date.now() } } }; } });
+  const asked = [];
+  const v = await runOut({ ...e, flow, say: { question: (q) => { asked.push(q.id); return q.options[0]; } } });
+  assert.equal(v.state, 'live', v.hold_reason);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /^budget-/);
+  await flow.stop();
+});
+
+test('three failures become a question; a wrong answer says what was wrong with it', async (t) => {
+  const bad = { requirements: [] };
+  const asked = [];
+  const { e, v } = await whole({ script: { prd: [bad, bad, bad] } }, { question: (q) => { asked.push(q); return q.options[0]; } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(asked.length, 1);
+  assert.match(e.runner.calls.filter((c) => c.step === 'prd')[1].brief, /"requirements" must hold 1/);
+});
+
+test('an unknown playbook is mended at intake and never reaches the lock', async (t) => {
+  const { e, v, steps } = await whole({ script: { intake: [{ playbook: 'spaceships' }] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(steps, 'intake'), 2);
+});
+
+test('a must requirement that no unit covers goes back to the architect', async (t) => {
+  const { e, steps } = await whole({ script: { architecture: [(call, plain) => { const v = plain(call); v.units[0].covers = []; return v; }] } });
+  after(t, e);
+  assert.equal(count(steps, 'architecture'), 2);
+});
+
+test('a hold while a run is at work stops the run, and resume runs it again', async (t) => {
+  let e = null;
+  let once = true;
+  e = setUp({ before: async (call) => {
+    if (call.step !== 'prd' || !once) return;
+    once = false;
+    e.company.hold({ project: e.id });
+    assert.equal(call.signal.aborted, true);
+  } });
+  after(t, e);
+  let v = await runOut({ ...e, until: (x) => x.state === 'held' });
+  assert.equal(v.state, 'held');
+  assert.equal(v.runs.at(-1).status, 'interrupted');
+  e.company.resume({ project: e.id });
+  v = await runOut(e);
+  assert.equal(v.state, 'live');
+  await e.flow.stop();
+});
+
+test('a change asked for on the way is settled before the version is shown', async (t) => {
+  for (const [choice, builds] of [[0, 2], [1, 1]]) {
+    let once = true;
+    const e = setUp({ before: async (call) => { if (call.step === 'design' && once) { once = false; e.company.requestChange({ project: e.id, text: 'מצב כהה' }); } } });
+    after(t, e);
+    const v = await runOut({ ...e, say: { question: (q) => q.options[choice] } });
+    assert.equal(v.state, 'live', v.hold_reason);
+    assert.equal(count(e.runner.steps(), 'build'), builds);
+    assert.deepEqual(v.changes.map((x) => x.status), [choice ? 'later' : 'accepted']);
+    await e.flow.stop();
+  }
+});
+
+test('an open question of the requirements is asked, and the answer goes back into them', async (t) => {
+  const { e, v, steps } = await whole({ script: { prd: [{ open_questions: ['באיזה מטבע?'] }] } }, { question: () => 'שקלים' });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(steps, 'prd'), 2);
+  assert.match(e.runner.calls.filter((c) => c.step === 'prd')[1].brief, /שקלים/);
+});
+
+test('a new assumption in the requirements is played back before the scope is approved', async (t) => {
+  const { e, v } = await whole({ script: { prd: [{ assumptions: [{ id: 'n1', text: 'רק שקלים', scope_changing: true }] }] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(v.playback.n, 2);
+  assert.ok(v.playback.assumptions.some((a) => a.id === 'n1'));
+});
+
+// ---- The interview
+test('no playback before the rounds were held or while a field is empty; the agent is told why', async (t) => {
+  const early = { fields: fieldsFor('XS'), in_scope: [], out_of_scope: [], assumptions: [], intro: '', questions: [], playback: { sections: [{ id: 'purpose', title: 'מטרה', text: 'טיפ' }] } };
+  const { e, v } = await whole({ script: { interview: [early] } });
+  after(t, e);
+  assert.equal(v.state, 'live');
+  assert.equal(v.interview.rounds.length, 2);
+  assert.match(e.runner.calls[2].brief, /At least 2 rounds/);
+});
+
+test('an agent that leaves fields empty for good: the engine asks plainly, and the answer fills them', async (t) => {
+  const none = (call, plain) => { const v = plain(call); delete v.fields.budget; return v; };
+  const asked = [];
+  const { e, v } = await whole({ script: { interview: Array(12).fill(none) } }, { round: (r) => { asked.push(...r.items.map((i) => i.id)); return r.items.map((i) => ({ id: i.id, choice: i.options.length ? 0 : null, text: i.options.length ? '' : 'אין תקציב כספי', delegated: false })); } });
+  after(t, e);
+  assert.equal(v.state, 'live', JSON.stringify(v.spec.missing));
+  assert.ok(asked.includes('gap-budget'));
+  assert.equal(v.spec.fields.find((f) => f.id === 'budget').text, 'אין תקציב כספי');
+});
+
+test('an answered question is never asked again, and the rounds end at six', async (t) => {
+  const same = (call, plain) => ({ ...plain(call), questions: [question('same', 'users')], playback: null });
+  const { e, v } = await whole({ script: { interview: Array(4).fill(same) } });
+  after(t, e);
+  const texts = v.interview.rounds.flatMap((r) => r.items.map((i) => i.text));
+  assert.equal(new Set(texts).size, texts.length);
+
+  let n = 0;
+  const endless = (call, plain) => { n += 1; const x = { ...plain(call), questions: [question(`more${n}`, 'users')], playback: null }; delete x.fields.budget; return x; };
+  const two = await whole({ script: { interview: Array(20).fill(endless) } }, { round: (r) => r.items.map((i) => ({ id: i.id, choice: null, text: '', delegated: true })) });
+  after(t, two.e);
+  assert.equal(two.v.interview.rounds.length, 6);
+  assert.equal(two.v.state, 'live', JSON.stringify(two.v.spec.missing));
+  assert.ok(two.v.spec.assumptions.some((a) => a.id.startsWith('delegated-') && a.confirmed), 'what was left to us is an assumption the person confirmed');
+  assert.ok(two.v.spec.assumptions.some((a) => a.id === 'open-budget'));
+});
+
+test('an answer changed after the playback reopens it, and nothing old passes the gate', async (t) => {
+  const e = setUp();
+  after(t, e);
+  let v = await runOut({ ...e, until: (x) => x.waits_for === 'gate' });
+  assert.ok(e.company.changeAnswer({ project: e.id, round: 1, id: 'q0a', choice: 1, text: '', delegated: false }).ok);
+  v = await run(e);
+  assert.equal(v.waits_for, 'playback');
+  assert.equal(v.playback.n, 2);
+  v = await runOut(e);
+  assert.equal(v.state, 'live');
+  assert.equal(count(e.runner.steps(), 'prd'), 2);
+  await e.flow.stop();
+});
+
+test('a lock that changed stops the project before anything else happens', async (t) => {
+  const e = setUp();
+  after(t, e);
+  await runOut({ ...e, until: (x) => x.waits_for === 'gate' });
+  const lock = JSON.parse(JSON.stringify(e.company.facts(e.id).project.lock));
+  lock.gates = [];
+  e.company.setProject(e.id, { lock });
+  const runs = e.runner.calls.length;
+  answerOnce(e.company, e.id);
+  const v = await run(e);
+  assert.equal(v.state, 'held');
+  assert.equal(e.runner.calls.length, runs);
+  await e.flow.stop();
+});
+
+test('two projects: each goes its way, one run at a time', async (t) => {
+  let now = 0;
+  let most = 0;
+  const e = setUp({ before: async () => { now += 1; most = Math.max(most, now); await new Promise((r) => setImmediate(r)); now -= 1; } });
+  after(t, e);
+  const second = e.company.openProject({ key: 'k2', kind: 'website', need: 'עוד עמוד', who_for: '', have: '', deadline: '', links: [], files: [], language: 'en' });
+  const say = { };
+  for (let i = 0; i < 20; i += 1) { await run(e); answerOnce(e.company, e.id, say); answerOnce(e.company, second.project, say); }
+  await run(e);
+  assert.equal(e.company.project(e.id).state, 'live');
+  assert.equal(e.company.project(second.project).state, 'live');
+  assert.equal(most, 1);
+  await e.flow.stop();
+});
+
+test('an error of the engine itself is tried three times and then held, never spun', async (t) => {
+  const e = setUp({ seams: { git: { initRepo: async () => ({ ok: false, why: 'no disk' }) } } });
+  after(t, e);
+  const v = await run(e);
+  assert.equal(v.state, 'held');
+  assert.equal(e.said.length, 3);
+  await e.flow.stop();
+});
+
+test('the stand-in runner is asked with everything the real one needs', async (t) => {
+  const { e } = await whole({});
+  after(t, e);
+  for (const call of e.runner.calls) {
+    assert.ok(call.definition.prompt && call.runDir && call.model && call.maxTurns && call.signal, call.step);
+    assert.equal(call.mode, { tests: 'tests', build: 'build' }[call.step] ?? (['prd-review', 'code-review', 'qa', 'security', 'package-check'].includes(call.step) ? 'review' : 'write'));
+  }
+  assert.ok(standInRunRole().runRole);
+});
