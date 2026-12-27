@@ -31,7 +31,7 @@ const SEARCH_FILE = 'search';
 const READ_TOOLS = ['Read', 'Grep', 'Glob'];
 const OFFERED = { build: [...READ_TOOLS, 'Edit', 'Write'], tests: [...READ_TOOLS, 'Edit', 'Write'], review: READ_TOOLS, write: READ_TOOLS, none: [], search: ['WebSearch'], look: ['Read'] };
 const EVERY_TOOL = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'Agent', 'NotebookEdit', 'Skill', 'Read', 'Grep', 'Glob', 'Edit', 'Write'];
-const DEFAULT_LIMITS = Object.freeze({ maxTurns: 60, maxMinutes: 30 });
+const DEFAULT_LIMITS = Object.freeze({ maxTurns: 120, maxMinutes: 30 });
 const MOST_DEFINITION = 6000;
 const MOST_STOPS = 50;
 
