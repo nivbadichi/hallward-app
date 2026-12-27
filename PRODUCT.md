@@ -1,57 +1,70 @@
 <!-- impeccable:product-schema 1 -->
 # HallWard: product context
 
-Written 2026-12-02 from the owner's own answers (the requirements of the same day and ADR-0037).
-Lines marked *assumed* were inferred by the lead and are not his words.
+Rewritten 2026-12-27 after the owner's ruling that the app itself is the company
+([ADR-0052](docs/adr/0052-the-app-is-a-company-with-projects.md)). Lines marked *assumed* were inferred and are not his words.
 
 ## Platform and stack
 
-- A desktop app for Windows and Mac: web pages inside a small native shell (ADR-0037).
-- The pages are plain HTML, CSS and JavaScript with no outside packages until a package is reviewed and approved.
-- The pages hold no logic and no secret: everything they show comes from the door beside the engine.
+- A desktop app for Windows: one page inside a small native shell (Tauri 2).
+- The page is plain HTML, CSS and JavaScript with no outside packages.
+- The page holds no secret and decides nothing about a project. Everything it shows comes from the engine, through the
+  shell's core and the door.
+- All work runs through the person's own Claude Code, on the person's own Claude plan. Git must be on the computer.
 
 ## Users
 
-- First: the owner. One person, not a developer by habit of mind when he uses it; he wants results and real decisions.
-- Later: other individual people who run their own town, most of them not technical. Each choice is judged by whether such a person, paying for it, would trust it.
+- First: the owner. One person who wants a result and real decisions, not a developer when he uses it.
+- Later: other people who need software built and cannot build it. Each choice is judged by whether such a person would
+  trust it.
 
 ## Purpose
 
-A town of seven agents works for one person. The app is that person's only way in: start a project in one sentence, see what each agent is doing, answer what needs a yes, talk to the lead, see what the day cost, and manage the town.
+A software company on the person's own computer. He opens a project. The company leads him to a complete specification,
+builds after he approves it, checks its own work and hands him the result with its documents.
 
 ## Positioning
 
-A household staff that works on its own and rings only when it needs you. Not a chat window, and not a monitoring tool for engineers.
+A company that leads its client. Not a chat window, not a single prompt that starts building, and not a monitoring tool
+for engineers.
 
 ## Operating context
 
-- Short looks, many times a day, at a desk in an ordinary lit room: a minute to see whether anything needs him. *assumed*
-- Longer sittings when he starts a project or reviews a day.
-- A notice on the computer only when the town needs him.
+- Short looks at a desk: a minute to see whether anything needs him. *assumed*
+- Longer sittings to answer a round of questions, read a summary or decide at an approval. *assumed*
+- The app must stay open for work to go on. It sends no notice outside its own window.
 
 ## Capabilities and constraints
 
-- A yes that spends, deletes, publishes or sends takes a second click, on a slip that names the act and its cost in the engine's own words, good for two minutes and one use.
-- An agent's words are shown as plain text and can never press a button.
-- When the line to the town drops, the app says so, shows the last state with its time, and lets nothing be changed.
-- Money is shown against its ceiling: the owner's own daily limit for the whole town (3 US dollars to start with) and the owner's cap on one run (1 US dollar to start with), both set in Budget. The app says so at four fifths of the day and when the day is all used, in English and in Hebrew.
-- English.
+- Nothing is built before the summary is confirmed and the specification is approved.
+- At an approval there are five answers: approve, approve with a change, send back for a fix, put on hold, stop the
+  project.
+- A role never checks its own work. The tests are written by another role and run by the engine.
+- Words from agents and from read sites are shown as text and can never press a button.
+- When the connection to the engine drops, the app says so and shows the last state with its time.
+- Use of the Claude plan is shown against a line the person sets, 50% to 95%. No money is counted.
+- Sites the person attaches are read before the questions. An example is inspiration and is not copied.
+- The result stays on the computer. Nothing is published.
+- Hebrew, right to left, and English, with the same words in both.
+
+What is partial or open is listed in
+[the handbook's runtime page](docs/handbook/systems/runtime-and-integration.md) (in Hebrew).
 
 ## Brand commitments
 
-- Three layers, affirmed by the owner in November 2026: the day at a glance first, the town as a place you can watch second, the engineer's view last.
-- Design is shown as pages that run and move.
-- A small palette whose colours come from the product's own world, and nothing that reads as a stock template.
-- The seven keep their names: Douglas, Prudence, Nigel, Rupert, Pippa, Sterling, Ambrose.
+- Only Douglas has a name. He is the company's voice. Everyone else is a role.
+- Yellow means "yours" and nothing else. See [DESIGN.md](DESIGN.md).
+- Short plain sentences. A button says what will happen.
 
 ## Evidence on hand
 
-- The engine and its decision records (ADR-0018 to ADR-0037); costs of real runs so far (about 0.08 to 0.26 US dollars for an ordinary run).
-- No real screens exist yet. Design pages use stand-in data and say so on the page.
+- The screens run in the app and against sample data in a browser.
+- The engine and the door have automatic tests, with stand-ins in place of Claude.
+- The state of the work with real Claude is in [the plan](docs/plan/company-app.md).
 
 ## Principles
 
-1. What needs him comes first, and it is the only thing that moves loudly.
-2. Every number is counted by the engine, never estimated by the page.
-3. A guarded yes is slow on purpose; everything else is fast.
-4. The town is a place with rooms and roads, and the app shows it as one.
+1. What needs the person comes first, and it is the only thing that stands out.
+2. Ask before building. A mistake in words costs a sentence; a mistake in a product costs a build.
+3. Say only what is known. No progress in percent and no number that was not measured.
+4. Every decision is kept with its words and can be read again.
