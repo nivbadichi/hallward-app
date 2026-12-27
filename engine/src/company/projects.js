@@ -8,6 +8,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const store = require('./store');
+const { completeness, specFields } = require('./completeness');
 const { USAGE_DEFAULTS, USAGE_RANGE, WARN_GAP, pauseProblem, merge, standingOf } = require('../usage');
 
 const { tx } = store;
@@ -30,14 +31,6 @@ const DEFAULT_CLIENT = 'הלקוח';
 // The stages every project shows until its own process is compiled into its lock.
 const FIRST_STAGES = ['S0', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'S10', 'S11', 'S14'];
 
-// The fields of a specification: id, title in both languages, and whether it must be filled.
-const FIELDS = [
-  ['purpose', 'מה המטרה', 'The purpose', true], ['users', 'מי ישתמש', 'Who will use it', true],
-  ['success', 'איך נדע שהצליח', 'How we will know it worked', true], ['content', 'תוכן וחומרים', 'Content and material', true],
-  ['look', 'מראה ודוגמאות', 'Look and examples', true], ['technical', 'צד טכני', 'The technical side', false],
-  ['constraints', 'מגבלות', 'Limits', true], ['timing', 'לוח זמנים', 'Timing', true], ['budget', 'תקציב', 'Budget', true],
-  ['approver', 'מי מאשר', 'Who approves', true], ['out_of_scope', 'מה לא כלול', 'What is not included', true],
-];
 const DOC_TITLES = {
   'prd.md': ['דרישות', 'Requirements'], 'estimate.md': ['הערכה', 'Estimate'], 'design.md': ['עיצוב', 'Design'],
   'architecture.md': ['ארכיטקטורה', 'Architecture'], 'progress.md': ['התקדמות', 'Progress'],
@@ -86,7 +79,7 @@ function titleFrom(need) {
 
 const emptySpec = (language) => ({
   version: 0,
-  fields: FIELDS.map(([id, he, en, mandatory]) => ({ id, title: language === 'en' ? en : he, mandatory, status: 'empty', text: '', from: null })),
+  fields: specFields().map((f) => ({ id: f.id, title: language === 'en' ? f.title_en : f.title_he, mandatory: f.mandatory, status: 'empty', text: '', from: null })),
   requirements: [], in_scope: [], out_of_scope: [], assumptions: [], open_questions: [],
 });
 
@@ -172,8 +165,7 @@ function checkLinks(links) {
   });
 }
 
-// `completeness` says what a specification still misses (completeness.js); a test may hand in its own.
-function openCompany({ base, now = () => Date.now(), company = null, completeness = null }) {
+function openCompany({ base, now = () => Date.now(), company = null }) {
   const root = path.resolve(base);
   const db = store.openStore(root);
   const listeners = new Set();
@@ -242,21 +234,14 @@ function openCompany({ base, now = () => Date.now(), company = null, completenes
   }
 
   // ---- The specification.
-  const gapsOf = (spec, language) => {
-    const judge = completeness || require('./completeness');
-    return judge.missing(spec, { language });
-  };
-  const specView = (p) => {
-    const spec = parse(p.spec_json);
-    const missing = gapsOf(spec, p.language);
-    return { ...spec, missing, complete: missing.length === 0 };
-  };
+  const gapsOf = (p) => completeness(parse(p.spec_json), { language: p.language, size: p.size, playbook: p.playbook });
+  const specView = (p) => ({ ...parse(p.spec_json), ...gapsOf(p) });
   const saveSpec = (id, spec) => run('UPDATE projects SET spec_json = ?, updated = ? WHERE id = ?', JSON.stringify(spec), now(), id);
   // Gate G1 is about the specification, so it neither opens nor is decided while something is missing.
   function specMustBeWhole(p, covers) {
     if (!covers.includes('G1')) return;
-    const missing = gapsOf(parse(p.spec_json), p.language);
-    if (missing.length) no('spec-incomplete', `The specification is not complete: ${missing.map((m) => m.text).join('; ')}.`);
+    const { missing, complete } = gapsOf(p);
+    if (!complete) no('spec-incomplete', `The specification is not complete: ${missing.map((m) => m.text).join('; ')}.`);
   }
   const lastDecision = (id, gate) => one('SELECT decision FROM gate_decisions WHERE project_id = ? AND gate = ? ORDER BY n DESC LIMIT 1', id, gate);
   const passed = (id, gate) => PASSES.includes((lastDecision(id, gate) || {}).decision);
@@ -507,9 +492,9 @@ function openCompany({ base, now = () => Date.now(), company = null, completenes
     for (const f of touched) Object.assign(f, { status: 'empty', text: '', from: null });
     spec.version += 1;
     saveSpec(id, spec);
-    // Whatever was asked on the strength of the old answer is taken back, not left to be approved.
+    // An approval asked for on the strength of the old answer is taken back, not left to be given.
+    // Questions about stuck work stay: they are answered whatever the specification says.
     run("UPDATE gates SET status = 'withdrawn' WHERE project_id = ? AND status = 'open'", id);
-    run("UPDATE questions SET status = 'withdrawn' WHERE project_id = ? AND status = 'open'", id);
     const last = lastPlayback(id);
     if (last && last.status !== 'corrected') {
       run("UPDATE playbacks SET status = 'corrected', correction = ?, answered = ? WHERE project_id = ? AND n = ?", he ? `התשובה השתנתה: ${item.text}` : `An answer changed: ${item.text}`, now(), id, last.n);
@@ -736,6 +721,13 @@ function openCompany({ base, now = () => Date.now(), company = null, completenes
       const [column, kept] = PATCH[key](value);
       run(`UPDATE projects SET ${column} = ? WHERE id = ?`, kept, id);
     }
+    // What must be filled follows the size and the kind of work.
+    if (patch.size !== undefined || patch.playbook !== undefined) {
+      const fresh = row(id);
+      const spec = parse(fresh.spec_json);
+      for (const f of specFields(fresh)) spec.fields.find((o) => o.id === f.id).mandatory = f.mandatory;
+      saveSpec(id, spec);
+    }
     // The compiled process says which stages this project goes through. One that already began stays.
     if (patch.lock && Array.isArray(patch.lock.stages)) {
       const ids = patch.lock.stages.map((s) => (isObject(s) ? s.id || s.stage : s)).filter((s) => typeof s === 'string' && STAGE.test(s));
@@ -772,16 +764,20 @@ function openCompany({ base, now = () => Date.now(), company = null, completenes
       const spec = JSON.stringify(u.spec === undefined ? {} : u.spec);
       const old = one('SELECT * FROM units WHERE project_id = ? AND (ref = ? OR id = ?)', id, u.id, u.id);
       if (old) {
-        // A unit whose task changed is not the unit that passed: it is built again.
-        if (old.spec_json !== spec) run("UPDATE units SET spec_json = ?, status = 'todo', rounds = rounds + 1, commit_hash = NULL, tests_json = NULL, reviews_json = '[]' WHERE id = ?", spec, old.id);
-        run('UPDATE units SET title = ? WHERE id = ?', title, old.id);
-        out.push({ ref: old.ref, id: old.id });
-      } else {
-        const n = store.nextNumber(db, 'unit');
-        const unitId = `${id}-u-${store.nextNumber(db, `unit-of-${id}`)}`;
-        run('INSERT INTO units (n, id, project_id, ref, title, spec_json) VALUES (?, ?, ?, ?, ?, ?)', n, unitId, id, u.id, title, spec);
-        out.push({ ref: u.id, id: unitId });
+        // A unit whose task changed after it began is not the same unit: a new one takes its place,
+        // with its own id, folder and count of rounds. The runs of the old one stay on record.
+        if (old.status === 'todo' || old.spec_json === spec) {
+          run('UPDATE units SET title = ?, spec_json = ? WHERE id = ?', title, spec, old.id);
+          out.push({ ref: old.ref, id: old.id });
+          continue;
+        }
+        run('DELETE FROM units WHERE id = ?', old.id);
       }
+      const n = store.nextNumber(db, 'unit');
+      const unitId = `${id}-u-${store.nextNumber(db, `unit-of-${id}`)}`;
+      const ref = old ? old.ref : u.id;
+      run('INSERT INTO units (n, id, project_id, ref, title, spec_json) VALUES (?, ?, ?, ?, ?, ?)', n, unitId, id, ref, title, spec);
+      out.push({ ref, id: unitId });
     }
     for (const u of all("SELECT id FROM units WHERE project_id = ? AND status = 'todo'", id)) if (!out.some((k) => k.id === u.id)) run('DELETE FROM units WHERE id = ?', u.id);
     touch(id);
@@ -941,4 +937,4 @@ function openCompany({ base, now = () => Date.now(), company = null, completenes
   };
 }
 
-module.exports = { openCompany, FIELDS };
+module.exports = { openCompany };
