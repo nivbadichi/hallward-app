@@ -58,6 +58,7 @@ const REASONS = {
   some_pages: ['חלק מהעמודים לא נקראו', 'Some of the pages were not read'],
   internal: ['הקריאה נכשלה', 'The reading failed'],
 };
+const seamsOf = ({ lookup, connect }) => ({ lookup: typeof lookup === 'function' ? lookup : systemLookup, connect: typeof connect === 'function' ? connect : systemConnect });
 const reasonOf = (code) => { const [he, en] = REASONS[code]; return { code, he, en }; };
 
 class Refusal extends Error {
@@ -143,9 +144,12 @@ function lifetime(ms) {
   const late = new Promise((resolve, reject) => { expire = reject; });
   late.catch(() => {});
   const end = () => { over = true; clearTimeout(timer); for (const thing of things) thing.destroy(); things.clear(); };
-  const timer = setTimeout(() => { expire(new Refusal('too_slow')); end(); }, Math.max(1, ms));
+  /** Ends it early for a reason; whoever is waiting is told. `end` alone is for when nobody waits any more. */
+  const stop = (code) => { expire(new Refusal(code)); end(); };
+  const timer = setTimeout(() => stop('too_slow'), Math.max(1, ms));
   return {
     end,
+    stop,
     /** Remembers a stream and listens for its errors for good: one that comes late must not end the program. */
     keep(thing) {
       thing.on('error', () => {});
@@ -166,8 +170,8 @@ const opened = (stream, event, code) => new Promise((resolve, reject) => {
   stream.once('close', () => reject(new Refusal(code)));
 });
 
-/** A connection to the very address that was checked, with the site's identity verified for https. */
-async function openConnection(url, life, seams) {
+/** A bare connection to the very address that was checked. `url` has been through checkAddress. */
+async function connectChecked(url, life, seams) {
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80);
   let addresses;
@@ -197,7 +201,14 @@ async function openConnection(url, life, seams) {
     break;
   }
   if (!socket) throw new Refusal('no_answer');
+  return socket;
+}
+
+/** The same, with the site's identity verified for https. */
+async function openConnection(url, life, seams) {
+  const socket = await connectChecked(url, life, seams);
   if (url.protocol !== 'https:') return socket;
+  const host = url.hostname.replace(/^\[|\]$/g, '');
   // rejectUnauthorized is said aloud: left out, an environment variable could switch it off.
   const secure = life.keep(tls.connect({ socket, host, servername: net.isIP(host) ? '' : host, rejectUnauthorized: true, minVersion: 'TLSv1.2', ALPNProtocols: ['http/1.1'] }));
   await life.race(opened(secure, 'secureConnect', 'bad_certificate'));
@@ -704,7 +715,7 @@ async function readSite(address, options) {
   try {
     const { limits: wanted, lookup, connect } = options || {};
     const limits = tightened(wanted);
-    const seams = { lookup: typeof lookup === 'function' ? lookup : systemLookup, connect: typeof connect === 'function' ? connect : systemConnect };
+    const seams = seamsOf({ lookup, connect });
     const ends = performance.now() + limits.siteMs;
     const robots = robotsKeeper({ seams, limits });
     const read = (url, origin) => readPage(url, { ms: Math.min(limits.pageMs, ends - performance.now()), origin, robots, seams, limits });
@@ -732,4 +743,4 @@ async function readSite(address, options) {
   }
 }
 
-module.exports = { readSite, isPublic, ownNetworks, checkAddress, robotsAllow, readHtml, linksToFollow, importsOf, LIMITS, REASONS };
+module.exports = { readSite, isPublic, ownNetworks, checkAddress, robotsAllow, readHtml, linksToFollow, importsOf, connectChecked, lifetime, seamsOf, LIMITS, REASONS };

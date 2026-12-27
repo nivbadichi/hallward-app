@@ -44,9 +44,22 @@ Addresses you give are opened from your own computer, so the site sees your comp
 
 Tests replace the name service and the bare connection with functions passed in code. Settings, the environment and the door cannot carry a function, and the replaced connection is still given only checked addresses and is checked again afterwards. No option allows a local address.
 
-## The browser
+## The browser: written, and off
 
-Not in use. Pictures of a page need a browser that runs the page's scripts, which is a far larger opening than reading text. Until `web-look.js` has passed its own tests and an independent review it stays off by a constant in the code, and the screen says that the look was not seen.
+Pictures of a page need a browser that runs the page's scripts, a far larger opening than reading text. `web-look.js` holds that browser, and a constant in the file keeps it off. No setting, environment value, option or route opens it. While it is off the screen says that the look was not seen.
+
+What holds it: the Edge already on the computer, with its own sandbox on; a profile made for one look and deleted after it; steering through a pipe, so there is no port to speak to; every request, to this computer too, through our own proxy, which applies the address rules above and connects only to a checked address; no name lookup by the browser itself; no QUIC, and WebRTC only through the proxy; no downloads, no permission prompts; 45 seconds and 40 MB in all. Only the program that was started is ever stopped.
+
+Tested with a real Edge against a local server: fetch, pictures, beacons, frames, workers, pop-ups, WebSocket, WebRTC and WebTransport to this computer, private addresses, a redirect inside, `file:`, a download, a dialog, endless loading, too many bytes, and a script that never ends. With the proxy taken out of the way the same traps are reached, so the tests can see a failure.
+
+Before it may be turned on:
+
+- An independent review of `web-look.js`.
+- **Edge speaks for itself.** Even with every flag it calls services of its maker. Those seen are refused by name, but the list cannot be known to be whole, and whether a new profile would take on the Windows account is not known.
+- WebRTC towards other computers of the home network was not tried, only towards this one.
+- A real https site through the proxy was not tried.
+- `robots.txt` is not asked by the browser. It may only be given a page that `readSite` has read.
+- A fault in the browser itself is outside what any of this can stop.
 
 ## Considered and not taken
 
