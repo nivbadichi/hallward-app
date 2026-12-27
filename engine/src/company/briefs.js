@@ -18,7 +18,7 @@ const DOCS = {
 
 const TASKS = {
   intake: 'Register the request. Give it a short name, its size (XS: one small page or tool; S: a few pages; M: several parts; L: a system), its playbook and kind, risk flags, "terms" (two or three general words for the kind of product, with no name, place or detail of the client; leave it empty when an example would not help), and "known": the specification fields that the material already answers, in the person\'s meaning and nothing added. Set "qualified" to false when the request is on the refusal list: anything Anthropic\'s usage policy forbids, gambling, adult content, weapons, hidden tracking, misleading copies of products, high-risk trading bots.',
-  research: 'Study one public site that was read as an example, for this client\'s need. Say what it can do, what it says, how it is built and how it looks, and give at most twelve points: what to take, what to change, what to drop, each with its reason. A point speaks of an idea, never of words, pictures, code or a mark to copy. You see text and values from the code, not the page itself, so never claim to have seen it.',
+  research: 'Study one public site that was read as an example, for this client\'s need. Say what it can do, what it says, how it is built and how it looks, and give at most twelve points: what to take, what to change, what to drop, each with its reason. Keep to these limits or the whole answer is refused: each part of the breakdown and the design summary at most 600 characters, the "text" and the "why" of a point at most 300 each, plain words only with no address, markup or code, and no key beyond the ones shown. A point speaks of an idea, never of words, pictures, code or a mark to copy. You see text and values from the code, not the page itself, so never claim to have seen it.',
   search: 'Find public sites that are good examples of this kind of project. Search at most three times, with general words only. Return at most three addresses, the best first, and nothing about the client.',
   qualification: 'Decide whether the company takes this work, and say why.',
   interview: 'Lead the client to a complete specification. First update every field from everything that is known: the opening, the files, the playbook and the answers. Give a field the status "confirmed" only when the person said it, and "assumed" when it is your judgement; "from" names the round and the question it rests on. Leave out a field you know nothing about. Then either ask one round of at most five questions or offer the playback, never both. Every question has a reason, choices, a recommended choice and room for free words, and its "topic" is the id of the field it fills. Never ask what was already answered. The playback says back, in plain words, everything that was understood, one section for each field.',
@@ -81,8 +81,8 @@ function examplesOf(facts, step) {
 }
 const EXAMPLE_WORDS = {
   interview: 'Ask about taste only where the examples do not settle it. A question that comes from an example names it in "ref". The playback has a section "look" that says what is taken from the examples and what is done differently. A site that could not be read is said openly, once.',
-  prd: 'A requirement that comes from an example names it in "refs", as "ref-1" or "ref-1/p2".',
-  design: 'Add to the answer "refs": [{ "decision": "what was decided", "point": "ref-1/p2" }], one for each decision that came from a point of an example. A dropped point is not used.',
+  prd: 'A requirement that comes from an example names the "ref" or the "point" in "refs". Leave "refs" out of the others.',
+  design: 'Name in "refs" one line for each decision that came from a point of an example. A dropped point is not used.',
 };
 const NO_COPY = '- A site given as an example is inspiration only. No text, image, code, logo or distinctive design of another site is copied.';
 
@@ -151,9 +151,18 @@ function briefFor({ facts, step, lock = null, role, skills = [], docs = {}, unit
     parts.push(`# This work came back\n\nCorrect exactly what is said here and keep what was right.\n\n${feedback.map((f) => data(from[f.from] ?? `from ${f.from}`,
       [f.text, ...(f.findings ?? []).map((x) => `- severity ${x.severity}: ${x.text}${x.where ? ` (${x.where})` : ''}`)].filter(Boolean).join('\n'))).join('\n\n')}`);
   }
-  parts.push(answerPart(step));
+  parts.push(answerPart(step, examples.some((x) => x.points?.length) ? examples.find((x) => x.points?.length).points[0].point : null));
   return `${parts.join('\n\n')}\n`;
 }
-const answerPart = (step) => `# How to answer\n\nEnd your answer with one block shaped exactly like this one, valid JSON, with your own content. Nothing comes after it. The engine reads only this block.\n\n\`\`\`json\n${json(exampleOf(step))}\n\`\`\``;
+// With examples at hand the shape shows where they are named, by a point that really exists.
+function shown(step, point) {
+  const example = exampleOf(step);
+  if (!point) return example;
+  if (step.id === 'design') return { ...example, refs: [{ decision: 'what was decided', point }] };
+  if (step.id === 'prd') return { ...example, requirements: example.requirements.map((r) => ({ ...r, refs: [point] })) };
+  if (step.id === 'interview') return { ...example, questions: example.questions.map((q) => ({ ...q, ref: point.split('/')[0] })) };
+  return example;
+}
+const answerPart = (step, point = null) => `# How to answer\n\nEnd your answer with one block shaped exactly like this one, valid JSON, with your own content. Nothing comes after it. The engine reads only this block.\n\n\`\`\`json\n${json(shown(step, point))}\n\`\`\``;
 
 module.exports = { briefFor, specWords, data };

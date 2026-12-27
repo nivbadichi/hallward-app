@@ -421,6 +421,11 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     return { ...value, verdict };
   }
 
+  // A folder of a unit that will not go holds nothing up: the work itself is already on main.
+  async function clear(f, dir) {
+    try { await git.removeWorktree({ repo: c.paths(f.project.id).repo, dir }); } catch (error) { say(`${f.project.id}: ${error.message}`); }
+  }
+
   // ---- What the engine does itself. Every act may be done twice.
   const acts = {
     async lock(f) {
@@ -494,12 +499,12 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       const merged = did(await git.mergeUnit({ repo, branch: branchOf(unit), message: `merge: ${unit.title}` }), 'the unit could not be joined');
       write(() => c.setUnit(unit.id, { status: 'passed', commit: merged.commit }));
       // A folder that will not go is taken away at the release; the work itself is already on main.
-      try { await git.removeWorktree({ repo, dir }); } catch (error) { say(`${f.project.id}: ${error.message}`); }
+      await clear(f, dir);
     },
     async release(f) {
       const { id } = f.project;
       const { root, repo } = c.paths(id);
-      for (const unit of f.units) { const dir = unitDir(f, unit); if (fs.existsSync(dir)) await git.removeWorktree({ repo, dir }); }
+      for (const unit of f.units) { const dir = unitDir(f, unit); if (fs.existsSync(dir)) await clear(f, dir); }
       await commitMain(f, `docs: the records of version ${FIRST_VERSION}`);
       const files = filesUnder(repo).filter((x) => !NOT_PRODUCT.has(x.split('/')[0]));
       const site = isSite(f.project);
