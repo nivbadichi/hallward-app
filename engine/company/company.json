@@ -898,8 +898,26 @@
           "model": "sonnet",
           "maxTurns": 30,
           "maxMinutes": 12
+        },
+        "look": {
+          "tools": [
+            "Read"
+          ],
+          "model": "sonnet",
+          "maxTurns": 30,
+          "maxMinutes": 12
         }
       }
     }
+  },
+  "skills": {},
+  "role_skills": {
+    "UXR": [
+      "hw-reference-design"
+    ],
+    "UI": [
+      "hw-interface-design",
+      "hw-motion"
+    ]
   }
 }

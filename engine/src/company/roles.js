@@ -8,9 +8,10 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', '..', 'company', 'company.json');
 const TOOLS = new Set(['Read', 'Grep', 'Glob', 'Edit', 'Write']);
-const MODES = new Set(['write', 'review', 'build', 'plan', 'none', 'search']);
-// Two modes have exactly these tools and no others. Only the researcher (UXR) may search the network.
-const EXACT = { none: [], search: ['WebSearch'] };
+const MODES = new Set(['write', 'review', 'build', 'plan', 'none', 'search', 'look']);
+// These modes have exactly these tools and no others. Only the researcher (UXR) may search or look.
+const EXACT = { none: [], search: ['WebSearch'], look: ['Read'] };
+const MAX_SKILL = 6000;
 const WRITING = ['Edit', 'Write'];
 
 function deepFreeze(value) {
@@ -35,7 +36,7 @@ function faultsOf(data) {
       const tools = Array.isArray(mode.tools) ? mode.tools : [];
       if (Object.hasOwn(EXACT, name)) {
         if (!Array.isArray(mode.tools) || tools.join() !== EXACT[name].join()) faults.push(`${at}: its tools must be exactly [${EXACT[name]}]`);
-        if (name === 'search' && code !== 'UXR') faults.push(`${at}: only UXR may search`);
+        if (name !== 'none' && code !== 'UXR') faults.push(`${at}: only UXR may ${name}`);
       } else if (tools.length === 0) faults.push(`${at}: tools are missing`);
       if (!Object.hasOwn(EXACT, name)) for (const tool of tools) if (!TOOLS.has(tool)) faults.push(`${at}: the tool ${tool} is not allowed`);
       const writes = tools.some((tool) => WRITING.includes(tool));
@@ -45,6 +46,12 @@ function faultsOf(data) {
       for (const part of ['maxTurns', 'maxMinutes']) if (!Number.isInteger(mode[part]) || mode[part] < 1) faults.push(`${at}: ${part} is not a whole number above 0`);
     }
   }
+  if (!data?.skills || !data.role_skills) faults.push('skills are missing');
+  for (const [name, words] of Object.entries(data?.skills || {})) {
+    text(words, `skill ${name}`);
+    if (String(words).length > MAX_SKILL) faults.push(`skill ${name} is longer than ${MAX_SKILL} characters`);
+  }
+  for (const [code, names] of Object.entries(data?.role_skills || {})) if (!data.roles?.[code] || !Array.isArray(names)) faults.push(`skills of ${code}: there is no such role, or no list`);
   return faults;
 }
 
@@ -52,7 +59,7 @@ function loadCompany({ file = FILE } = {}) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   const faults = faultsOf(data);
   if (faults.length) throw new Error(`The company file cannot be used: ${faults.join('; ')}.`);
-  return deepFreeze({ version: data.version, process: data.process, roles: data.roles });
+  return deepFreeze({ version: data.version, process: data.process, roles: data.roles, skills: data.skills, role_skills: data.role_skills });
 }
 
 // -> { code, title_he, title_en, purpose, page, instructions, mode, tools, model, maxTurns, maxMinutes }
@@ -64,4 +71,12 @@ function roleFor(company, code, mode) {
   return Object.freeze({ ...page, mode, ...modes[mode] });
 }
 
-module.exports = { loadCompany, roleFor, deepFreeze };
+// -> [{ name, text }], in the order the role reads them; empty for a role that has none, and without a
+// skill that this build does not carry.
+function skillsFor(company, code) {
+  if (!Object.hasOwn(company.roles, code)) throw new Error(`There is no role ${code}.`);
+  const names = Object.hasOwn(company.role_skills, code) ? company.role_skills[code] : [];
+  return names.filter((name) => Object.hasOwn(company.skills, name)).map((name) => ({ name, text: company.skills[name] }));
+}
+
+module.exports = { loadCompany, roleFor, skillsFor, deepFreeze };

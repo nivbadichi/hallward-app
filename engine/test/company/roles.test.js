@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { loadCompany, roleFor } = require('../../src/company/roles');
+const { loadCompany, roleFor, skillsFor } = require('../../src/company/roles');
 
 const root = path.resolve(__dirname, '..', '..', '..');
 const file = path.join(root, 'engine', 'company', 'company.json');
@@ -66,10 +66,11 @@ test('no role has a shell or other agents, a reviewer only reads, and only the r
     assert.ok(!mode.tools.some((x) => ['Bash', 'Agent', 'WebFetch'].includes(x)));
     if (name === 'none') { assert.deepEqual(mode.tools, []); continue; }
     if (name === 'search') { assert.equal(role.code, 'UXR'); assert.deepEqual(mode.tools, ['WebSearch']); continue; }
+    if (name === 'look') { assert.equal(role.code, 'UXR'); assert.deepEqual(mode.tools, ['Read']); continue; }
     for (const tool of mode.tools) assert.ok(['Read', 'Grep', 'Glob', 'Edit', 'Write'].includes(tool), `${role.code} ${name} ${tool}`);
     if (name === 'review') assert.deepEqual(mode.tools, ['Read', 'Grep', 'Glob']);
   }
-  assert.deepEqual(Object.keys(roles.UXR.modes).sort(), ['none', 'search', 'write']);
+  assert.deepEqual(Object.keys(roles.UXR.modes).sort(), ['look', 'none', 'search', 'write']);
   assert.deepEqual(Object.keys(roles.QA.modes).sort(), ['plan', 'review']);
   assert.deepEqual(Object.keys(roles.FE.modes).sort(), ['build', 'review']);
   assert.deepEqual(Object.keys(roles.ARCH.modes).sort(), ['review', 'write']);
@@ -90,6 +91,10 @@ test('a damaged company file is refused', (t) => {
   assert.throws(damaged(t, (d) => { d.roles.PM.modes.write.model = ''; }), /model is missing/);
   assert.throws(damaged(t, (d) => { d.roles.PM.modes.write.maxTurns = 0; }), /maxTurns/);
   assert.throws(damaged(t, (d) => { d.roles.PM.modes.free = d.roles.PM.modes.write; }), /unknown mode/);
+  assert.throws(damaged(t, (d) => { d.roles.UXR.modes.look.tools.push('Write'); }), /exactly/);
+  assert.throws(damaged(t, (d) => { d.roles.FE.modes.look = d.roles.UXR.modes.look; }), /only UXR may look/);
+  assert.throws(damaged(t, (d) => { d.skills['hw-motion'] = 'x'.repeat(6001); }), /longer than 6000/);
+  assert.throws(damaged(t, (d) => { delete d.skills; }), /skills are missing/);
   assert.throws(damaged(t, (d) => { delete d.version; }), /version is missing/);
   assert.throws(damaged(t, (d) => { delete d.process; }), /process is missing/);
 });
@@ -104,4 +109,23 @@ test('a role is asked for by code and mode, and cannot be changed', () => {
   assert.throws(() => roleFor(company, 'constructor', 'build'), /no role/);
   assert.throws(() => { company.roles.FE.modes.review.tools.push('Write'); }, TypeError);
   assert.throws(() => { role.tools.push('Write'); }, TypeError);
+});
+
+test('the design skills are carried without their front matter, and each role gets its own', async (t) => {
+  const { build } = await builder();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hallward-skills-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const put = (file, text) => { fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); fs.writeFileSync(path.join(dir, file), text); };
+  for (const from of build(root).built_from.filter((f) => !f.path.startsWith('skills/'))) put(from.path, fs.readFileSync(path.join(root, from.path), 'utf8'));
+  assert.deepEqual(build(dir).skills, {}, 'a skill that is not written yet is left out');
+  put('skills/hw-motion/SKILL.md', '---\r\nname: hw-motion\r\n---\r\n\r\n# Motion\r\n\r\nSlow in.\r\n');
+  put('skills/hw-interface-design/SKILL.md', '---\nname: hw-interface-design\n---\n# Interface\n');
+  const company = build(dir);
+  assert.ok(company.built_from.some((f) => f.path === 'skills/hw-motion/SKILL.md'));
+  assert.deepEqual(skillsFor(company, 'UI'), [{ name: 'hw-interface-design', text: '# Interface' }, { name: 'hw-motion', text: '# Motion\n\nSlow in.' }]);
+  assert.deepEqual(skillsFor(company, 'UXR'), []);
+  assert.deepEqual(skillsFor(company, 'FE'), []);
+  assert.throws(() => skillsFor(company, 'XX'), /no role/);
+  put('skills/hw-reference-design/SKILL.md', `# Long\n${'x'.repeat(6000)}`);
+  assert.throws(() => build(dir), /6000/);
 });
