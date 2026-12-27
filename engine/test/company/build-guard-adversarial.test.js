@@ -177,6 +177,8 @@ test('reads and searches outside the folders', (t) => {
     ['Glob', { pattern: '@(..)/out/*' }, 'two dots in a group'],
     ['Glob', { pattern: '~/**' }, 'the person\'s own folder'],
     ['Glob', { pattern: '.git/**' }, 'the repository'],
+    ...['.gi[t]/**', '.gi?/**', '{.g,x}it/*', '{.,x}./**', '{.,x}git/**', '[.]git/**', '?git/config', '.{git,x}/**', '.{g{i,x}t,y}/*', 'src/{../.g,x}it/*', '.g\\it/**', '.c[l]aude/**', '@(.g)it/*', '.g@(it)/*', '*(.)git/*', '*i?/**', '*it/config', '.*/config', '{src,.g[i]t}/**', '!.gi?/**', '{.git', 'src/.gi[t]/**']
+      .flatMap((pattern) => [['Glob', { pattern }, `a hidden name in the pattern ${pattern}`], ['Grep', { pattern: 'x', glob: pattern }, `a hidden name in the filter ${pattern}`]]),
     ['Glob', { pattern: '*', path: '../out' }, 'a pattern from another folder'],
     ['Glob', { path: 'src' }, 'no pattern'],
     ['LS', { path: s.home }, 'a list of the folder above'],

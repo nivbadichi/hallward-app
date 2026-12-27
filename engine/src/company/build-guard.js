@@ -84,6 +84,30 @@ function placeOf(text, { cwd, roots, places }) {
   return { ok: true, full, rel: parts.join('/'), root };
 }
 
+// Every pattern that a pattern with braces stands for, or null when they do not close or are too many.
+function withoutBraces(text) {
+  const done = [];
+  const rest = [text];
+  while (rest.length) {
+    if (done.length + rest.length > 200) return null;
+    const one = rest.pop();
+    const found = /\{([^{}]*)\}/.exec(one);
+    if (!found) { if (/[{}]/.test(one)) return null; done.push(one); continue; }
+    for (const choice of found[1].split(',')) rest.push(one.slice(0, found.index) + choice + one.slice(found.index + found[0].length));
+  }
+  return done;
+}
+
+// Whether one part of a path, written with signs, may stand for a name that begins with a dot. A part that is
+// only stars is let through: it is every ordinary search, and names nothing.
+function mayBeHidden(part) {
+  if (/^\*+$/.test(part)) return false;
+  if (/^([.?*[(]|[@+!]\()/.test(part) && /[?[\]()]/.test(part)) return true;
+  if (!/^[.*]/.test(part)) return false;
+  const like = new RegExp(`^${part.split(/\*+/).map((s) => s.replace(/[^A-Za-z0-9]/g, '\\$&')).join('.*')}$`, 'i');
+  return ['.git', '.claude'].some((name) => like.test(name));
+}
+
 // Why a file pattern is not followed, or null. Braces, brackets and back slashes are also read as if they
 // were not there, so that "{.,x}./" and "[.][.]/" are seen for the .. they may become.
 function patternProblem(text) {
@@ -91,7 +115,14 @@ function patternProblem(text) {
   const bare = text.replace(/[{}[\]()|,@+!\\]/g, '');
   if (text.includes('..') || bare.includes('..')) return 'a pattern that climbs (..)';
   if (/(^|[{,(|!])\s*([\\/~]|[A-Za-z]:)/.test(text) || /^\s*([\\/~]|[A-Za-z]:)/.test(bare) || NETWORK.test(text)) return 'a pattern that starts outside the folder';
-  if (/(^|[\\/{,(|!])\.(git|claude)([\\/},)|]|$)/i.test(text)) return 'a folder that holds settings';
+  const all = withoutBraces(text);
+  if (all === null) return 'a pattern that could not be read';
+  // A back slash is a step down to one program and "the next sign as it is" to another: both are looked at.
+  for (const one of all.flatMap((p) => [p.replace(/\\/g, '/'), p.replace(/\\/g, '')])) {
+    if (one.includes('..')) return 'a pattern that climbs (..)';
+    if (/(^|[/,(|!])\.(git|claude)([/,)|]|$)/i.test(one)) return 'a folder that holds settings';
+    if (one.replace(/^!(?!\()/, '').split('/').some(mayBeHidden)) return 'a pattern that may stand for a hidden name';
+  }
   return null;
 }
 

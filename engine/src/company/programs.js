@@ -3,7 +3,10 @@
 // Claude is started by ../body-claude.js and by nothing here.
 //
 //   await runProgram({ kind: 'git' | 'node-test', args, cwd, limitMs, maxBytes, avoid })
-//     -> { ok, code, out, err, truncated, why }
+//     -> { ok, code, out, err, truncated, why, report }
+//
+// `report` is for tests alone: { tests, passed, failed, cancelled } as test-preload.js signed them with a
+// secret of this one run, or null when no such word came. What the tests print is for reading and proves nothing.
 //
 // Never a shell, never a name looked up by the system: the program is one absolute path outside the
 // project's folders (`cwd` and every folder in `avoid`), so a file an agent wrote is never what "git"
@@ -13,8 +16,10 @@
 // permission but reading. A program that takes too long is stopped: its own child, and nothing else.
 
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const windows = process.platform === 'win32';
 // A folder of the engine's that holds nothing but an empty git settings file: git is told that its hooks
@@ -31,7 +36,7 @@ const GIT_SETTINGS = [
   'gc.auto=0', 'maintenance.auto=false', 'user.name=HallWard', 'user.email=company@hallward.invalid',
 ];
 // What Node may be told as a test runner. Reading is named folder by folder; nothing else is ever permitted.
-const NODE_FLAGS = /^--(permission|allow-fs-read=.+|test|test-isolation=none|test-reporter=tap)$/;
+const NODE_FLAGS = /^--(permission|allow-fs-read=.+|test|test-isolation=none|no-experimental-sqlite)$/;
 
 const within = (top, place) => { const rel = path.relative(path.resolve(top), path.resolve(place)); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
 
@@ -64,13 +69,20 @@ function argsProblem(kind, args) {
   if (kind === 'git') return GIT_COMMANDS.has(args[0]) ? null : 'a git command that is not one the engine uses';
   const flags = args.filter((a) => a.startsWith('-'));
   const files = args.filter((a) => !a.startsWith('-'));
-  if (!args.includes('--permission') || !args.includes('--test')) return 'Node is started only as a test runner held to its permissions';
+  if (!['--permission', '--test', '--test-isolation=none', '--no-experimental-sqlite'].every((a) => args.includes(a))) return 'Node is started only as a test runner held to its permissions';
   if (!flags.every((a) => NODE_FLAGS.test(a))) return 'a word for Node that is not one the engine uses';
   return files.length && files.every((a) => /^test\/[^*?[\]{}]+\.test\.mjs$/.test(a) && !a.split('/').includes('..')) ? null : 'a test is a file test/**/*.test.mjs';
 }
 
+// The one line signed with the secret of the run, or null.
+function readReport(text, secret) {
+  const lines = text.split('\n').filter((line) => line.startsWith(`${secret} `));
+  const found = lines.length === 1 ? /^\S+ (\d+) (\d+) (\d+) (\d+)$/.exec(lines[0]) : null;
+  return found && { tests: Number(found[1]), passed: Number(found[2]), failed: Number(found[3]), cancelled: Number(found[4]) };
+}
+
 function runProgram({ kind, args, cwd, limitMs = 60000, maxBytes = 4 * 1024 * 1024, avoid = [] }) {
-  const no = (why) => Promise.resolve({ ok: false, code: null, out: '', err: '', truncated: false, why });
+  const no = (why) => Promise.resolve({ ok: false, code: null, out: '', err: '', truncated: false, why, report: null });
   if (kind !== 'git' && kind !== 'node-test') return no('a program the engine does not start');
   const wrong = argsProblem(kind, args);
   if (wrong) return no(wrong);
@@ -80,10 +92,21 @@ function runProgram({ kind, args, cwd, limitMs = 60000, maxBytes = 4 * 1024 * 10
   if (program === null) return no(kind === 'git' ? 'git was not found on this computer' : 'Node lies inside the project');
   const words = kind === 'git'
     ? [...GIT_SETTINGS.flatMap((s) => ['-c', s]), ...args]
-    : ['--require', TEST_PRELOAD, `--allow-fs-read=${TEST_PRELOAD}`, ...args];
+    : ['--require', TEST_PRELOAD, `--allow-fs-read=${TEST_PRELOAD}`,
+      '--test-reporter=tap', '--test-reporter-destination=stdout', `--test-reporter=${pathToFileURL(TEST_PRELOAD)}`, '--test-reporter-destination=stdout', ...args];
+  // Handed over on standard input, which the preload empties before any file of the project is loaded: never
+  // in the words of the command or in the surroundings, where the project could read it.
+  const secret = kind === 'node-test' ? crypto.randomBytes(32).toString('hex') : null;
   return new Promise((resolve) => {
     let child;
-    try { child = spawn(program, words, { cwd, env: surroundings(kind), shell: false, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); } catch (error) { no(`the program could not be started: ${error.message}`).then(resolve); return; }
+    try { child = spawn(program, words, { cwd, env: surroundings(kind), shell: false, windowsHide: true, stdio: secret ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['ignore', 'pipe', 'pipe'] }); } catch (error) { no(`the program could not be started: ${error.message}`).then(resolve); return; }
+    let signed = '';
+    if (secret) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(secret);
+      child.stdio[3].on('error', () => {});
+      child.stdio[3].setEncoding('latin1').on('data', (data) => { if (signed.length < 65536) signed += data; });
+    }
     const parts = { out: [], err: [] };
     const size = { out: 0, err: 0 };
     let truncated = false;
@@ -96,7 +119,7 @@ function runProgram({ kind, args, cwd, limitMs = 60000, maxBytes = 4 * 1024 * 10
       clearTimeout(timer);
       clearTimeout(grace);
       const text = (which) => Buffer.concat(parts[which]).toString('utf8');
-      resolve({ ok: why === null && code === 0, code, out: text('out'), err: text('err'), truncated, why: why || (code === 0 ? null : `ended with code ${code}`) });
+      resolve({ ok: why === null && code === 0, code, out: text('out'), err: text('err'), truncated, why: why || (code === 0 ? null : `ended with code ${code}`), report: secret ? readReport(signed, secret) : null });
     };
     const tooLong = `took longer than ${Math.round(limitMs / 1000)} seconds and was stopped`;
     const timer = setTimeout(() => {

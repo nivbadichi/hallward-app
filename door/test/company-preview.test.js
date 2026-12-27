@@ -17,7 +17,10 @@ async function shown(t, { release = false } = {}) {
   write('repo/index.html', '<p>accepted</p>');
   write('repo/css/site.css', 'p{}');
   write('repo/docs/hallward/prd.md', 'secret papers');
-  write('repo/docs/guide.md', 'open');
+  write('repo/docs/guide.md', 'inside papers');
+  write('repo/test/site.js', 'a test');
+  write('repo/guide.md', 'open');
+  write('repo/pages/docs/a.txt', 'a page of its own');
   write('repo/.env', 'x');
   write('repo/.git/config.txt', 'x');
   write('repo/run.exe', 'x');
@@ -49,14 +52,15 @@ test('the entry and the site\'s own files are served, with the page policy and n
   assert.equal(page.headers['set-cookie'], undefined);
   assert.equal(page.headers['access-control-allow-origin'], undefined);
   assert.equal((await get('css/site.css?v=1')).raw, 'p{}');
-  assert.equal((await get('docs/guide.md')).headers['content-type'], 'text/plain; charset=utf-8');
+  assert.equal((await get('guide.md')).headers['content-type'], 'text/plain; charset=utf-8');
+  assert.equal((await get('pages/docs/a.txt')).status, 200, 'only the top of the folder is closed');
   const head = await get('index.html', { method: 'HEAD' });
   assert.deepEqual([head.status, head.raw, head.headers['content-length']], [200, '', '15']);
 });
 
 test('nothing outside the folder, no paper of the company, no dot name, no listing', async (t) => {
   const { at, prefix, get } = await shown(t);
-  for (const where of ['', 'css', 'css/', 'docs/', 'missing.html', '.env', '.git/config.txt', 'run.exe',
+  for (const where of ['', 'css', 'css/', 'docs/', 'missing.html', 'docs/guide.md', 'Docs/guide.md', 'test/site.js', 'TEST/site.js', '.env', '.git/config.txt', 'run.exe',
     'docs/hallward/prd.md', 'DOCS/HallWard/prd.md', 'docs/hallward%2Fprd.md', 'docs/./hallward/prd.md', 'docs//hallward/prd.md', 'docs/hallward./prd.md', 'docs/hallward%20/prd.md', 'docs%5Challward%5Cprd.md', 'docs/HALLWA~1/prd.md',
     '../other.txt', '..%2Fother.txt', '%2e%2e/other.txt', '..%5Cother.txt', 'css/../../other.txt', '../../../../company.txt', '%2Fcompany.txt', 'C:/Windows/win.ini',
     'index.html::$DATA', 'index.html.', 'index.html%00.html', '%zz']) {
@@ -74,6 +78,13 @@ test('a link out of the folder, and a link within it, are not followed', async (
   fs.symlinkSync(path.join(project, 'repo', 'docs', 'hallward'), path.join(project, 'repo', 'papers'), 'junction');
   assert.equal(fs.readFileSync(path.join(project, 'repo', 'up', 'other.txt'), 'utf8'), 'outside', 'the link is there');
   for (const where of ['up/other.txt', 'papers/prd.md', 'up/repo/index.html']) assert.equal((await get(where)).status, 404, where);
+});
+
+test('a file with a second name on the disk is not served', async (t) => {
+  const { project, get } = await shown(t);
+  fs.linkSync(path.join(project, 'other.txt'), path.join(project, 'repo', 'hard.txt'));
+  assert.equal((await get('hard.txt')).status, 404);
+  assert.equal((await get('index.html')).status, 200);
 });
 
 test('only reading, and only when asked for by its own address', async (t) => {
