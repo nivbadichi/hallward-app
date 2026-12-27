@@ -163,6 +163,34 @@ function chain(f, steps, from, unit, feedbackFor = () => []) {
 }
 const sameHands = (a, b) => a.role === b.role && (a.mode === b.mode || !(a.mode === 'review'));
 
+// ---- The sites given as examples, before the questions
+// A site is read and studied in one run (the engine reads it, a role without tools studies it). What
+// cannot be read is saved with its reason and holds nothing up. Nothing is read once the scope is
+// approved, while a person is being asked, or where the engine was not given a reader.
+const RESEARCH = { id: 'research', role: 'UXR', mode: 'none', stage: 'S1' };
+const SEARCH = { id: 'search', role: 'UXR', mode: 'search', stage: 'S1' };
+const isStudied = (r) => r.status === 'failed' || Boolean(r.breakdown);
+// One bad answer about a site is tried again, a second is not. The error of the run begins with the site's id.
+const triesOf = (f, ref) => f.runs.filter((r) => r.step === 'research' && r.status === 'failed' && String(r.error).startsWith(`${ref}: `));
+
+function examples(f) {
+  if (!f.web || wentThrough(f, 'G2')) return null;
+  const asking = f.rounds.some((r) => r.status === 'open') || f.playback?.status === 'open' || f.gates.some((g) => g.status === 'open') || f.questions.some((q) => q.status === 'open');
+  if (asking) return null;
+  const sites = listOf(f.references);
+  const site = sites.find((r) => !isStudied(r));
+  const run = (step, more) => ({ do: 'run', step: step.id, role: step.role, mode: step.mode, stage: step.stage, unit: null, attempt: 1, feedback: [], ...more });
+  if (site) {
+    const tries = triesOf(f, site.id);
+    return run(RESEARCH, { reference: site.id, attempt: tries.length + 1, feedback: tries.length ? [{ from: 'engine', text: tries.at(-1).error }] : [] });
+  }
+  // One search for a project, before the first question, and only when no example of the client's could be read.
+  const terms = listOf(lastDone(f, 'intake')?.result.terms);
+  const searched = f.runs.filter((r) => r.step === 'search');
+  if (terms.length && !lastDone(f, 'interview') && !sites.some((r) => r.breakdown) && searched.length < 2 && searched.every((r) => r.status === 'interrupted')) return run(SEARCH, { terms });
+  return null;
+}
+
 // ---- The interview
 // The engine reads each finished interview run once and writes its verdict into the run's result
 // (interviewVerdict), with the number of the round or playback it must become. A round or playback
@@ -171,13 +199,17 @@ function interview(f, step, floor) {
   const playback = f.playback ?? null;
   const last = lastDone(f, 'interview');
   const wait = (why) => ({ action: { do: 'wait', why, stage: step.stage } });
+  const example = examples(f);
+  if (example) return { action: example };
   if (f.rounds.some((r) => r.status === 'open')) return wait('interview');
   if (playback?.status === 'open') return wait('playback');
-  const verdict = last && last.rank > floor ? last.result.verdict : null;
+  // What was learned of a site after the last interview is brought into the interview.
+  const learned = f.web && !wentThrough(f, 'G2') && last && f.runs.some((r) => r.step === 'research' && r.status !== 'failed' && r.rank > last.rank);
+  const verdict = last && last.rank > floor && !learned ? last.result.verdict : null;
   if (verdict?.is === 'ask' && f.rounds.length < verdict.n) return { action: { do: 'engine', act: 'ask-round', stage: step.stage, run: last.id } };
   if (verdict?.is === 'playback' && (playback?.n ?? 0) < verdict.n) return { action: { do: 'engine', act: 'offer-playback', stage: step.stage, run: last.id } };
   const gaps = completeness(f.spec, about(f)).missing.filter((m) => m.kind === 'field');
-  if (last && last.rank > floor && playback?.status === 'confirmed' && gaps.length === 0) return { floor: last.rank };
+  if (last && last.rank > floor && !learned && playback?.status === 'confirmed' && gaps.length === 0) return { floor: last.rank };
   const feedback = [];
   if (verdict?.is === 'again') feedback.push({ from: 'engine', text: verdict.why });
   if (playback?.correction && playback.status !== 'confirmed') feedback.push({ from: 'person', text: playback.correction });
@@ -478,4 +510,4 @@ function gateChecks(facts, gate) {
   });
 }
 
-module.exports = { next, gateChecks, uncovered, targetOf, PACKAGE, NOW, LATER, interviewVerdict, lineOf, normal, covers, basisOf, wentThrough, lastDone, CHECKS, AGAIN, HOLD, ROUNDS, MAX_ROUNDS };
+module.exports = { next, triesOf, gateChecks, uncovered, targetOf, PACKAGE, NOW, LATER, interviewVerdict, lineOf, normal, covers, basisOf, wentThrough, lastDone, CHECKS, AGAIN, HOLD, ROUNDS, MAX_ROUNDS };

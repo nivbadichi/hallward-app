@@ -43,6 +43,11 @@ function plainAnswers(size) {
       if (n < least(brief)) return { ...base, questions: [question(`q${n}a`, 'users'), question(`q${n}b`, 'look')], playback: null };
       return { ...base, questions: [], playback: { sections: [{ id: 'purpose', title: 'מה המטרה', text: 'עמוד אחד שמחשב טיפ ומחלק את החשבון.' }] } };
     },
+    research: () => ({
+      breakdown: { capabilities: 'מחשב מיד בזמן ההקלדה', content: 'שדות מעטים', structure: 'עמוד אחד', visual: 'רקע בהיר וצבע פעולה אחד' }, design: { summary: 'שקט ומדויק' },
+      points: [{ text: 'התוצאה מתעדכנת מיד', decision: 'take', why: 'חוסך לחיצה' }, { text: 'חלון קופץ', decision: 'drop', why: 'מפריע' }],
+    }),
+    search: () => ({ addresses: ['https://one.example/', 'https://two.example/', 'https://three.example/', 'https://four.example/'] }),
     prd: () => ({ requirements: [{ id: 'R1', text: 'חלוקת החשבון', priority: 'must', accept: ['מאה ועשרה אחוז לשניים הם 55'] }], in_scope: ['חישוב'], out_of_scope: ['תשלום'], assumptions: [], open_questions: [], doc: '# דרישות\n\n```json\n{}\n```', gate_text: GATE_TEXT }),
     estimate: () => ({ runs: 14, share_pct: 30, risks: ['עיגול סכומים'], doc: '# הערכה', plan: '# תכנית', gate_text: GATE_TEXT }),
     architecture: () => ({ units: [{ id: 'u1', title: 'עמוד המחשבון', does: 'מחשב ומחלק', covers: ['R1'], files: ['index.html', 'tip.mjs'], accept: ['100 ועוד 10 אחוז לשניים הם 55'] }], doc: '# ארכיטקטורה' }),
@@ -96,7 +101,7 @@ function standInGit() {
       return { ok: true, commit: 'a1b2c3d', changed: 1 };
     },
     async mergeUnit({ repo, branch }) { const from = branchDir(repo, branch); if (!fs.existsSync(from)) return { ok: false, why: `no branch ${branch}` }; copy(from, repo); return { ok: true, commit: 'd4c3b2a' }; },
-    async diffOf({ dir }) { return { ok: true, diff: files(dir).filter((f) => !f.startsWith('docs')).map((f) => `+++ ${f}`).join('\n'), truncated: false }; },
+    async diffOf({ dir }) { return files(dir).filter((f) => !f.startsWith('docs')).map((f) => `+++ ${f}`).join('\n'); },
     async removeWorktree({ dir }) { fs.rmSync(dir, { recursive: true, force: true }); return { ok: true }; },
   };
 }
@@ -113,14 +118,14 @@ const standInTests = () => ({
 });
 
 // A company in a folder of its own, with a project opened in it.
-function setUp({ size = 'XS', script = {}, before, seams = {}, language = 'he', ...rest } = {}) {
+function setUp({ size = 'XS', script = {}, before, seams = {}, language = 'he', links = [], ...rest } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hallward-flow-'));
   const roles = loadCompany();
   const company = openCompany({ base, company: roles });
   const runner = standInRunRole({ size, script, before });
   const said = [];
   const parts = { roles, processes, runRole: runner.runRole, git: standInGit(), tests: standInTests(), readUsage: async () => null, say: (t) => said.push(t), ...seams };
-  const opened = company.openProject({ key: 'k1', kind: 'website', need: 'אני צריך עמוד קטן שמחשב טיפ', who_for: 'סועדים', have: '', deadline: '', links: [], files: [], language });
+  const opened = company.openProject({ key: 'k1', kind: 'website', need: 'אני צריך עמוד קטן שמחשב טיפ', who_for: 'סועדים', have: '', deadline: '', links, files: [], language });
   const flow = createOrchestrator({ company, ...parts, ...rest });
   return { base, company, runner, said, parts, id: opened.project, flow, clean() { company.close(); fs.rmSync(base, { recursive: true, force: true }); } };
 }
