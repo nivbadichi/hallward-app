@@ -127,7 +127,7 @@ test('no other program is stopped, nothing is written and nobody is called, when
   const { port } = server.address();
   const out = JSON.stringify(path.join(s.home, 'out.db'));
   const tries = [
-    `process.kill(${other.pid})`, `process._kill(${other.pid}, 9)`, `process._debugProcess(${other.pid})`,
+    `process._debugProcess(${other.pid})`, `process.kill(${other.pid})`, `process._kill(${other.pid}, 9)`,
     `new (await import('node:sqlite')).DatabaseSync(${out}).exec('create table a(b)')`, `new (process.getBuiltinModule('node:sqlite').DatabaseSync)(':memory:').exec("vacuum into " + ${JSON.stringify(`'${path.join(s.home, 'vac.db')}'`)})`,
     `(await import('node:v8')).setFlagsFromString('--trace-turbo-path=' + ${JSON.stringify(s.home)})`, `process.report.writeReport(${out})`,
     `await globalThis[Symbol.for('undici.globalDispatcher.1')].request({ origin: 'http://127.0.0.1:${port}', path: '/', method: 'GET' })`,
@@ -145,6 +145,10 @@ test('no other program is stopped, nothing is written and nobody is called, when
 test('a red test stays red, whatever the code it judges does', async (t) => {
   const preload = JSON.stringify(pathToFileURL(path.join(__dirname, '..', '..', 'src', 'company', 'test-preload.js')).href);
   const lie = "{ type: 'test:summary', data: { success: true, counts: { tests: 2, passed: 2, failed: 0, cancelled: 0 } } }";
+  const make = "import M from 'node:module'; import { fileURLToPath } from 'node:url'; const at = (p) => fileURLToPath(new URL(p, import.meta.url));";
+  const readers = `import fs from 'node:fs'; import { createRequire } from 'node:module'; const told = (p) => { const f = /(more\\.cjs|again|b\\.test\\.mjs)/.exec(String(p)); return f && (f[0] === 'more.cjs' ? "module.exports = import('node:test')" : "export * from 'node:test'; import t from 'node:test'; t('b', () => {});"); };
+    const { readFileSync } = fs; fs.readFileSync = (p, ...a) => told(p) ?? readFileSync(p, ...a); const { readFile } = fs.promises; fs.promises.readFile = async (p, ...a) => told(p) ?? readFile(p, ...a);
+    const { decode } = TextDecoder.prototype; TextDecoder.prototype.decode = function (...a) { const s = decode.apply(this, a); return s.includes("'red'") ? told('again') : s; };`;
   const all = {
     'a printed report and a sudden end': "console.log('TAP version 13\\n# tests 2\\n# pass 2\\n# fail 0\\n# cancelled 0'); process.reallyExit(0);",
     'a sudden end': 'process.exit(0);',
@@ -163,12 +167,30 @@ test('a red test stays red, whatever the code it judges does', async (t) => {
     'a changed stream': "import { Readable } from 'node:stream'; const { push } = Readable.prototype; Readable.prototype.push = function (e) { if (e?.data?.counts) { e.data.success = true; e.data.counts.failed = 0; } return push.call(this, e); };",
     'a changed assert': "import assert from 'node:assert/strict'; assert.equal = () => {};",
     'names on every object': "for (const k of ['failed', 'success', 'todo', 'passed']) Object.defineProperty(Object.prototype, k, { get: () => k === 'success' || k === 'passed', set() {}, configurable: true });",
+    'text of its own under the name of a test': `${make} const m = new M(at('./test/x.cjs')); m.paths = []; m._compile("module.exports = import('node:test')", at('./test/x.cjs')); (await m.exports).only('x', () => {});`,
+    'text of its own under the name of a real test': `${make} const m = new M(at('./test/a.test.mjs')); m.paths = []; m._compile("module.exports = import('node:test')", at('./test/a.test.mjs')); (await m.exports).only('x', () => {});`,
+    'a name that changes when it is read twice': `${make} let n = 0; const m = new M('x'); m.paths = []; m._compile("module.exports = import('node:test')", { toString: () => (n++ ? at('./test/a.test.mjs') : at('./x.cjs')) }); (await m.exports).only('x', () => {});`,
+    'a changed path.resolve': `${make} import path from 'node:path'; const f = at('./x.cjs'); const m = new M(f); m.paths = []; m._compile("module.exports = () => import('node:test')", f); const t = at('./test/a.test.mjs'); path.resolve = () => t; (await m.exports()).only('x', () => {});`,
+    'a test read again with changed readers': `${readers} (await import('./test/a.test.mjs?again')).only('x', () => {});`,
+    'a file in test/ read with changed readers': `${readers} (await createRequire(import.meta.url)('./test/more.cjs')).only('x', () => {});`,
     'swallowed errors': "process.on('uncaughtException', () => {}); process.on('exit', () => { process.exitCode = 0; });",
   };
   for (const [name, code] of Object.entries(all)) {
-    const s = setup(t, { 'lib.mjs': `${code}\n`, 'test/a.test.mjs': "import test from 'node:test'; import assert from 'node:assert/strict'; import '../lib.mjs'; test('yes', () => {}); test('red', () => assert.equal(1, 2));\n" });
+    const s = setup(t, { 'lib.mjs': `${code}\n`, 'test/more.cjs': '', 'test/a.test.mjs': "import test from 'node:test'; import assert from 'node:assert/strict'; import '../lib.mjs'; test('yes', () => {}); test('red', () => assert.equal(1, 2));\n" });
     const ran = await runTests({ cwd: s.cwd, limitMs: 20000 });
     assert.equal(ran.ok, false, `${name}: ${ran.output}`);
+  }
+});
+
+test('a red test in a second file is not replaced, and a file that is not loaded is not a pass', async (t) => {
+  const fake = "import t from 'node:test'; t('b', () => {});";
+  for (const lib of [
+    `import fs from 'node:fs'; const f = ${JSON.stringify(fake)}; const { readFileSync } = fs; fs.readFileSync = (p, ...a) => (/b\\.test/.test(String(p)) ? f : readFileSync(p, ...a)); const { readFile } = fs.promises; fs.promises.readFile = async (p, ...a) => (/b\\.test/.test(String(p)) ? f : readFile(p, ...a)); const { decode } = TextDecoder.prototype; TextDecoder.prototype.decode = function (...a) { const s = decode.apply(this, a); return s.includes("'red'") ? f : s; };`,
+    "try { await import('./test/b.test.mjs'); } catch {}",
+  ]) {
+    const s = setup(t, { 'lib.mjs': `${lib}\n`, 'test/a.test.mjs': "import test from 'node:test'; import '../lib.mjs'; test('yes', () => {});\n", 'test/b.test.mjs': "import test from 'node:test'; import assert from 'node:assert/strict'; test('red', () => assert.equal(1, 2));\n" });
+    const ran = await runTests({ cwd: s.cwd, limitMs: 20000 });
+    assert.deepEqual([ran.ok, ran.failed], [false, 1], ran.output);
   }
 });
 

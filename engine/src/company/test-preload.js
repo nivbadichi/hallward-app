@@ -2,8 +2,8 @@
 // Loaded by the engine before the tests of a project (docs/adr/0053). A rule and not a wall: the project's
 // code runs in the same process. It does two things.
 //
-// 1. It closes what Node's permission model leaves open. That model holds files, programs, workers, addons
-//    and the inspector; it does not hold the network, node:sqlite, V8's own flags, reports, or a signal to another
+// 1. It closes what Node's permission model leaves open. That model holds files, programs, workers, addons,
+//    reports and the inspector; it does not hold the network, node:sqlite, V8's own flags, or a signal to another
 //    program. So a project may load only the parts of Node named in OPEN, and the rest is closed besides.
 // 2. It counts the results itself and signs the count with a secret of this run, which it reads from
 //    standard input before any file of the project is loaded. What the project prints is never believed. The
@@ -98,7 +98,7 @@ close(process, [
   'binding', '_linkedBinding', 'dlopen', 'execve', 'kill', '_kill', '_debugProcess', '_debugEnd', '_startProfilerIdleNotifier', '_stopProfilerIdleNotifier', 'abort', 'chdir', 'loadEnvFile',
   '_getActiveHandles', '_getActiveRequests', 'setUncaughtExceptionCaptureCallback', 'setuid', 'setgid', 'seteuid', 'setegid', 'setgroups', 'initgroups',
 ], 'process');
-// A report is a file written by Node's native code, wherever it is told to.
+// Node refuses to write a report here by itself. Closed too, since it also tells what is in this process.
 defineProperty(process, 'report', { value: undefined, writable: false, configurable: false, enumerable: false });
 for (const name of ['fetch', 'WebSocket', 'EventSource', 'localStorage', 'sessionStorage', 'Storage']) if (name in globalThis) put(globalThis, name, refuse(name));
 
@@ -124,10 +124,41 @@ put(process, 'getBuiltinModule', function getBuiltin(id) {
   return getBuiltinModule(id);
 });
 const { isBuiltin } = Module;
-// node:test is for the files under test/ alone, by import: the code they judge could otherwise skip, narrow
-// or replace them. A require says of itself which file it is for, so it is no proof of where it comes from.
+// node:test is for the .mjs files under test/ alone, by import: the code they judge could otherwise skip, narrow
+// or replace them. Those files are read here, before any code of the project runs, and only what was read is ever
+// run under their addresses: a project can change the functions that read files, and could name its own text a test.
+const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const TESTS = `${pathToFileURL(process.cwd()).href.replace(/\/$/, '')}/test/`;
+// An address is made of a file name with these, so they are not the project's to change.
+lock(path.win32);
+lock(path.posix);
+const { indexOf } = String.prototype;
+const bare = (url) => {
+  for (const sign of ['#', '?']) { const at = apply(indexOf, url, [sign]); if (at !== -1) url = apply(slice, url, [0, at]); }
+  return url;
+};
+const addressOf = (file) => { const { href } = pathToFileURL(file); return href; };
+const texts = { __proto__: null };
+const waiting = { __proto__: null };
+(function read(folder) {
+  let entries = [];
+  try { entries = fs.readdirSync(folder, { withFileTypes: true }); } catch { /* no tests here: nothing is signed as passed */ }
+  for (const entry of entries) {
+    const at = path.join(folder, entry.name);
+    if (entry.isDirectory()) read(at);
+    else if (entry.name.endsWith('.mjs')) {
+      texts[addressOf(at)] = fs.readFileSync(at, 'utf8');
+      if (entry.name.endsWith('.test.mjs')) waiting[addressOf(at)] = true;
+    }
+  }
+}(path.join(process.cwd(), 'test')));
+const isTest = (url) => typeof url === 'string' && texts[bare(url)] !== undefined;
+const { _compile } = Module.prototype;
+put(Module.prototype, '_compile', function compile(content, file, ...more) {
+  const name = `${file}`;
+  if (isTest(addressOf(name))) throw closed('the name of a test');
+  return apply(_compile, this, [content, name, ...more]);
+});
 Module.registerHooks({
   resolve(specifier, context, next) {
     if (isBuiltin(specifier) && !isOpen(nameOf(specifier))) throw closed(specifier);
@@ -135,11 +166,17 @@ Module.registerHooks({
       const { parentURL, conditions } = context;
       let byImport = false;
       for (let i = 0; i < conditions.length; i += 1) if (conditions[i] === 'import') byImport = true;
-      if (!byImport || typeof parentURL !== 'string' || !apply(startsWith, parentURL, [TESTS])) throw closed('node:test, outside a file of test/ that imports it,');
+      if (!byImport || !isTest(parentURL)) throw closed('node:test, outside an .mjs file of test/ that imports it,');
     }
     const found = next(specifier, context);
     if (apply(startsWith, found.url, ['node:']) && !isOpen(nameOf(found.url))) throw closed(found.url);
     return found;
+  },
+  load(url, context, next) {
+    if (!isTest(url)) return next(url, context);
+    const address = bare(url);
+    delete waiting[address];
+    return { format: 'module', source: texts[address], shortCircuit: true };
   },
 });
 // A CommonJS file reaches Module by module.constructor: it may load with it, and change nothing in how files load.
@@ -154,6 +191,8 @@ function countOf(event) {
   if (event.type !== 'test:summary' || event.data.file !== undefined || secret === '') return;
   const { counts, success } = event.data;
   // A test marked "todo" that fails is no failure in Node's own count. Here it is.
+  // A test file that was never loaded is one too.
+  for (const file in waiting) if (waiting[file]) red = true;
   const failed = counts.failed || (red || success !== true ? 1 : 0);
   const line = `\n${secret} ${counts.tests} ${counts.passed} ${failed} ${counts.cancelled}\n`;
   secret = '';

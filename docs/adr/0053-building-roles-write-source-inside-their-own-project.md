@@ -52,13 +52,17 @@ loose for a company that keeps several clients apart. A run is still the person'
       flag), `v8`, `vm`, `os`, `async_hooks`, the inspector, and any part Node adds later.
     - What is reachable without a load is closed by name: signals to other programs, reports, `fetch`, the pipe behind
       standard output.
-    - Only a file under `test/`, by `import`, may load `node:test`. The code it judges could otherwise skip or narrow it.
+    - Only an `.mjs` file under `test/`, by `import`, may load `node:test`. The code it judges could otherwise skip or
+      narrow it. Those files are read before any code of the project runs, and only that text runs under their names.
 
     **What is printed is never believed.** The preload counts the results itself and signs the count with a random
     secret of that run, which it reads from standard input and forgets before any file of the project loads. The count
-    comes on a pipe of its own. No signed count, no passed test, a failure (also one marked "todo") or an exit code
+    comes on a pipe of its own. No signed count, no passed test, a test file that was never loaded, a failure (also one marked "todo") or an exit code
     other than 0 is not a pass. `assert`, `node:test` and Node's streams are locked against change meanwhile, so a test
     cannot mock a method of Node's own streams or event emitters (its own classes it can).
+
+    Source that only imports a closed part (`node:http`, `node:os`) cannot be loaded by a test at all, so a project
+    keeps what it tests apart from what speaks to a server.
 
     **What remains:** the tests and the code they judge share one process, so this makes a false pass hard, not
     impossible. The code can still notice that it is being tested and behave, or change a built-in function that the
