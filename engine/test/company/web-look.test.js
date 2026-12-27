@@ -9,7 +9,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { lookAt, forTests: { take, flags, browserPath } } = require('../../src/company/web-look');
+const { lookAt, forTests: { take, flags, browserPath } } = require('../../not-shipped/web-look');
 
 const PUBLIC = '93.184.216.34';
 const skip = browserPath() ? false : 'Edge is not installed here';
