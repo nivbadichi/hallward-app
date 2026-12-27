@@ -116,4 +116,4 @@ function runProgram({ kind, args, cwd, limitMs = 60000, maxBytes = 4 * 1024 * 10
   });
 }
 
-module.exports = { runProgram };
+module.exports = { runProgram, findProgram };
