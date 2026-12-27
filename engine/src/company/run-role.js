@@ -16,7 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { startClaude, lookAnswers } = require('../body-claude');
+const { startClaude, lookAnswers, withoutSession } = require('../body-claude');
 const { denyRules, rulePath, touchesSignIn, claudePlaces } = require('../act-guard');
 const { resolveClaude } = require('../real-run');
 const { probeUsage } = require('../usage-probe');
@@ -216,7 +216,7 @@ function createRunRole({ claude = 'claude', env = process.env, limits = {}, work
 // `cwd` is a folder of the engine's own, never a project's.
 async function readUsage({ claude = 'claude', cwd, env = process.env, platform = process.platform }) {
   const found = resolveClaude(claude, cwd, env, platform);
-  return found.ok ? probeUsage({ bin: found.bin, cwd, env }) : null;
+  return found.ok ? probeUsage({ bin: found.bin, cwd, env: withoutSession(env) }) : null;
 }
 
 module.exports = { createRunRole, readUsage, resolveClaude };
