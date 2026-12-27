@@ -668,6 +668,8 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
 
   const requestChange = ({ project: id, text } = {}) => write(() => {
     openProjectOr(id);
+    // Nothing would act on it any more, so it is refused and not kept in silence.
+    if (passed(id, 'G4')) no('accepted', 'The result is already accepted. Open a new project for this change.');
     const { lastInsertRowid } = run('INSERT INTO changes (project_id, text, created) VALUES (?, ?, ?)', id, textOf(text, 'The change', { max: 8000 }), now());
     touch(id);
     return done(id, { ok: true, change: Number(lastInsertRowid) });
@@ -744,6 +746,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
       playback: said && { ...playbackView(said), asked: said.asked, answered: said.answered },
       spec,
       references: referencesOf(id),
+      messages: all("SELECT id, text, created FROM messages WHERE project_id = ? AND who = 'person' ORDER BY id DESC LIMIT 20", id).reverse().map((m) => ({ ...m })),
     };
   }
   const activeProjects = () => all("SELECT p.*, c.name AS client_name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.state = 'active' ORDER BY p.n")

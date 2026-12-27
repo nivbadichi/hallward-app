@@ -63,7 +63,8 @@ function answersOf(facts) {
 function decisionsOf(facts) {
   const said = (facts.gates ?? []).filter((g) => g.status === 'decided' && g.conditions).map((g) => ({ gate: g.gate, decision: g.decision, words: g.conditions }));
   const asked = (facts.answers ?? []).filter((a) => a.text).map((a) => ({ question: a.question, answer: a.text }));
-  return [...said, ...asked];
+  const wrote = (facts.messages ?? []).map((m) => ({ message: m.text }));
+  return [...said, ...asked, ...wrote];
 }
 
 function specWords(spec) {

@@ -217,7 +217,7 @@ changes only in a request of its own, after the list was shown to the owner.
 
 ## To undo
 
-The piece is this folder and one job, with their lines in `CHANGELOG.md` and `DESIGN.md` (0.4).
+The piece is this folder and one job, with their lines in `CHANGELOG.md`.
 Remove `app/shell/` and the `shell` job in `.github/workflows/ci.yml`; nothing else reads them. On a
 computer that built or ran it: the folder `app/shell/target` goes with the folder; the downloaded
 packages are in `%USERPROFILE%\.cargo\registry`; and the page viewer keeps the app's own data
