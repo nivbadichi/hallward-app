@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { checkAddress, connectChecked, lifetime, seamsOf } = require('./web-read');
+const { checkAddress, connectChecked, lifetime, seamsOf } = require('../src/company/web-read');
 
 const TIME = 45000;
 const BYTES = 40 * 1024 * 1024;

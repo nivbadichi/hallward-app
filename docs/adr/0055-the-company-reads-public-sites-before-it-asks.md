@@ -55,7 +55,7 @@ Tested with a real Edge against a local server: fetch, pictures, beacons, frames
 
 Before it may be turned on:
 
-- An independent review of `web-look.js`.
+- An independent review of `web-look.js`. Until then it lies in `engine/not-shipped/`, outside the product and its installer.
 - **Edge speaks for itself.** Even with every flag it calls services of its maker. Those seen are refused by name, but the list cannot be known to be whole, and whether a new profile would take on the Windows account is not known.
 - WebRTC towards other computers of the home network was not tried, only towards this one.
 - A real https site through the proxy was not tried.
