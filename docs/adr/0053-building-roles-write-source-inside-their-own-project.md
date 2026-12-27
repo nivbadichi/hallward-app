@@ -42,7 +42,8 @@ loose for a company that keeps several clients apart. A run is still the person'
    `company/programs.js`, with no shell, from an absolute path outside the project, with surroundings built from a
    short list. A test holds both files to this.
 9. **Git is the engine's.** Ten subcommands are possible and none speaks to another computer; hooks, the file monitor,
-   outside diff programs, signing and the person's own settings are off in every call. No remote is added.
+   outside diff programs, signing and the person's own settings are off in every call. No remote is added. A fault
+   rejects; a unit that does not fit main is an answer (`ok: false`) and leaves main as it was.
 10. **Tests are run by the engine** under Node's permission model: they read the unit's folder and nothing else, write
     nothing, and start no program, worker or addon. Node's network doors are closed by a file loaded first. No tests,
     only skipped tests, an early exit or a report that is not whole do not count as a pass.
