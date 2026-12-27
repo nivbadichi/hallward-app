@@ -11,6 +11,7 @@
 
 const MOST_VALUES = 60;
 const MOST_DECLARATIONS = 60000;
+const MOST_DEPTH = 50;
 const MOST_EACH = { colour: 12, type: 10, spacing: 6, layout: 6, breakpoint: 5, corner: 4, border: 3, shadow: 3, mode: 2, property: 8, state: 5, motion: 6, media: 4, direction: 2, access: 6 };
 
 const set = (words) => new Set(words.split(' '));
@@ -34,6 +35,7 @@ function afterString(css, start) {
 function declarationsOf(css, where) {
   const found = [];
   let rule = { selector: '', media: '', frames: false, parent: null };
+  let depth = 0;
   let written = ''; // what was read since the last ; { or }
   let from = 0;
   let i = 0;
@@ -67,6 +69,11 @@ function declarationsOf(css, where) {
       from = i;
     } else if (char === ';') { declare(take(i)); i += 1; from = i; } else if (char === '{') {
       const prelude = take(i).slice(0, 2000).toLowerCase();
+      depth += 1;
+      i += 1;
+      from = i;
+      // No real sheet goes this deep: what is inside is read as if it stood at the last level.
+      if (depth > MOST_DEPTH) continue;
       rule = {
         parent: rule,
         selector: prelude.startsWith('@') ? rule.selector : prelude,
@@ -75,11 +82,10 @@ function declarationsOf(css, where) {
         starts: prelude,
       };
       if (/^@(?:media|(?:-\w+-)?keyframes)/.test(prelude) && found.length < MOST_DECLARATIONS) found.push({ property: '@', value: prelude, rule, where });
-      i += 1;
-      from = i;
     } else if (char === '}') {
       declare(take(i));
-      rule = rule.parent || rule;
+      if (depth > 0) depth -= 1;
+      if (depth < MOST_DEPTH) rule = rule.parent || rule;
       i += 1;
       from = i;
     } else i += 1;
@@ -208,7 +214,12 @@ function readDesign(pages, sheets, { lang = 'he' } = {}) {
     if (!properties.has(property)) properties.set(property, new Set());
     if (properties.get(property).size < 4) properties.get(property).add(value);
   }
+  const resolved = new Map(); // the same words are written many times in one sheet
   const resolve = (value) => {
+    if (!resolved.has(value)) resolved.set(value, resolveOnce(value));
+    return resolved.get(value);
+  };
+  const resolveOnce = (value) => {
     let now = value;
     let from = 'code';
     for (let turn = 0; turn < 5 && /var\(/i.test(now); turn += 1) {

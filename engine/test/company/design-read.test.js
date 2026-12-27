@@ -3,6 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readDesign, declarationsOf } = require('../../src/company/design-read');
 
+// Time of this process, not of the clock on the wall: a busy computer must not decide the result.
+const spent = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+
 const page = (more) => ({ url: 'https://example.com/', title: 't', text: 'x', ok: true, lang: 'he', dir: 'rtl', traits: null, ...more });
 const sheet = (text, more) => ({ url: 'https://example.com/css/main.4f3a.css', page: 'https://example.com/', kind: 'linked', text, ok: true, reason: null, ...more });
 const design = (css, pages = [page()]) => readDesign(pages, [sheet(css)], { lang: 'en' });
@@ -72,6 +75,8 @@ test('broken style sheets are read as far as they go', () => {
   assert.deepEqual(one('a{b:";}";c:d}'), ['a|b|";}"', 'a|c|d']);
   assert.deepEqual(one('a{co/* ; */lor:red;/* never closed'), ['a|color|red']);
   assert.deepEqual(one('a{color:red;&:hover{color:blue}top:1px}'), ['a|color|red', '&:hover|color|blue', 'a|top|1px']);
+  const deep = 'a{'.repeat(80);
+  assert.deepEqual(one(`${deep}b:c${'}'.repeat(80)}d{e:f}`), ['a|b|c', 'd|e|f']);
   for (const nothing of [null, undefined, [], [null], [{}], [{ ok: false, text: 'a{color:red}' }]]) assert.deepEqual(readDesign(nothing, nothing).values, []);
 });
 
@@ -89,9 +94,9 @@ test('two million characters of anything are read quickly', () => {
   for (const piece of ['{', '}', 'a{', 'a{b:c}', '/*', '"', "'\n", '(', 'url(', 'url("', '\\', ':', ';', 'a:b;', '--a:var(--a);', 'a{color:light-dark((', '@media (min-width:1px){', 'a{color:rgb(', ' ', 'a{transition:', ',', 'h1 ', '-', '@media min-width']) {
     const css = piece.repeat(Math.ceil(2097152 / piece.length));
     for (const text of [css, `:root{--a:${css}`, `a{color:${css.slice(0, 990)}}`]) {
-      const start = performance.now();
+      const start = spent();
       design(text);
-      assert.ok(performance.now() - start < 4000, `${JSON.stringify(piece)} ${Math.round(performance.now() - start)}`);
+      assert.ok(spent() - start < 4000, `${JSON.stringify(piece)} ${Math.round(spent() - start)}`);
     }
   }
 });

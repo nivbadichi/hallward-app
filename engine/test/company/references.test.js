@@ -3,6 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom } = require('../../src/company/references');
 
+// Time of this process, not of the clock on the wall: a busy computer must not decide the result.
+const spent = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+
 const breakdown = { capabilities: 'חישוב מיידי', content: 'one page', structure: 'three parts', visual: 'not seen' };
 const point = (more) => ({ text: 'updates at once', decision: 'take', why: 'saves a step', ...more });
 
@@ -106,8 +109,8 @@ test('less than that, or only numbers, is not a copy', () => {
 
 test('a megabyte is compared quickly', () => {
   for (const text of ['word other '.repeat(95000), '<'.repeat(1048576), '<a '.repeat(350000), `${english} `.repeat(12000), "a'".repeat(520000), '&#'.repeat(520000)]) {
-    const start = performance.now();
+    const start = spent();
     copiedFrom(text, [...pages, { url: 'u', text: 'word other '.repeat(1800) }]);
-    assert.ok(performance.now() - start < 5000, text.slice(0, 20));
+    assert.ok(spent() - start < 5000, text.slice(0, 20));
   }
 });

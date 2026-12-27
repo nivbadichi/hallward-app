@@ -168,10 +168,11 @@ test('a redirect loop ends after five, and a follow-up page may not leave the si
 test('bodies that never end, drip, or open up without end', async (t) => {
   const html = { 'content-type': 'text/html' };
   const bomb = zlib.gzipSync(Buffer.alloc(200 * 1024 * 1024));
+  const other = zlib.brotliCompressSync(Buffer.alloc(200 * 1024 * 1024), { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 1 } });
   const cases = [
     ['too_big', (req, res) => { res.writeHead(200, html); const more = () => { while (!res.destroyed && res.write('a'.repeat(65536))); }; res.on('drain', more); more(); }],
     ['too_big', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'gzip' }).end(bomb)],
-    ['too_big', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'br' }).end(zlib.brotliCompressSync(Buffer.alloc(20 * 1024 * 1024)))],
+    ['too_big', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'br' }).end(other)],
     ['bad_encoding', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'gzip, gzip' }).end(bomb)],
     ['bad_encoding', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'gzip' }).end('not zipped')],
     ['bad_encoding', (req, res) => res.writeHead(200, { ...html, 'content-encoding': 'gzip' }).end(zlib.gzipSync('hello hello').subarray(0, 12))],
