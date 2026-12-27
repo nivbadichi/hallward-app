@@ -1,5 +1,8 @@
-// Where the team's files are, and the town the app opens in this piece: a copy of the engine's
-// sample town, for trying, with stand-in agents only.
+// Where the team's files are, and the company's folder: `<app data>\company`. The towns of the earlier
+// versions stay beside it in `<app data>\towns`, never written to.
+//
+// What follows is how a sample town is made. No start of the app makes one any more (ADR-0054): it is
+// kept for the app's own tests of the parts that still speak to a town.
 //
 // The copy lives in the app's own data folder on this computer:
 //
@@ -87,6 +90,19 @@ pub fn real_work_folder(base: &Path) -> io::Result<PathBuf> {
 /// Where the folder for real runs is, made or not.
 pub fn real_work_place(base: &Path) -> PathBuf {
     base.join(REAL_WORK)
+}
+
+/// The company's own folder (ADR-0054): its store, and every client's projects. Made here when it is not there.
+pub fn company_folder(base: &Path) -> io::Result<PathBuf> {
+    let folder = base.join("company");
+    fs::create_dir_all(&folder)?;
+    Ok(folder)
+}
+
+/// Where the towns of the earlier versions are, when there are any. Only named to the door, which has the engine
+/// copy them; nothing is ever made or written there by the app that opens the company.
+pub fn old_towns(base: &Path) -> PathBuf {
+    base.join(TOWNS)
 }
 
 /// The town folders under `base`, by number: (number, folder, whether it is whole: all three marks).
@@ -233,6 +249,21 @@ mod tests {
         // a folder with only part of the team is not it
         fs::remove_file(home.join("door/bin/door.js")).unwrap();
         assert_eq!(home_above(&program), None);
+    }
+
+    #[test]
+    fn the_companys_folder_is_made_beside_the_old_towns_which_are_left_as_they_are() {
+        let kept = scratch("company");
+        let base = kept.0.join("app-data");
+        let company = company_folder(&base).unwrap();
+        assert_eq!(company, base.join("company"));
+        assert!(company.is_dir());
+        assert!(!old_towns(&base).exists(), "a folder for towns was made");
+        fs::create_dir_all(old_towns(&base).join("sample-1")).unwrap();
+        fs::write(old_towns(&base).join("sample-1").join("ready"), "as it was").unwrap();
+        let before = snapshot(&old_towns(&base));
+        assert_eq!(company_folder(&base).unwrap(), company);
+        assert_eq!(snapshot(&old_towns(&base)), before);
     }
 
     #[test]
