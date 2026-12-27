@@ -68,6 +68,7 @@ jobs:
       - run: node scripts/gate-check.mjs --check secrets agents skills
       - run: node scripts/gate-check.mjs --check secrets .
       - run: node scripts/gate-check.mjs --check rtl docs/handbook docs/quick-start.he.md
+      - run: node scripts/build-company.mjs --check
 
   shell:
     name: App shell (Windows)
