@@ -541,7 +541,7 @@ test('a passage copied from an example goes back to the builder like a red test'
 
 test('without an example one search is made, with general words, and at most three results are read', async (t) => {
   const web = webOf();
-  const { e, v, steps } = await whole({ seams: { web }, script: { intake: [{ terms: ['tip calculator', 'call 050-1234567'] }] } });
+  const { e, v, steps } = await whole({ client: 'דנה כהן', seams: { web }, script: { intake: [{ terms: ['tip calculator', 'call 050-1234567', 'tips by דנה', 'cafe Herzl 12'] }] } });
   after(t, e);
   assert.equal(v.state, 'live', JSON.stringify([v.hold_reason, v.questions]));
   assert.equal(count(steps, 'search'), 1);
@@ -549,13 +549,25 @@ test('without an example one search is made, with general words, and at most thr
   assert.equal(web.read.length, 3);
   const call = e.runner.calls.find((c) => c.step === 'search');
   assert.equal(call.mode, 'search');
-  assert.ok(call.person.names.length);
+  assert.deepEqual(call.person.names, ['דנה כהן']);
   assert.match(call.brief, /tip calculator/);
-  assert.doesNotMatch(call.brief, /050|סועדים|אני צריך/, 'nothing the person said goes out');
+  assert.doesNotMatch(call.brief, /050|דנה|Herzl|סועדים|אני צריך/, 'nothing the person said goes out');
+});
+
+test('no search is made while the name of the client is not known, and the work goes on', async (t) => {
+  const web = webOf();
+  const e = setUp({ seams: { web }, script: { intake: [{ terms: ['tip calculator'] }] } });
+  after(t, e);
+  const v = await runOut({ ...e, until: (x) => x.waits_for === 'playback' });
+  await e.flow.stop();
+  assert.equal(v.waits_for, 'playback', JSON.stringify([v.hold_reason, v.questions]));
+  assert.equal(count(e.runner.steps(), 'search'), 0);
+  assert.equal(web.read.length, 0);
+  assert.deepEqual(e.company.facts(e.id).runs.filter((r) => r.step === 'search').map((r) => r.status), ['done']);
 });
 
 test('a search that fails is not made again', async (t) => {
-  const { e, v, steps } = await whole({ seams: { web: webOf() }, script: { intake: [{ terms: ['tip calculator'] }], search: [{ raw: { ok: false, why: 'no net' } }] } });
+  const { e, v, steps } = await whole({ client: 'דנה כהן', seams: { web: webOf() }, script: { intake: [{ terms: ['tip calculator'] }], search: [{ raw: { ok: false, why: 'no net' } }] } });
   after(t, e);
   assert.equal(v.state, 'live');
   assert.equal(count(steps, 'search'), 1);

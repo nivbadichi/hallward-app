@@ -67,6 +67,21 @@ test('a style sheet cannot carry a sentence out', () => {
   assert.deepEqual([...new Set(result.values.map((v) => v.where))].sort(), ['main.css', 'page', 'sheet-1.css']);
 });
 
+test('no word of a stranger leaves, wherever in a style sheet it stands', () => {
+  const places = [
+    'a{font-family:Zqxword}', 'a{font-family:"Zqxword",serif}', 'a{font:12px Zqxword}', 'a{font:700 12px/1 "Zqxword"}', ':root{--f:Zqxword}a{font-family:var(--f)}', '@font-face{font-family:zqxword}', 'a{font-family:var(--none, Zqxword)}',
+    ':root{--zqxword:#111}', ':root{--color-zqxword:#111}', ':root{--color:zqxword}', '.zqxword{color:red}', '#zqxword:hover{color:red}', '[data-zqxword]{color:red}', '@keyframes zqxword{to{opacity:1}}', 'a{animation:zqxword 1s}', 'a{animation:1s zqxword}',
+    'a{transition:zqxword 1s}', 'a{background:url(zqxword.png) red}', 'a{background:url("zqxword") red}', '@media zqxword{a{color:red}}', '@container zqxword (min-width:1px){a{color:red}}', '@layer zqxword{a{color:red}}', '@supports (zqxword:1){a{color:red}}',
+    'a{zqxword:1px}', 'a:hover{zqxword:1px}', '@keyframes x{to{zqxword:1}}', 'a{grid-template-columns:[zqxword] 1fr}', 'a{grid-template-columns:zqxword 1fr}', 'a{border:1px zqxword red}', 'a{box-shadow:0 0 zqxword}', 'a{border-radius:zqxword}', 'a{max-width:calc(1px + zqxword)}',
+    'a{color:rgb(zqxword)}', 'a{color:color(zqxword 1 1 1)}', 'a{color:light-dark(zqxword, red)}', 'a{color-scheme:zqxword}', 'a{padding:zqxword}', 'a{content:"zqxword";color:red}', 'a{display:zqxword}', 'h1{font-weight:zqxword;font-size:zqxword;line-height:zqxword}', '/* zqxword */a{color:red}',
+  ];
+  for (const lang of ['he', 'en']) {
+    for (const css of places) assert.doesNotMatch(JSON.stringify(readDesign([page({ lang: 'zqx' })], [sheet(css, { url: 'https://zqxword.example/zqxword.css?zqxword' })], { lang })), /zqxword/i, css);
+  }
+  has(design('a{font-family:Zqxword}'), 'type', 'typeface', 'other typeface'); has(design('a{font-family:heebo}'), 'type', 'typeface', 'Heebo');
+  assert.equal(design(':root{--color-primary:#111}').values.find((v) => v.kind === 'property').name, '--color-primary');
+});
+
 test('broken style sheets are read as far as they go', () => {
   const one = (css) => declarationsOf(css, 'w').filter((d) => d.property !== '@').map((d) => `${d.rule.selector}|${d.property}|${d.value}`);
   assert.deepEqual(one('a{color:red'), ['a|color|red']);

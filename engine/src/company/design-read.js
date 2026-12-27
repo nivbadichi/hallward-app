@@ -5,7 +5,7 @@
 //
 // Pure: nothing is opened, run or drawn. A style sheet is a stranger's text, so nothing of it is passed
 // on as it stands. A value leaves here only when every word in it is a word of CSS from the lists below,
-// a number, a colour, or the name of a typeface that is known or is one short word. Names of rules, of
+// a number, a colour, or the name of a typeface from a list of known ones. Names of rules, of
 // custom properties and of files are replaced by words of our own unless they are made of known words.
 // What is left cannot carry a sentence.
 
@@ -107,6 +107,8 @@ const EASING = 'ease ease-in ease-out ease-in-out linear step-start step-end ste
 const MOTION = set(`s ms e infinite alternate alternate-reverse normal reverse both forwards backwards none paused running ${EASING}`);
 const ANIMATED = set('all none opacity transform translate scale rotate color background background-color background-position background-size border border-color border-radius box-shadow text-shadow outline outline-color outline-offset width height max-width max-height min-height top right bottom left inset margin margin-top padding fill stroke stroke-dashoffset filter backdrop-filter clip-path visibility display font-size font-weight letter-spacing text-decoration text-decoration-color grid-template-rows grid-template-columns flex gap z-index offset-distance');
 const TYPEFACES = new Map(['Arial', 'Arial Hebrew', 'Helvetica', 'Helvetica Neue', 'Times New Roman', 'Times', 'Georgia', 'Garamond', 'EB Garamond', 'Courier New', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Segoe UI', 'San Francisco', 'SF Pro Display', 'SF Pro Text', 'SF Mono', 'Roboto', 'Roboto Mono', 'Roboto Slab', 'Roboto Condensed', 'Open Sans', 'Noto Sans', 'Noto Serif', 'Noto Sans Hebrew', 'Noto Serif Hebrew', 'Open Sans Hebrew', 'Source Sans Pro', 'Source Sans 3', 'Source Serif Pro', 'Source Serif 4', 'Source Code Pro', 'IBM Plex Sans', 'IBM Plex Sans Hebrew', 'IBM Plex Mono', 'IBM Plex Serif', 'Playfair Display', 'DM Sans', 'DM Serif Display', 'DM Mono', 'Work Sans', 'Fira Sans', 'Fira Code', 'PT Sans', 'PT Serif', 'Space Grotesk', 'Space Mono', 'Plus Jakarta Sans', 'Libre Franklin', 'Libre Baskerville', 'Nunito Sans', 'Public Sans', 'Instrument Sans', 'Instrument Serif', 'Cormorant Garamond', 'Frank Ruhl Libre', 'David Libre', 'Miriam Libre', 'Varela Round', 'Secular One', 'Suez One', 'Amatic SC', 'Font Awesome', 'JetBrains Mono', 'Geist Mono', 'Geist Sans', 'Be Vietnam Pro', 'Red Hat Display', 'Bebas Neue', 'Alegreya Sans', 'Crimson Pro', 'Crimson Text', 'Josefin Sans', 'Exo 2', 'Baloo 2'].map((name) => [name.toLowerCase(), name]));
+for (const name of ['Heebo', 'Assistant', 'Rubik', 'Alef', 'Arimo', 'Tinos', 'Cousine', 'Inter', 'Poppins', 'Montserrat', 'Lato', 'Oswald', 'Raleway', 'Nunito', 'Ubuntu', 'Merriweather', 'Lora', 'Mulish', 'Manrope', 'Outfit', 'Sora', 'Urbanist', 'Karla', 'Barlow', 'Cabin', 'Quicksand', 'Figtree', 'Lexend', 'Geist', 'Satoshi', 'Futura', 'Avenir', 'Gotham', 'Proxima Nova', 'Didot', 'Bodoni', 'Baskerville', 'Palatino', 'Cambria', 'Calibri', 'Consolas', 'Menlo', 'Monaco', 'Courier', 'Candara', 'Optima', 'David', 'Miriam', 'Narkisim', 'Gisha', 'Fredoka', 'Comfortaa', 'Bitter', 'Archivo', 'Epilogue', 'Fraunces', 'Newsreader', 'Spectral', 'Vollkorn', 'Cardo', 'Inconsolata', 'Anton', 'Pacifico', 'Lobster', 'Caveat', 'Impact']) TYPEFACES.set(name.toLowerCase(), name);
+const OTHER_TYPEFACE = 'other typeface';
 const GENERIC = set('serif sans-serif monospace cursive fantasy system-ui ui-sans-serif ui-serif ui-monospace ui-rounded -apple-system blinkmacsystemfont');
 const NAME_WORDS = set('color colour colors bg background fg foreground text body heading title link accent primary secondary tertiary brand base surface card border outline ring muted subtle strong soft light dark white black gray grey neutral blue red green yellow orange purple pink teal success warning danger error info hover active focus disabled button btn input nav header footer container content page section space spacing gap padding margin size font family weight line height width max min radius rounded shadow elevation duration ease easing transition animation speed z index xs sm md lg xl xxl small medium large default main on inverse overlay');
 const FILE_WORDS = set('main style styles app index theme global globals site base bundle vendor vendors screen layout components common core all reset normalize fonts font typography colors tokens variables utilities print home page landing custom bootstrap tailwind');
@@ -144,7 +146,8 @@ function typefaceOf(value) {
   const lower = first.toLowerCase();
   if (GENERIC.has(lower)) return lower.includes('apple') || lower.includes('blink') ? 'system-ui' : lower;
   if (TYPEFACES.has(lower)) return TYPEFACES.get(lower);
-  return /^[A-Za-z][a-z]{1,15}$/.test(first) && !CSS_WIDE.has(lower) ? first : null;
+  // A name that is not known may be a stranger's words, so it is only counted.
+  return first && !CSS_WIDE.has(lower) ? OTHER_TYPEFACE : null;
 }
 
 const CSS_WIDE = set('inherit initial unset revert revert-layer');
