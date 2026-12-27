@@ -5,14 +5,19 @@
 // the same result. So the program may be killed at any moment; the next start reads the records and
 // goes on, and what is lost is at most the one run that was at work.
 //
-//   createOrchestrator({ company, roles, processes, runRole, git, tests, readUsage, now, say, parallel })
+//   createOrchestrator({ company, roles, processes, runRole, git, tests, web, readUsage, now, say, parallel })
 //     -> { wake(), stop(), settled() }
+//
+// `web` ({ readSite }, web-read.js) reads the sites a client points at; without it none is read.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const machine = require('./machine');
 const { briefFor } = require('./briefs');
 const { readAnswer, words } = require('./shapes');
+const { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom } = require('./references');
+const { readDesign } = require('./design-read');
+const { skillsFor } = require('./roles');
 const { T, titleOfGate, journeyFor, stuckItem, reviewPage, progressPage } = require('./wording');
 
 const FIRST_VERSION = '1.0.0';
@@ -22,6 +27,7 @@ const LIMIT_WAIT_MS = 15 * 60 * 1000;
 const MOST_OUTPUT = 20000;
 const HALL = ['docs', 'hallward'];
 const NOT_PRODUCT = new Set(['.git', '.gitattributes', '.gitignore', 'docs', 'test']);
+const MOST_FOUND = 3;
 const DOC_OF = { prd: 'prd.md', closing: 'closure-report.md' };
 
 class Refused extends Error {}
@@ -67,7 +73,7 @@ const isSite = (project) => ['websites', 'web-apps'].includes(project.playbook);
 const plainAssumption = ({ id, text, scope_changing: scope }) => ({ id, text, scope_changing: scope });
 const testWord = (ran) => ({ ok: ran.ok === true && ran.passed > 0, passed: ran.passed, failed: ran.failed, output: String(ran.output ?? '').slice(-MOST_OUTPUT) });
 
-function createOrchestrator({ company: c, roles, processes, runRole, git, tests, readUsage = runRole.readUsage ?? (async () => null), now = Date.now, say = () => {}, parallel = 1 }) {
+function createOrchestrator({ company: c, roles, processes, runRole, git, tests, web = null, readUsage = runRole.readUsage ?? (async () => null), now = Date.now, say = () => {}, parallel = 1 }) {
   let stopped = false;
   let loop = null;
   let again = false;
@@ -101,7 +107,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     let docLockHash = null;
     try { docLockHash = processes.lockHash(JSON.parse(docs['process.lock.json'])); } catch { /* no lock yet, or a damaged one */ }
     const product = filesUnder(repo).filter((f) => !NOT_PRODUCT.has(f.split('/')[0]));
-    return { ...facts, lock, lockHash: lock ? processes.lockHash(lock) : null, docs, docLockHash, product: isSite(facts.project) ? product.includes('index.html') : product.length > 0 };
+    return { ...facts, lock, lockHash: lock ? processes.lockHash(lock) : null, docs, docLockHash, web: Boolean(web), product: isSite(facts.project) ? product.includes('index.html') : product.length > 0 };
   }
   const tell = (f, key, text) => write(() => c.say({ key: `${f.project.id}:${key}`, project: f.project.id, who: 'douglas', text }));
   const doc = (f, rel, text) => { if (f.docs[rel] !== text) { write(() => c.writeDoc(f.project.id, rel, text)); f.docs[rel] = text; } };
@@ -155,15 +161,66 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   const commit = async (dir, message) => did(await git.commitAll({ dir, message }), 'the work could not be committed');
   const commitMain = (f, message) => commit(c.paths(f.project.id).repo, message);
 
+  // ---- The sites given as examples
+  // Reads one site and keeps what was read. Returns the quoted text for the study, or null when nothing
+  // could be read; the reason is on the record then, and the work goes on without the site.
+  const inWords = (f, reason) => (reason ? String(reason[f.project.language === 'en' ? 'en' : 'he'] ?? reason.en ?? reason).slice(0, 1000) : null);
+  async function readExample(f, ref) {
+    const { id } = f.project;
+    const { url } = f.references.find((r) => r.id === ref);
+    let site;
+    let design = null;
+    write(() => c.saveReference(id, { id: ref, status: 'reading' }));
+    try {
+      site = await web.readSite(url);
+      const pages = site.pages.filter((p) => p.ok);
+      if (pages.length) design = readDesign(pages, site.sheets ?? [], { lang: f.project.language });
+    } catch (error) {
+      say(`${id}: a site could not be read: ${error.message}`);
+      site = { status: 'failed', reason: T(f, 'unread'), pages: [] };
+    }
+    const good = site.status !== 'failed' && site.pages.some((p) => p.ok);
+    write(() => c.saveReference(id, {
+      id: ref, status: good ? site.status : 'failed', reason: inWords(f, site.reason) ?? (good ? null : T(f, 'unread')),
+      pages: site.pages.map((p) => ({ url: p.url, title: p.title, ok: p.ok === true, reason: inWords(f, p.reason), text: p.ok ? p.text : null })),
+    }));
+    return good ? { design, quoted: quoteForResearch(site.pages.filter((p) => p.ok), design) } : null;
+  }
+  // What the engine knows of the client, so that none of it goes out with a search.
+  function personOf(f) {
+    const said = JSON.stringify([f.opening, f.project.request]);
+    return {
+      names: [f.project.client_name].filter(Boolean), links: (f.references ?? []).filter((r) => r.origin === 'client').map((r) => r.url),
+      emails: said.match(/[^\s"@<>]{1,64}@[^\s"@<>]{1,255}/g) ?? [], phones: said.match(/\+?\d[\d\s()-]{6,18}\d/g) ?? [],
+    };
+  }
+  const refsOf = (f) => new Set((f.references ?? []).filter((r) => r.breakdown).flatMap((r) => [r.id, ...(r.points ?? []).map((p) => `${r.id}/${p.id}`)]));
+  function mustExist(f, refs) {
+    const known = refsOf(f);
+    const wrong = [...new Set(refs)].filter((r) => !known.has(r));
+    if (wrong.length) throw new Refused(`these are not points of an example that was read: ${wrong.map((r) => String(r).slice(0, 40)).join(', ')}`);
+  }
+
   async function run(f, a, before) {
     const { id } = f.project;
     const { repo, evidence } = c.paths(id);
-    const step = f.lock ? f.lock.stages.flatMap((s) => s.steps).find((s) => s.id === a.step) : { id: a.step, role: a.role, mode: a.mode };
+    const step = f.lock?.stages.flatMap((s) => s.steps).find((s) => s.id === a.step) ?? { id: a.step, role: a.role, mode: a.mode };
     const role = roles.roles[a.role];
-    const how = role.modes[a.mode];
+    const how = role.modes[a.mode] ?? role.modes.none;
     const unit = a.unit ? f.units.find((u) => u.id === a.unit) : null;
     const dir = unit ? unitDir(f, unit) : repo;
     const work = { diff: null, tests: null };
+    let site = null;
+    if (a.step === 'research') {
+      site = await readExample(f, a.reference);
+      if (!site || stopped || c.facts(id).project.state !== 'active') return undefined;
+      work.quoted = site.quoted;
+    }
+    let person = null;
+    if (a.step === 'search') {
+      person = personOf(f);
+      work.terms = a.terms.filter((t) => searchTermsAllowed(t, person).ok).slice(0, 5);
+    }
     if (unit) {
       if (!fs.existsSync(path.join(dir, '.git'))) {
         write(() => c.setUnit(unit.id, { branch: branchOf(unit) }));
@@ -174,8 +231,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       }
       if (a.mode === 'review') {
         await commit(dir, `work: ${unit.title}`);
-        const { diff, truncated } = did(await git.diffOf({ dir }), 'the change could not be read');
-        work.diff = truncated ? `${diff}\n[The change is longer than this. Read the files themselves for the rest.]` : diff;
+        work.diff = await git.diffOf({ dir });
         work.tests = machine.lastDone(machine.normal(f), 'build', unit.id)?.result.tests ?? null;
       }
       write(() => c.setUnit(unit.id, { status: a.mode === 'review' ? 'review' : 'building', rounds: Math.max(unit.rounds, a.rounds ?? 0) }));
@@ -189,15 +245,22 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     try {
       out = await runRole({
         role: a.role, mode: a.step === 'tests' ? 'tests' : a.mode, cwd: dir, readable: unit ? [repo] : [], model: how.model, maxTurns: how.maxTurns, maxMinutes: how.maxMinutes,
-        signal: stopper.signal, runDir: c.runDir(runId),
-        brief: briefFor({ facts: f, step, lock: f.lock, role, docs: f.docs, unit, feedback: a.feedback, ...work }),
+        signal: stopper.signal, runDir: c.runDir(runId), ...(person ? { person } : {}),
+        brief: briefFor({ facts: f, step, lock: f.lock, role, skills: skillsFor(roles, a.role), docs: f.docs, unit, feedback: a.feedback, ...work }),
         definition: { description: `${role.title_en} of the company`, prompt: 'You carry out one task of one project. Your role, the task, the material and the shape of the answer are in the message you get. Follow that message only.' },
       });
     } finally { atWork.delete(id); }
 
     const reading = out.usage?.reading;
     const base = { session: out.session ?? null, model: how.model, usage: { ...(out.usage ?? {}), session_share_pct: shareOf(before.session, reading?.session) } };
-    const end = (rest) => write(() => c.finishRun(runId, { ...base, ...rest }));
+    const end = (rest) => {
+      if (rest.status === 'failed' && a.step === 'research') {
+        rest.error = `${a.reference}: ${rest.error}`;
+        // The second bad answer about a site ends it. The interview goes on without the site.
+        if (machine.triesOf(machine.normal(f), a.reference).length) write(() => c.saveReference(id, { id: a.reference, status: 'failed', reason: T(f, 'unstudied') }));
+      }
+      return write(() => c.finishRun(runId, { ...base, ...rest }));
+    };
     if (reading?.session || reading?.week) write(() => c.recordUsage(reading));
     if (out.limit) {
       pausedUntil = Math.max(out.limit.resetsAt ?? 0, now() + LIMIT_WAIT_MS);
@@ -211,7 +274,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     // What the answer changes is written first and the run is closed last. Cut in between, the run is
     // done again and writes the same places over.
     let result;
-    try { result = await effects(f, a, { unit, dir, value: answer.value, runId, work }); } catch (error) {
+    try { result = await effects(f, a, { unit, dir, value: answer.value, runId, work, site }); } catch (error) {
       if (!(error instanceof Refused)) throw error;
       return end({ status: 'failed', error: `The answer could not be used: ${error.message}` });
     }
@@ -219,7 +282,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   }
 
   // ---- What each step's answer becomes
-  async function effects(f, a, { unit, dir, value, runId, work }) {
+  async function effects(f, a, { unit, dir, value, runId, work, site }) {
     const { id } = f.project;
     const put = (rel, text) => doc(f, rel, text.endsWith('\n') ? text : `${text}\n`);
     const spec = (patch) => write(() => c.updateSpec(id, patch));
@@ -237,14 +300,41 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         put('intake.md', [`# ${value.title}`, value.summary, value.reason, value.risk_flags.map((r) => `- ${r}`).join('\n')].filter(Boolean).join('\n\n'));
         return value;
       }
+      case 'research': {
+        const record = cleanRecord(value);
+        if (!record.ok) throw new Refused(record.why);
+        // The values are the engine's own reading of the code; the role gives only the words about them.
+        const design = record.design && { summary: record.design.summary, values: site.design?.values ?? [], shots: [] };
+        write(() => c.saveReference(id, { id: a.reference, breakdown: record.breakdown, points: record.points, design, look_seen: false, look_from: design ? 'code' : null }));
+        return { reference: a.reference, points: record.points.length };
+      }
+      case 'search': {
+        const saved = () => c.facts(id).references;
+        for (const url of value.addresses) {
+          if (saved().filter((r) => r.origin === 'search').length >= MOST_FOUND) break;
+          // An address the store does not accept is only passed over.
+          if (!saved().some((r) => r.url === url)) { own += 1; try { c.saveReference(id, { url, origin: 'search', status: 'queued' }); } finally { own -= 1; } }
+        }
+        return { found: saved().filter((r) => r.origin === 'search').length };
+      }
       case 'interview': return interviewed(f, value, spec);
       case 'prd': {
+        mustExist(f, value.requirements.flatMap((r) => r.refs ?? []));
         const others = f.spec.assumptions.filter((x) => !value.assumptions.some((n) => n.id === x.id));
         spec({
-          requirements: value.requirements.map(({ id: rid, text, priority, accept }) => ({ id: rid, text, priority, accept })), in_scope: value.in_scope, out_of_scope: value.out_of_scope,
+          requirements: value.requirements.map(({ id: rid, text, priority, accept, refs }) => ({ id: rid, text, priority, accept, ...(refs ? { refs } : {}) })), in_scope: value.in_scope, out_of_scope: value.out_of_scope,
           open_questions: value.open_questions, assumptions: [...others, ...value.assumptions].map(plainAssumption),
         });
         break;
+      }
+      case 'design': {
+        const refs = value.refs ?? [];
+        if (!Array.isArray(refs) || !refs.every((r) => typeof r?.decision === 'string' && typeof r.point === 'string')) throw new Refused('"refs" must be a list of { "decision", "point" }');
+        mustExist(f, refs.map((r) => r.point));
+        const used = (f.references ?? []).some((r) => r.breakdown && (r.points ?? []).some((p) => p.decision !== 'drop'));
+        if (used && !refs.length) throw new Refused('"refs" must say which decision came from which point of the examples');
+        put('design.md', [value.doc, ...(refs.length ? [`## ${T(f, 'from')}\n\n${refs.map((r) => `- ${r.decision} (${r.point})`).join('\n')}`] : [])].join('\n\n'));
+        return value;
       }
       case 'estimate': put('estimate.md', value.doc); put('plan.md', value.plan); return value;
       case 'architecture': {
@@ -266,6 +356,13 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         const { kept } = machine.lastDone(machine.normal(f), 'tests', unit.id).result;
         const touched = putBack(path.join(dir, 'test'), kept);
         const ran = testWord(await tests.runTests({ cwd: dir, evidenceFile: path.join(c.paths(id).evidence, `${runId}.txt`) }));
+        // The words of another site do not go into the product. The builder is told where, like a red test.
+        const pages = c.pagesOf(id);
+        const copied = pages.length ? filesUnder(dir).filter((x) => !NOT_PRODUCT.has(x.split('/')[0])).flatMap((x) => copiedFrom(fs.readFileSync(path.join(dir, x), 'utf8'), pages).map((hit) => ({ ...hit, file: x }))) : [];
+        if (copied.length) {
+          ran.ok = false;
+          ran.output = `These passages stand word for word on a site that was only an example. Write them anew in your own words:\n${copied.slice(0, 10).map((h) => `- ${h.file}: "${h.words.slice(0, 120)}"`).join('\n')}\n${ran.output}`;
+        }
         if (touched.length) ran.output = `The tests were changed and have been put back: ${touched.join(', ')}. Mend the product, not the tests.\n${ran.output}`;
         write(() => c.setUnit(unit.id, { tests: { ok: ran.ok, passed: ran.passed, failed: ran.failed }, reviews: [] }));
         put(`handoffs/${unit.id}.md`, `# ${unit.title}\n\n${value.summary}\n\n${value.handoff}`);
@@ -388,7 +485,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       const merged = did(await git.mergeUnit({ repo, branch: branchOf(unit), message: `merge: ${unit.title}` }), 'the unit could not be joined');
       write(() => c.setUnit(unit.id, { status: 'passed', commit: merged.commit }));
       // A folder that will not go is taken away at the release; the work itself is already on main.
-      await git.removeWorktree({ repo, dir });
+      try { await git.removeWorktree({ repo, dir }); } catch (error) { say(`${f.project.id}: ${error.message}`); }
     },
     async release(f) {
       const { id } = f.project;

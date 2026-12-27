@@ -108,13 +108,14 @@ const SHAPES = {
   intake: {
     example: {
       title: 'short name', size: 'XS', playbook: 'websites', kind: 'website', summary: 'the need in one sentence',
-      risk_flags: ['personal data'], known: { purpose: 'only what the person already said' }, qualified: true, reason: 'why the company takes it or not',
+      risk_flags: ['personal data'], known: { purpose: 'only what the person already said' }, terms: ['two or three general words'], qualified: true, reason: 'why the company takes it or not',
     },
     check(v) {
       text(v.title, 'title');
       need(SIZES.includes(v.size), `"size" must be one of ${SIZES.join(', ')}`);
       for (const key of ['playbook', 'kind', 'summary', 'reason']) text(v[key], key);
       texts(v.risk_flags, 'risk_flags');
+      if (v.terms !== undefined) texts(v.terms, 'terms');
       need(isObject(v.known) && Object.values(v.known).every((t) => typeof t === 'string'), '"known" must be an object of field id to text');
       need(typeof v.qualified === 'boolean', '"qualified" must be true or false');
       return v;
@@ -152,6 +153,18 @@ const SHAPES = {
     },
   },
   discovery: doc,
+  research: {
+    example: {
+      breakdown: { capabilities: 'what it does', content: 'what it says and shows', structure: 'how it is built and moved through', visual: 'how it looks' },
+      design: { summary: 'the character of the design in two sentences' }, points: [{ text: 'one thing in it', decision: 'take', why: 'the reason, for this client' }],
+    },
+    // The full check is cleanRecord in references.js.
+    check(v) { need(isObject(v.breakdown) && Array.isArray(v.points), 'the answer needs "breakdown" and "points"'); return v; },
+  },
+  search: {
+    example: { addresses: ['https://example.com/'] },
+    check(v) { texts(v.addresses, 'addresses'); return v; },
+  },
   prd: {
     example: {
       requirements: [{ id: 'R1', text: 'what the product does', priority: 'must', accept: ['what can be checked'] }], in_scope: ['what is included'],
@@ -162,6 +175,7 @@ const SHAPES = {
       for (const r of v.requirements) {
         need(isObject(r) && isText(r.id) && isText(r.text) && ['must', 'should', 'could'].includes(r.priority), 'every requirement needs "id", "text" and a "priority" of must, should or could');
         texts(r.accept, 'requirements.accept', { min: 1 });
+        if (r.refs !== undefined) texts(r.refs, 'requirements.refs');
       }
       unique(v.requirements, 'requirements');
       need(v.requirements.some((r) => r.priority === 'must'), 'at least one requirement must be a must');
