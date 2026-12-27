@@ -23,7 +23,8 @@ clients/<client-id>/<project-id>/
   units/<unit-id>/               a git worktree, one per build unit
   evidence/                      engine-written test output
 runs/<run-id>/                   the look's file of stopped acts, the brief, the raw answer
-backups/                         copies made before a migration
+backups/                         company-<time>.db: the store, copied at each start before a migration, the last five (store-backup.js says how to go back);
+                                 town-<time>/: the old towns, copied once the app is open (migrate-town.js)
 ```
 
 ## 3. Store (SQLite, numbered migrations, `engine/src/company/store.js`)
