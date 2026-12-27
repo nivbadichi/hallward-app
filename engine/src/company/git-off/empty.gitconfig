@@ -1,0 +1,1 @@
+# Empty on purpose: the settings file git is given instead of the person's own (programs.js). This line keeps a packer from dropping the file.
