@@ -425,7 +425,8 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   async function drive(id) {
     while (!stopped) {
       const f = look(id);
-      if (f.project.state !== 'active') return null;
+      // A gate of the company itself is open for a moment, and the project waits; the engine answers it.
+      if (!['active', 'waiting'].includes(f.project.state)) return null;
       let action = machine.next(f);
       let use = { paused: false };
       try {
@@ -458,7 +459,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         if (open) write(() => c.finishRun(open.id, { status: 'failed', error: error.message }));
         if (count >= MOST_ERRORS) {
           errors.delete(id);
-          if (c.facts(id).project.state === 'active') write(() => c.hold({ project: id, reason: T(f, 'broken') }));
+          if (['active', 'waiting'].includes(c.facts(id).project.state)) write(() => c.hold({ project: id, reason: T(f, 'broken') }));
           return null;
         }
       }
@@ -469,7 +470,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   async function rounds() {
     while (again && !stopped) {
       again = false;
-      const waiting = c.activeProjects().map((p) => p.id);
+      const waiting = [...c.activeProjects(), ...c.home().projects.filter((p) => p.state === 'waiting' && p.waits_for === 'gate')].map((p) => p.id);
       let next = null;
       const worker = async () => {
         while (waiting.length && !stopped) {
