@@ -28,8 +28,8 @@
     const read = (what) => T.core.invoke('company_read', { what }).then((a) => answer(a[0], a[1]));
     const sent = (a) => (Array.isArray(a) ? answer(a[0], a[1]) : { ok: true, status: 200, json: a && typeof a === 'object' ? a : null, text: '' });
     return {
-      kind: 'core', now: () => Date.now(),
-      home: () => read(paths.home()), project: (id) => read(paths.project(id)), doc: (id, p) => read(paths.doc(id, p)),
+      kind: 'core', now: () => Date.now(),   // what is read goes by the core's own closed names, not the door's addresses
+      home: () => read('home'), project: (id) => read(`project:${id}`), doc: (id, p) => read(`doc:${id}:${p}`),
       send: (what, body) => T.core.invoke('company_send', { what, body }).then(sent),
       gate: (g) => T.core.invoke('gate_decide', { gate: g.gate, decision: g.decision, text: g.text || '' }).then(sent),
       openResult: (project) => T.core.invoke('open_result', { project }).then(sent),

@@ -23,7 +23,7 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
     try { backup = backUpOldTowns({ townsDir, base, now }); } catch (error) { say(`The old towns were not copied: ${error.message}.`); }
   }
   const company = openCompany({ base, now, company: roles });
-  company.setEngineInfo({ real: true, process_version: roles.process.version, old_town: { found: Boolean(townsDir && fs.existsSync(townsDir)), backup: backup && backup.ok ? { at: backup.at, files: backup.files } : null } });
+  company.setEngineInfo({ real: true, version: require('../../package.json').version, process_version: roles.process.version, old_town: { found: Boolean(townsDir && fs.existsSync(townsDir)), backup: backup && backup.ok ? { at: backup.at, files: backup.files } : null } });
   // Asked for only here, so a program that never opens a company never loads the start of Claude.
   const { createRunRole } = require('./run-role');
   const runRole = seams.runRole || createRunRole({ claude, work: path.join(base, 'runs') });
