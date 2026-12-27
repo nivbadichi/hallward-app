@@ -342,11 +342,46 @@
         }
       ],
       "look_seen": false,
+      "look_from": "code",
+      "design": {
+        "summary": "עיצוב שקט, עם צבע אחד שמוביל לפעולה",
+        "values": [
+          {
+            "kind": "colour",
+            "name": "הדגשה",
+            "value": "#1457d9",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "type",
+            "name": "כותרת ראשית",
+            "value": "48px / 1.1 / 700",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "motion",
+            "name": "כניסת תוצאה",
+            "value": "200ms ease-out",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "layout",
+            "name": "רוחב תוכן",
+            "value": "960px",
+            "from": "inferred",
+            "where": "main.css"
+          }
+        ],
+        "shots": []
+      },
       "breakdown": {
         "capabilities": "חישוב מיידי בזמן הקלדה",
         "content": "עמוד אחד, מעט טקסט",
         "structure": "סכום, אחוז, תוצאה",
-        "visual": "לא נראה, נקרא רק הטקסט"
+        "visual": "רקע בהיר, צבע הדגשה אחד, כותרות גדולות ומעט תנועה"
       },
       "points": [
         {
@@ -374,6 +409,8 @@
       "read_at": "2026-12-27T08:05:00.000Z",
       "pages": [],
       "look_seen": false,
+      "look_from": null,
+      "design": null,
       "breakdown": null,
       "points": []
     }
