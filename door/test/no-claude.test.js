@@ -25,7 +25,8 @@ function requiresIn(source) {
 
 // What the door may require, and nothing else.
 const NODE_MODULES = ['node:crypto', 'node:fs', 'node:http', 'node:path'];
-const ENGINE_FILES = ['awake', 'checker', 'data-folder', 'events', 'guard', 'jobs', 'limits', 'operations', 'questions', 'real-run', 'record', 'runs', 'stand-in', 'starter-pack', 'town', 'transaction', 'usage', 'usage-log', 'worker'];
+// `company` is loaded only by a door opened for the company (docs/adr/0054), never by a town's door.
+const ENGINE_FILES = ['awake', 'checker', 'company', 'data-folder', 'events', 'guard', 'jobs', 'limits', 'operations', 'questions', 'real-run', 'record', 'runs', 'stand-in', 'starter-pack', 'town', 'transaction', 'usage', 'usage-log', 'worker'];
 // real-run.js is the one engine file the door reaches for to make a real run, and only in the
 // setting of the person's own computer (docs/adr/0040). It names the program that starts Claude
 // in a require made at the moment a real run is first needed, so the door's own files never name

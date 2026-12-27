@@ -225,8 +225,9 @@ function staysInReally(cwd, full) {
 
 // Whether a write to `target` stays in the run's own folder and is a plain document in nothing that holds
 // settings, hooks or instructions. (Named isInside for the tests that were written first.) With { folder: true }
-// the last name is a folder to make, and needs no ending.
-function isInside(cwd, target, { folder = false } = {}) {
+// the last name is a folder to make, and needs no ending. With { endings } (a pattern) those are the endings a
+// file may have, in place of the two ending lists here; every check of a name stays (docs/adr/0053).
+function isInside(cwd, target, { folder = false, endings = null } = {}) {
   if (typeof target !== 'string' || !target || /[\0*?$~%"']/.test(target)) return false;
   if (!path.isAbsolute(cwd)) return false;
   // A .. is never read flat: after a link the system goes to the link's parent, while path.resolve would drop both.
@@ -248,10 +249,10 @@ function isInside(cwd, target, { folder = false } = {}) {
     if (DEVICE_NAME.test(name.split('.')[0].replace(/[. ]+$/, ''))) return false;
     if (parts.length === 1 && GIT_TOP_NAMES.has(name)) return false;
     if (i === parts.length - 1 && !folder) {
-      if (!PLAIN_END.test(name)) return false;
+      if (!(endings || PLAIN_END).test(name)) return false;
       if (SETTINGS_NAMES.has(name)) return false;
       // The older, narrower nets stay under the allow-list: nothing that can be run, nothing named like a command.
-      if (RUNNABLE_END.test(name)) return false;
+      if (endings === null && RUNNABLE_END.test(name)) return false;
       if (!name.includes('.') && COMMAND_NAMES.has(name)) return false;
     }
   }
@@ -761,4 +762,4 @@ function denyRules({ configDir } = {}) {
   return rules;
 }
 
-module.exports = { claudePlaces, staysInReally, judgeAct, describeAct, actText, denyRules, isInside, readLine, verdictOf, CATEGORIES, RANK };
+module.exports = { DEVICE_NAME, NETWORK, SIGN_IN_WHY, really, touchesSignIn, noLinksOnTheWay, rulePath, claudePlaces, staysInReally, judgeAct, describeAct, actText, denyRules, isInside, readLine, verdictOf, CATEGORIES, RANK };

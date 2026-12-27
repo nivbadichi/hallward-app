@@ -1,17 +1,16 @@
 # The app's window
 
-A small native shell (Tauri 2) that opens the approved page in a window of its own, on Windows.
-The direction is [ADR-0039](../../docs/adr/0039-the-app-on-the-persons-own-computer.md); this is its
-first built pieces: the window, the team behind it, and the owner's yes. When the app opens, its core starts the door and
-the engine on a sample town with stand-in agents, and the page shows that town. With Claude installed and
-signed in to a plan, each sentence given to Douglas is a real run on that plan, within one dollar a run and the
-daily limit; otherwise the agents are stand-ins and nothing is spent.
+A small native shell (Tauri 2) that opens the company page in a window of its own, on Windows. The direction is
+[ADR-0039](../../docs/adr/0039-the-app-on-the-persons-own-computer.md); what the window opens is
+[ADR-0054](../../docs/adr/0054-the-window-opens-the-company.md). When the app opens, its core starts the door and the
+engine for the company, and the page shows its projects. The work is done on the person's own Claude plan, by the
+Claude program he signed in to himself. Without a sign-in the window still opens and what was made can be read.
 
 ## What the page may do
 
 Nothing outside itself.
 
-- It is read from the program's own files (`app/design/first-page.html`, made from `arena.src.html` by `node app/design/build-arena.mjs` and copied in at build time; the built page is not stored in git).
+- It is read from the program's own files (`app/company/company.html`, made by `node app/company/build.mjs` and copied in at build time; the built page is not stored in git).
 - It may load nothing from another address: the page policy in `tauri.conf.json` starts from
   "nothing" and allows only the page's own scripts, styles, pictures and models.
   The same policy refuses every frame.
@@ -20,7 +19,7 @@ Nothing outside itself.
 - It may open no second window: no handler for new windows is set, and the window library refuses
   them without one. Setting one would open that way.
 - It may save no file to the computer: every download is refused.
-- It may ask the core for six things about the town and two about the key, and no other (below). No other operation of the core, and no
+- It may ask the core for six things and no other (below). No other operation of the core, and no
   built-in operation of Tauri but hearing events, is granted. The list is closed in `build.rs`; what
   the page is granted is named in `tauri.conf.json`, in the one capability `the-page`. A
   `capabilities` folder would grant more without being seen there, so `build.rs` stops a build
@@ -40,39 +39,39 @@ without waiting for the page viewer to be taken down.
 
 | Operation | What it does |
 |---|---|
-| `town_read` | One of the door's reads, by name: `town`, `agents`, `jobs`, `runs`, `questions`, `change-log`, `money`, `starter`. Any other name is refused in the core and nothing is sent |
-| `say_to_lead` | The owner's sentence for the lead, with the page's own key for it |
+| `company_read(what)` | `home`, `project:<id>` or `doc:<id>:<path>`. The id and the path are checked here and the path is percent-encoded; anything else is refused and nothing is sent |
+| `company_send(what, body)` | One of `open`, `round`, `change-answer`, `playback`, `say`, `answers`, `change`, `add-link`, `correct-reference`, `hold`, `resume`, `settings`, with a JSON object: `open` up to 8 MB, the others 32 KB |
+| `gate_decide(gate, decision, text)` | The person's answer at a gate, signed by the core (below) |
+| `open_result(project)` | Asks the door for the result's address, checks that it is a plain one on this computer and not the door's, and opens it in the person's own browser. The page is told only that it opened |
 | `line_open` | Opens the door's line of changes. What it carries arrives as `town-line` events: `open`, `changed`, `down`, `refused` |
+| `plan_status` | Whether the person's Claude program shows him signed in to a plan, and when that ends |
 
-| `guarded_yes` | The owner's yes to one question that waits for it, by the question's number. Nothing more is asked of the person (below) |
-| `say_no` | The owner's no to one such question, by its number |
-| `set_day_budget` | The town's daily limit, whole dollars from 1 to 20, as the door's `POST /day-budget` takes it. Outside 1 to 20 it is refused in the core and nothing is sent; the answer is the door's own status and words |
-| `set_run_budget` | The most one run may cost, dollars from 0.5 to 20 in steps of half a dollar, as the door's `POST /run-budget` takes it. Outside that, or off a half step, it is refused in the core and nothing is sent |
-| `key_state` | Whether the person's key is kept, and the day: `[kept, day or null]`. Never the key |
-| `key_open` | Opens the small key window, or brings it forward |
+Each but the last two answers with the door's own status and the door's own answer as text. The page reaches these through
+`window.__TAURI__`, which the app puts in the page itself; nothing is loaded for it. The list is written in `build.rs`,
+`src/main.rs` and `tauri.conf.json`, and a test holds the three to be the same.
 
-(`key_keep`, `key_remove` and `key_close` are the small key window's own, and the town page is refused
-them: see "The person's key". The list in `build.rs` has eleven names.)
+## The folders
 
-Each answers with the door's own status and the door's own answer as text. The page reaches these through `window.__TAURI__`, which the app puts in the page
-itself; nothing is loaded for it.
+    %LOCALAPPDATA%\app.hallward.desktop\company\   the company: its store and every client's projects
+    %LOCALAPPDATA%\app.hallward.desktop\towns\     towns of earlier versions, when there are any
 
-## The town the app makes
+No town is made any more. The old ones are named to the engine, which copies them; the app never writes there.
 
-At its first start the app makes a copy of the engine's sample town in its own data folder (`towns\sample-<number>`),
-and never deletes or rewrites one. The copy is given its money so that the owner's daily limit can be set to any
-whole dollar from 1 to 20: the town's ceiling is 3 (the owner's ruling), the two districts that have agents with money
-(town-hall and people) get half a dollar each, and the agent in each (Douglas, Pippa) gets that whole half. The engine's
-check holds the districts' shares to no more than the ceiling, so the two halves (1 in all) are accepted under every
-ceiling from 1 up; an empty share would leave a job waiting for money for ever, so none is left empty. A town made by an
-earlier build (a ceiling of 20 and shares of 4 and 2) is left aside as it is: a town made the new way carries a last mark
-(`fits-any-limit`), the app opens the newest town with all three marks (`ready`, `ready-for-a-yes`, `fits-any-limit`),
-and when none has, it makes the next numbered town and opens that. The app never tops up, rewrites or deletes a town
-folder that is already there; removing the old one is the owner's own act.
+## A test build
+
+A debug build only, and never without a throwaway folder:
+
+- `HALLWARD_TEST_BASE`, an absolute path, replaces the app's data folder for the team and for the page viewer. The
+  window's title says TEST, and it runs beside the installed app without being taken for it. A path that is not
+  absolute stops the start; the real folder is never used instead.
+- `HALLWARD_TEST_SEAT=1`, only together with it, lets the door also take an unsigned answer at a gate, recorded as a
+  test's. An answer pressed in the window is signed there too, and is recorded as a person's.
+
+A release build looks at neither.
 
 ## The team behind the window
 
-- **Started by the core** (`src/team.rs`): `node door/bin/door.js <town> --data <folder> --token-from-stdin`,
+- **Started by the core** (`src/team.rs`): `node door/bin/door.js --company <folder> --towns <folder> --claude claude --plan --token-from-stdin`,
   with the Node the installed app carries (`node\node.exe`), or else the one on the computer (24 or
   newer). The engine runs inside the door. The app finds `door/` and `engine/` in the nearest folder
   above its own file, which is its own folder once installed (see "The install file").
@@ -93,32 +92,30 @@ folder that is already there; removing the old one is the owner's own act.
   its own "out of reach" banner. When the door ends while the app is open, the page says the team
   stopped; the app is closed and opened again to start it.
 
-## The owner's yes
+## The answer at a gate
 
-A job that lets an agent send, publish, delete or spend waits for the owner's yes. In the app that yes
-is given in the talk with Douglas by a click on Yes. Nothing more is asked of the person inside the
-app (the owner's ruling of 2026-12-08; ADR-0039, decision 4).
+A gate waits for a person: go, go with a change, back, hold or stop. A press in the app is the answer, and nothing more
+is asked of him (the owner's ruling of 2026-12-08; ADR-0039, decision 4; ADR-0054, decision 3).
 
-- **What the page does:** hands the core the question's number. It never holds a slip or a signature,
-  and no operation hands either out.
-- **What the core does** (`src/team.rs`, `guarded_yes`), in this order: asks the door for a slip for
-  that question; reads it, and refuses a slip that is not exactly a yes to that question
-  (`src/speak.rs`, `read_slip`); hands the public half of the app's own key to the door on its
-  standard input and waits for the door's word that it took it; signs the slip; sends the slip and
-  the signature to the door. One yes at a time.
+- **What the page does:** hands the core the gate's number, the decision and the words. It never holds a slip or a signature.
+- **What the core does** (`src/team.rs`, `gate_decide`), in this order: asks the door for a slip; reads it, and refuses one
+  that is not exactly for this gate, this decision and these words (`src/company.rs`, `is_the_slip`); hands the public half
+  of the app's own key to the door and waits for its word that it took it; signs; sends. One answer at a time.
 - **The key** (`src/key.rs`): one RSA key of 2048 bits, made new each time the app runs, in Windows's
   ordinary software key store, with no name. It is never written to disk and is gone when the app
   ends. It signs only. Made with plain calls to Windows's own key store; no package was added for it.
-- **What this gives:** the door records a yes only with a one-use slip signed by the key the app's
-  core handed it. The door's token alone gives no yes.
-- **What this does not give:** proof that a person pressed Yes. Whatever can press Yes in the app's
-  window gives the yes. That is the owner's choice for his own computer.
-- **A no** needs no slip.
+- **What this gives:** the door records an answer only with a one-use slip signed by the key the app's
+  core handed it. The door's token alone gives none.
+- **What this does not give:** proof that a person pressed. Whatever can press in the app's
+  window gives the answer. That is the owner's choice for his own computer.
 
-The owner's yes leaves nothing on the computer: there is no key of its own to remove. (The person's own
+The answer leaves nothing on the computer: there is no key of its own to remove. (The person's own
 paid key is a different thing: see "The person's key".)
 
-## The person's key
+## The person's key (not reached by the window any more)
+
+Since ADR-0054 the page is not granted the key's operations and the key window is not opened or carried. The code below stays, held by
+its tests; what it says of a window and a town describes the versions before.
 
 The person's own paid key is typed once into a small window of the core and kept in Windows's own
 safe (Credential Manager), nowhere else. [ADR-0039](../../docs/adr/0039-the-app-on-the-persons-own-computer.md)
@@ -193,24 +190,6 @@ decision 5; the choices in [ADR-0041](../../docs/adr/0041-the-key-in-the-windows
   missing. The unit test `keep_itself_writes_no_file_with_the_key` covers only the core's own code.
 - **To remove a key by hand:** the "Remove key" button, or `cmdkey /delete:HallWard/the-persons-key`.
 
-## The sample town
-
-The town the app opens in this piece is a copy of `engine/sample-town`, opened and given money by the
-engine's own commands as `scripts/open-town-here.sh` does, so the lead's job is done by the stand-in. It
-lives in the app's own data folder (`src/place.rs`):
-
-    %LOCALAPPDATA%\app.hallward.desktop\towns\sample-<number>\  town\  data\  agent-files\  ready  ready-for-a-yes  fits-any-limit
-
-The stand-in lead hands a job that needs a yes to Pippa when the owner's sentence says "send", "post"
-or "publish". For that job to ask and not wait for money, the town gives Pippa and her district a
-little money too (`ready-for-a-yes` marks it). A town made before that, or before the daily limit,
-lacks a mark and is left aside as it is, never topped up (see "The town the app makes").
-
-It is made at the first start and used at every start after. **The app never deletes it or anything in
-it.** A making that was cut short is left where it is and a new town is made beside it under the next
-number. A folder that cannot be read ends the making with an error and nothing is written into a
-town that is there. Removing a town is the owner's own act.
-
 ## Build and run (Windows)
 
 Needs Rust and Microsoft's C++ Build Tools. From this folder:
@@ -220,7 +199,7 @@ Needs Rust and Microsoft's C++ Build Tools. From this folder:
     target\release\hallward.exe
 
 `--locked` makes the build fail if it would use a package or a version that is not in `Cargo.lock`.
-The page is copied into the program when it is built: after a change to `app/design`, build again.
+The page is copied into the program when it is built: after a change to `app/company`, build again.
 
 One test starts the real door and engine and is left out unless asked for by name
 (`cargo test --locked -- --ignored`). It runs on GitHub's Windows machine on every request, never by
@@ -238,12 +217,12 @@ changes only in a request of its own, after the list was shown to the owner.
 
 ## To undo
 
-The piece is this folder and one job, with their lines in `CHANGELOG.md` and `DESIGN.md` (0.4).
+The piece is this folder and one job, with their lines in `CHANGELOG.md`.
 Remove `app/shell/` and the `shell` job in `.github/workflows/ci.yml`; nothing else reads them. On a
 computer that built or ran it: the folder `app/shell/target` goes with the folder; the downloaded
 packages are in `%USERPROFILE%\.cargo\registry`; and the page viewer keeps the app's own data
-(with what the page saved) in `%LOCALAPPDATA%\app.hallward.desktop`, where the sample towns are too
-(`towns\`). Those are removed only on the owner's word.
+(with what the page saved) in `%LOCALAPPDATA%\app.hallward.desktop`, where the company and any old towns are too
+(`company\`, `towns\`). Those are removed only on the owner's word.
 
 To undo only the owner's yes: revert the request that added it and remove the key from Windows with
 the one command above. The sample town keeps the money it was given.
@@ -260,7 +239,7 @@ once). Windows may show its "unknown publisher" notice once.
 
 An installed copy looks for its team's files in its own folder only. Keep the default folder: one made
 straight under `C:\` can be changed by other people on the computer. Uninstalling offers a box, not
-ticked, to delete the app's data; ticking it removes every town.
+ticked, to delete the app's data; ticking it removes every project.
 
 It is built only when asked for; a plain `cargo build` does not read [installer.conf.json](installer.conf.json).
 Both of these go in `target/installer-tools/`, which git ignores:

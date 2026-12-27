@@ -1,5 +1,10 @@
 # The HallWard engine
 
+> **The town below is replaced by [ADR-0052](../docs/adr/0052-the-app-is-a-company-with-projects.md).** The app now opens
+> a software company with projects. Its engine is `src/company/`, started from `src/company/index.js`; its roles and
+> process are compiled from the handbook into `company/company.json`. This page describes the town engine, which stays
+> in the tree with its tests. The company still uses parts of it: the reading of Claude usage and the start of Claude.
+
 A town of agents that one owner can manage: add an agent, edit it, pause it, retire it, safely.
 Every agent is one record in a file, a program checks every record before anything is built on it,
 and another program turns each active record into the file Claude itself starts an agent from.

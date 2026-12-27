@@ -1,0 +1,8 @@
+{
+  "refused": [
+    {
+      "rule": "gate-closed",
+      "message": "This gate was already decided."
+    }
+  ]
+}

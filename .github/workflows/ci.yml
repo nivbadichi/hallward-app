@@ -63,11 +63,14 @@ jobs:
       - run: node --test scripts/gate-check.test.mjs
       # The role agent files and skills against the role pages; reviewers have no write tools.
       - run: node --test scripts/role-files.test.mjs
+      # The install file carries every file the app needs when it runs, and nothing held back; started from those files alone.
+      - run: node --test scripts/bundle-files.test.mjs
       # The measurement tools (cost record of a run, weekly usage snapshot).
       - run: node --test scripts/measure.test.mjs
       - run: node scripts/gate-check.mjs --check secrets agents skills
       - run: node scripts/gate-check.mjs --check secrets .
-      - run: node scripts/gate-check.mjs --check rtl docs/handbook docs/quick-start.he.md
+      - run: node scripts/gate-check.mjs --check rtl docs/handbook docs/quick-start.he.md docs/manual/he.md docs/tour/README.md
+      - run: node scripts/build-company.mjs --check
 
   shell:
     name: App shell (Windows)
@@ -89,7 +92,7 @@ jobs:
       # The page the window carries is not stored in git: it is built here from its source.
       - name: The page is built from its source
         working-directory: .
-        run: node app/design/build-arena.mjs
+        run: node app/company/build.mjs
       # Before anything is downloaded or built: every package in the locked list against the known advisories.
       - name: The locked list of packages has no open security advisory
         run: node check-advisories.mjs
