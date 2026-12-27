@@ -81,3 +81,20 @@ G5 today releases to a folder on this computer. Publishing to the internet is a 
 | wiring (`engine/src/company/index.js`) | `feat/company-app` | written against the contract, not run yet |
 
 Next: merge in the order data, core, guard, flow, door, screens; run everything with stand-ins; rehearse with real Claude through the door by 12:50; independent review of the guard; proof through the window from 13:10; words last.
+
+## 14. The way in: a guided process, not a sentence (the owner's correction, 2026-12-27)
+
+A client who turns to a development company opens a process, and the company leads the client to a complete specification. This section replaces every "one sentence" above.
+
+1. **Opening (S0).** "Start a new project" opens a short guided form: the kind of project (or "not sure"), the need in the person's own words (kept word for word), who it is for, what already exists, links, files. AM's `intake` step registers it: title, size, playbook, risk flags, and what the material already answers. The engine records G0.
+2. **Interview (S1).** Step `interview` (PM; Douglas speaks) runs once per round. It reads everything known, the playbook and the material first, updates the fields of the specification, and either asks a round of at most five questions or offers the playback. Every question has a reason, choices, a recommended choice, free text, and "I don't know, recommend". The engine, not the prompt, holds: at least 2 rounds (XS: 2, S: 2, M: 3, L: 4; at most 6), no playback while a mandatory field is empty, no question already answered. A delegated answer becomes an assumption in plain words.
+3. **Playback (S1).** The company says back what it understood. "Correct" with words sends it back to `interview`, which returns a new playback; the loop goes on until confirmed. Confirming also confirms the assumptions shown.
+4. **Requirements (S2).** `prd` writes requirements with priority and testable acceptance criteria, in and out of scope, assumptions, open questions. `prd-review` (QA) checks them.
+5. **Completeness, in code** (`completeness.js`, pure, owned by U2b, used by U2a's view): `missing` lists every empty mandatory field, every unconfirmed assumption that changes the scope, every requirement with no acceptance criterion, and "no requirements". G1 does not open and is not decided while `missing` is not empty. No unit is saved and no build run starts before G2 is a go.
+6. **Changing an answer later.** `change-answer` with `preview: true` says what it would touch. Done, it marks those fields as not confirmed and reopens the playback; after G1 it becomes a change request.
+7. Depth follows size. No size skips the interview and the playback.
+8. Research on the network is not opened in this version: the research before asking reads the person's material and the playbook. Links are kept and shown, not fetched. Said openly as a gap.
+
+`journey` tells the person at every moment: where they are, what is asked now, why, what comes next, what they will get.
+
+New store methods: `openProject({ key, kind, need, who_for, have, deadline, links, files })` (replaces `createProject`; files at most 5, 5 MB together, safe names, endings .png .jpg .jpeg .webp .gif .pdf .txt .md .csv .docx), `answerRound`, `changeAnswer`, `answerPlayback`; internal: `askRound(id, { intro, items })`, `offerPlayback(id, { sections, assumptions })`, `updateSpec(id, patch)`. `facts` also carries `opening`, `interview`, `playback`, `spec`. New routes: `/company/open` (its own limit of 8 MB), `/company/round`, `/company/change-answer`, `/company/playback`. The XS path: intake -> interview, twice or more -> playback until confirmed -> prd -> prd-review -> estimate -> G1+G2 -> the rest as in section 11.

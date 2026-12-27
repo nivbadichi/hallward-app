@@ -1,0 +1,11 @@
+{
+  "effect": {
+    "fields": [
+      "users",
+      "look"
+    ],
+    "reopens": "playback",
+    "text": "נעדכן שני חלקים באפיון ונחזור אליך לאישור שהבנו נכון."
+  },
+  "changed": false
+}
