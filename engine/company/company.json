@@ -175,7 +175,7 @@
     },
     {
       "path": "docs/handbook/process/lifecycle.md",
-      "sha256": "83f29928a9b322be6a4008fabf3bfe1f40f5a718553d65f0890fa8d2831882fb"
+      "sha256": "5052c5597f28ee25e16d34c24930b0653cf5cf2908a3b8a806ece6df60b136ef"
     },
     {
       "path": "docs/handbook/process/tailoring-framework.md",
@@ -880,6 +880,20 @@
             "Glob",
             "Edit",
             "Write"
+          ],
+          "model": "sonnet",
+          "maxTurns": 30,
+          "maxMinutes": 12
+        },
+        "none": {
+          "tools": [],
+          "model": "sonnet",
+          "maxTurns": 30,
+          "maxMinutes": 12
+        },
+        "search": {
+          "tools": [
+            "WebSearch"
           ],
           "model": "sonnet",
           "maxTurns": 30,

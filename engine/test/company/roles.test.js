@@ -60,12 +60,16 @@ test('all twenty roles, each whole and short enough to hand to an agent', () => 
   }
 });
 
-test('no role has a shell, other agents or the network, and a reviewer only reads', () => {
+test('no role has a shell or other agents, a reviewer only reads, and only the researcher searches', () => {
   const { roles } = loadCompany();
   for (const role of Object.values(roles)) for (const [name, mode] of Object.entries(role.modes)) {
+    assert.ok(!mode.tools.some((x) => ['Bash', 'Agent', 'WebFetch'].includes(x)));
+    if (name === 'none') { assert.deepEqual(mode.tools, []); continue; }
+    if (name === 'search') { assert.equal(role.code, 'UXR'); assert.deepEqual(mode.tools, ['WebSearch']); continue; }
     for (const tool of mode.tools) assert.ok(['Read', 'Grep', 'Glob', 'Edit', 'Write'].includes(tool), `${role.code} ${name} ${tool}`);
     if (name === 'review') assert.deepEqual(mode.tools, ['Read', 'Grep', 'Glob']);
   }
+  assert.deepEqual(Object.keys(roles.UXR.modes).sort(), ['none', 'search', 'write']);
   assert.deepEqual(Object.keys(roles.QA.modes).sort(), ['plan', 'review']);
   assert.deepEqual(Object.keys(roles.FE.modes).sort(), ['build', 'review']);
   assert.deepEqual(Object.keys(roles.ARCH.modes).sort(), ['review', 'write']);
@@ -76,6 +80,10 @@ test('no role has a shell, other agents or the network, and a reviewer only read
 test('a damaged company file is refused', (t) => {
   assert.throws(damaged(t, (d) => d.roles.FE.modes.build.tools.push('Bash')), /Bash is not allowed/);
   assert.throws(damaged(t, (d) => { d.roles.QA.modes.review.tools.push('Write'); }), /reviewer cannot/);
+  assert.throws(damaged(t, (d) => { d.roles.UXR.modes.none.tools.push('Read'); }), /exactly/);
+  assert.throws(damaged(t, (d) => { d.roles.UXR.modes.search.tools.push('Read'); }), /exactly/);
+  assert.throws(damaged(t, (d) => { d.roles.UXR.modes.write.tools.push('WebSearch'); }), /not allowed/);
+  assert.throws(damaged(t, (d) => { d.roles.PM.modes.search = d.roles.UXR.modes.search; }), /only UXR/);
   assert.throws(damaged(t, (d) => { delete d.roles.PM.instructions; }), /PM: instructions is missing/);
   assert.throws(damaged(t, (d) => { d.roles.PM.modes = {}; }), /PM: modes are missing/);
   assert.throws(damaged(t, (d) => { d.roles.PM.modes.write.model = ''; }), /model is missing/);

@@ -15,7 +15,7 @@ const gate = (lock, covers) => lock.gates.find((g) => g.covers.includes(covers))
 test('the path of an XS project is the one in the plan', () => {
   const lock = compile('XS');
   assert.deepEqual(steps(lock).map((s) => (s.waits ? s.id : `${s.id} ${s.role} ${s.mode}`)), [
-    'intake AM write', 'interview PM write', 'playback', 'prd PM write', 'prd-review QA review', 'estimate DM write', 'design UI write', 'architecture ARCH write',
+    'intake AM write', 'research UXR none', 'interview PM write', 'playback', 'prd PM write', 'prd-review QA review', 'estimate DM write', 'design UI write', 'architecture ARCH write',
     'tests QA plan', 'build FE build', 'code-review FE review', 'qa QA review', 'security SEC review', 'manual TW write', 'package-check QA review',
   ]);
   assert.deepEqual(steps(lock).filter((s) => s.per_unit).map((s) => s.id), ['tests', 'build', 'code-review', 'qa', 'security']);
@@ -55,9 +55,13 @@ test('the interview repeats, the playback waits, and the depth follows the size'
   for (const size of SIZES) {
     const lock = compile(size);
     const s1 = lock.stages.find((s) => s.id === 'S1').steps;
-    assert.equal(s1[0].id, 'interview');
+    assert.equal(s1[0].id, 'research');
+    assert.equal(s1[0].mode, 'none');
     assert.equal(s1[0].repeats, true);
-    assert.deepEqual(s1[1], { id: 'playback', waits: 'playback' });
+    assert.equal(s1[0].optional_when, 'no-references');
+    assert.equal(s1[1].id, 'interview');
+    assert.equal(s1[1].repeats, true);
+    assert.deepEqual(s1[2], { id: 'playback', waits: 'playback' });
     assert.deepEqual(lock.limits, { review_rounds: 2, attempts: 3, usage_warn: 80, usage_stop: 100, interview_max_rounds: 6, questions_per_round: 5, interview_min_rounds: rounds[size] });
     const g1 = gate(lock, 'G1').mandatory.map((m) => m.id);
     assert.ok(g1.includes('spec-complete') && g1.includes('playback-confirmed'));
@@ -98,7 +102,8 @@ test('the floor cannot be broken in the lock', () => {
   const drop = (id) => (lock) => { for (const s of lock.stages) s.steps = s.steps.filter((x) => x.id !== id); };
   const find = (lock, id) => steps(lock).find((s) => s.id === id);
   for (const size of SIZES) {
-    for (const id of ['interview', 'playback', 'prd-review', 'code-review', 'qa', 'security', 'package-check']) assert.match(broken(size, drop(id)), new RegExp(`the step ${id} is missing`));
+    assert.match(broken(size, (l) => { find(l, 'research').mode = 'write'; }), /research has tools/);
+    for (const id of ['research', 'interview', 'playback', 'prd-review', 'code-review', 'qa', 'security', 'package-check']) assert.match(broken(size, drop(id)), new RegExp(`the step ${id} is missing`));
     assert.match(broken(size, (l) => { find(l, 'playback').waits = null; }), /does not wait/);
     assert.match(broken(size, (l) => { find(l, 'code-review').mode = 'build'; }), /done by the maker/);
     assert.match(broken(size, (l) => { find(l, 'prd-review').reviews = null; }), /does not check prd/);

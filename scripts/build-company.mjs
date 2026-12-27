@@ -39,7 +39,7 @@ const OPTIONAL = new Set(['scope']);
 // other agents, the network) is left out: the engine runs the tests, git and every program itself.
 const ENGINE_TOOLS = { Read: ['Read', 'קריאה'], Grep: ['Grep', 'חיפוש'], Glob: ['Glob'], Edit: ['Edit'], Write: ['Write'] };
 const READ_ONLY = ['Read', 'Grep', 'Glob'];
-const MINUTES = { write: 12, review: 12, plan: 12, build: 25 };
+const MINUTES = { write: 12, review: 12, plan: 12, build: 25, none: 12, search: 12 };
 const BUILDERS = new Set(['FE', 'BE', 'MOB', 'DATA', 'OPS']);
 
 const sections = (text) => new Map(text.split(/\n(?=## )/).slice(1).map((s) => {
@@ -102,6 +102,9 @@ function rolePage(text, file, agentsOf) {
   const modes = agents.length ? modesFromAgents(code, agents) : modesFromPage(code, parts);
   // The handbook has finance check the cost model before G2; a check reads and never writes.
   if (code === 'FIN' && !modes.review) modes.review = mode('review', modes.write.tools, modes.write.model, modes.write.maxTurns);
+  // Reading references (plan, section 15): the researcher that gets the text of other people's pages has no
+  // tool at all, and the one that searches can do nothing else.
+  if (code === 'UXR') for (const [name, tools] of [['none', []], ['search', ['WebSearch']]]) modes[name] = mode(name, tools, modes.write.model, modes.write.maxTurns);
   return { code, title_he: titleHe, title_en: titleEn, purpose, page: file, instructions, modes };
 }
 

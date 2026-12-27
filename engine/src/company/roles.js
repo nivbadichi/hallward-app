@@ -8,7 +8,9 @@ const path = require('node:path');
 
 const FILE = path.join(__dirname, '..', '..', 'company', 'company.json');
 const TOOLS = new Set(['Read', 'Grep', 'Glob', 'Edit', 'Write']);
-const MODES = new Set(['write', 'review', 'build', 'plan']);
+const MODES = new Set(['write', 'review', 'build', 'plan', 'none', 'search']);
+// Two modes have exactly these tools and no others. Only the researcher (UXR) may search the network.
+const EXACT = { none: [], search: ['WebSearch'] };
 const WRITING = ['Edit', 'Write'];
 
 function deepFreeze(value) {
@@ -31,11 +33,14 @@ function faultsOf(data) {
       const at = `${code} ${name}`;
       if (!MODES.has(name)) faults.push(`${at}: unknown mode`);
       const tools = Array.isArray(mode.tools) ? mode.tools : [];
-      if (tools.length === 0) faults.push(`${at}: tools are missing`);
-      for (const tool of tools) if (!TOOLS.has(tool)) faults.push(`${at}: the tool ${tool} is not allowed`);
+      if (Object.hasOwn(EXACT, name)) {
+        if (!Array.isArray(mode.tools) || tools.join() !== EXACT[name].join()) faults.push(`${at}: its tools must be exactly [${EXACT[name]}]`);
+        if (name === 'search' && code !== 'UXR') faults.push(`${at}: only UXR may search`);
+      } else if (tools.length === 0) faults.push(`${at}: tools are missing`);
+      if (!Object.hasOwn(EXACT, name)) for (const tool of tools) if (!TOOLS.has(tool)) faults.push(`${at}: the tool ${tool} is not allowed`);
       const writes = tools.some((tool) => WRITING.includes(tool));
       if (name === 'review' && writes) faults.push(`${at}: a reviewer cannot have a tool that writes`);
-      if (name !== 'review' && !writes) faults.push(`${at}: has no tool that writes`);
+      if (name !== 'review' && !Object.hasOwn(EXACT, name) && !writes) faults.push(`${at}: has no tool that writes`);
       text(mode.model, `${at}: model`);
       for (const part of ['maxTurns', 'maxMinutes']) if (!Number.isInteger(mode[part]) || mode[part] < 1) faults.push(`${at}: ${part} is not a whole number above 0`);
     }

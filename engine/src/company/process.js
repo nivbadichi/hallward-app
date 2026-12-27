@@ -1,7 +1,7 @@
 'use strict';
 // The process of one project, compiled once and locked. What differs by size, the package parts and the
 // floor come from the handbook through company.json; the order of the steps is docs/plan/company-app.md,
-// sections 4, 11 and 14. The orchestrator follows the lock; no prompt can change it.
+// sections 4, 11, 14 and 15. The orchestrator follows the lock; no prompt can change it.
 //
 //   compileProcess({ size, playbook, company, language, tailoring }) -> lock
 //   lockHash(lock) -> sha256        verifyLock(lock, hash) -> true | false
@@ -9,6 +9,8 @@
 //
 // A step: { id, role, mode, makes: [paths], reviews: <step id>|null, per_unit, repeats }.
 // The step `playback` has no role: { id: 'playback', waits: 'playback' } waits for the person.
+// `research` is passed over when the project has no references (`optional_when`); it runs again for each new
+// link. It reads other people's text, so its mode has no tools.
 // `makes` of a step in the mode "review" is written by the engine from the answer: a reviewer cannot write.
 // `<unit>` in a path stands for the unit's id.
 // S6 carries the whole build loop (S6 to S9), one unit at a time.
@@ -118,7 +120,7 @@ const REVIEW_OF = {
   'code-review': 'build', qa: 'build', security: 'build', 'package-check': 'manual',
 };
 // The smallest size is the smallest process there is: no size goes below it.
-const ALWAYS = ['intake', 'interview', 'playback', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check'];
+const ALWAYS = ['intake', 'research', 'interview', 'playback', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check'];
 const ABOVE_XS = ['qualification', 'finance', 'design-review', 'architecture-review', 'release', 'closing'];
 const OWN_FLOOR = [
   { id: 'floor.spec.interview', title_he: 'ריאיון', text_he: 'בכל גודל יש ריאיון של שני סבבים לפחות' },
@@ -133,7 +135,7 @@ function stagesOf({ rules, builder, full, discovery }) {
   const when = (yes, ...steps) => (yes ? steps : []);
   return [
     { id: 'S0', steps: [step('intake', 'AM', 'write'), ...when(rules.qualified_by !== 'AM', step('qualification', rules.qualified_by, 'write'))] },
-    { id: 'S1', steps: [step('interview', 'PM', 'write', [], { repeats: true }), { id: 'playback', waits: 'playback' }, ...when(discovery, step('discovery', 'PM', 'write', ['discovery.md']))] },
+    { id: 'S1', steps: [step('research', 'UXR', 'none', [], { repeats: true, optional_when: 'no-references' }), step('interview', 'PM', 'write', [], { repeats: true }), { id: 'playback', waits: 'playback' }, ...when(discovery, step('discovery', 'PM', 'write', ['discovery.md']))] },
     { id: 'S2', steps: [step('prd', 'PM', 'write', ['prd.md']), review('prd-review', 'QA')] },
     { id: 'S3', steps: [step('estimate', 'DM', 'write', ['estimate.md', 'plan.md']), ...when(full, review('finance', 'FIN'))] },
     { id: 'S4', steps: [step('design', 'UI', 'write', ['design.md']), ...when(full, review('design-review', 'FE'))] },
@@ -202,6 +204,8 @@ function floorFaults(lock) {
   const at = new Map(steps.map((s, i) => [s.id, i]));
   if (at.size !== steps.length) faults.push('a step appears twice');
   for (const id of [...ALWAYS, ...(lock.size === 'XS' ? [] : ABOVE_XS)]) if (!at.has(id)) faults.push(`the step ${id} is missing`);
+  if (steps[at.get('research')]?.mode !== 'none') faults.push('the research has tools');
+  if (!(at.get('research') < at.get('interview'))) faults.push('the research does not come before the interview');
   if (!(at.get('interview') < at.get('playback') && at.get('playback') < at.get('prd'))) faults.push('the interview, the playback and the requirements are not in this order');
   for (const s of steps) {
     if (s.id === 'playback') { if (s.waits !== 'playback') faults.push('the playback does not wait for the person'); continue; }
