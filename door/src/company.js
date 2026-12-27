@@ -52,12 +52,15 @@ const STATUS = Object.freeze({
   'gate-needs-a-slip': 403, 'slip-unknown': 403, 'slip-not-signed': 403, 'slip-used': 409, 'slip-for-another-gate': 409,
   'slip-too-old': 409, 'slip-not-plain': 409, 'no-owner-key': 409, 'gate-closed': 409, 'too-big': 413,
 });
+// What the store calls a request it could not read (engine/src/company/projects.js): the words, not the moment.
+const MISREAD = new Set(['key', 'shape', 'text', 'kind', 'links', 'files', 'answers', 'decision', 'language', 'settings', 'pause_pct', 'seat', 'client']);
 // The store names its own refusals. One not listed is told apart by how its name reads; the rest are
 // "not now", which is what a refusal of a well-formed request means.
 function statusOf(rule) {
   const name = String(rule);
   if (Object.hasOwn(STATUS, name)) return STATUS[name];
-  if (/^(no-such|unknown)-|-(not-found|unknown)$/.test(name)) return 404;
+  if (MISREAD.has(name)) return 400;
+  if (/^no-(project|gate|doc)$|^(no-such|unknown)-|-(not-found|unknown)$/.test(name)) return 404;
   if (/(^|-)busy$/.test(name)) return 503;
   if (/(^|-)too-(big|large)$/.test(name)) return 413;
   if (/-(empty|not-understood|too-long|missing|invalid)$|^(empty|bad|invalid)-/.test(name)) return 400;
@@ -208,7 +211,11 @@ function createCompanyRoutes({ opened, setting, now, say, send, readBody, announ
   // The store says whether this gate takes this decision now, and for which project and seat.
   const factsOf = async (gate, decision) => {
     const facts = await company.gateSlipFacts(gate, decision);
-    return facts || refused('no-such-gate', `there is no gate ${gate}`);
+    if (!facts) return refused('no-such-gate', `there is no gate ${gate}`);
+    if (facts.ok === false || facts.seat) return facts;
+    // The seat is the gate's own, as the project shows it.
+    const view = await company.project(facts.project);
+    return { ...facts, seat: view && view.gate && view.gate.id === gate ? view.gate.seat : null };
   };
 
   async function gateSlip(req, res) {

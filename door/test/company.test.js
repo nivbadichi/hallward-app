@@ -215,6 +215,15 @@ test('each of the five decisions is taken with its signed slip, for the gate\'s 
   }
 });
 
+test('a store that does not say the seat with the gate has it read from the gate itself', async (t) => {
+  const { post, company } = await companyDoor(t);
+  company.gateSlipFacts = () => ({ ok: true, project: 'p-1' });
+  const slip = await slipFor(post);
+  assert.equal((await post('gate', { ...GATE, slip, signature: sign(slip) })).status, 200);
+  assert.equal(company.calls[0][1].seat, 'client');
+  refusedAs(await post('gate-slip', { ...GATE, gate: 8 }), 409, 'slip-not-plain'); // the project shows gate 7 only
+});
+
 test('a slip answers nothing but the gate, the decision and the words it was made for', async (t) => {
   const { post, company } = await companyDoor(t);
   const slip = await slipFor(post);
@@ -337,5 +346,5 @@ test('the start command reads the words of the company, and refuses them mixed w
 });
 
 test('a refusal the store names itself gets a status a page understands', () => {
-  for (const [rule, status] of [['no-such-project', 404], ['gate-closed', 409], ['spec-not-complete', 409], ['text-empty', 400], ['need-too-long', 400], ['files-too-big', 413], ['store-busy', 503], [undefined, 409]]) assert.equal(statusOf(rule), status, rule);
+  for (const [rule, status] of [['no-such-project', 404], ['gate-closed', 409], ['spec-not-complete', 409], ['text-empty', 400], ['need-too-long', 400], ['files-too-big', 413], ['store-busy', 503], ['no-project', 404], ['no-gate', 404], ['no-doc', 404], ['no-owner-key', 409], ['answers', 400], ['shape', 400], ['busy', 503], [undefined, 409]]) assert.equal(statusOf(rule), status, rule);
 });
