@@ -50,6 +50,8 @@ function plainAnswers(size) {
     search: () => ({ addresses: ['https://one.example/', 'https://two.example/', 'https://three.example/', 'https://four.example/'] }),
     prd: () => ({ requirements: [{ id: 'R1', text: 'חלוקת החשבון', priority: 'must', accept: ['מאה ועשרה אחוז לשניים הם 55'] }], in_scope: ['חישוב'], out_of_scope: ['תשלום'], assumptions: [], open_questions: [], doc: '# דרישות\n\n```json\n{}\n```', gate_text: GATE_TEXT }),
     estimate: () => ({ runs: 14, share_pct: 30, risks: ['עיגול סכומים'], doc: '# הערכה', plan: '# תכנית', gate_text: GATE_TEXT }),
+    // A real designer names the points it used, and reads their names in the brief.
+    design: ({ brief }) => ({ doc: '# עיצוב', summary: 'נכתב', refs: [...brief.matchAll(/"point": "(ref-\d+\/p\d+)"/g)].slice(0, 1).map(([, point]) => ({ decision: 'עדכון מיידי', point })) }),
     architecture: () => ({ units: [{ id: 'u1', title: 'עמוד המחשבון', does: 'מחשב ומחלק', covers: ['R1'], files: ['index.html', 'tip.mjs'], accept: ['100 ועוד 10 אחוז לשניים הם 55'] }], doc: '# ארכיטקטורה' }),
     tests: ({ cwd }) => { put(cwd, 'test/tip.test.mjs', TEST); return { summary: 'בדיקה אחת', files: ['test/tip.test.mjs'], handoff: '' }; },
     build: ({ cwd }) => { put(cwd, 'index.html', HTML); put(cwd, 'tip.mjs', TIP); return { summary: 'נבנה עמוד', files: ['index.html', 'tip.mjs'], handoff: 'הלוגיקה ב-tip.mjs' }; },

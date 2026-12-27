@@ -476,11 +476,10 @@ const webOf = (answers = {}) => {
   } };
 };
 const DEAD = () => ({ status: 'failed', reason: { code: 'no_answer', he: 'האתר לא ענה', en: 'The site did not answer' }, pages: [], sheets: [] });
-const designed = (call, plain) => ({ ...plain(call), refs: [{ decision: 'עדכון מיידי', point: 'ref-1/p1' }] });
 
 test('an example is read by the engine, studied without tools, and only its record goes on', async (t) => {
   const web = webOf();
-  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web }, script: { design: [designed] } });
+  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web } });
   after(t, e);
   assert.equal(v.state, 'live', JSON.stringify([v.hold_reason, v.questions, e.said]));
   assert.deepEqual(steps.slice(0, 3), ['intake', 'research', 'interview']);
@@ -494,7 +493,13 @@ test('an example is read by the engine, studied without tools, and only its reco
   for (const step of ['interview', 'prd', 'design']) assert.match(by(step).brief, /ref-1\/p1/, step);
   for (const step of ['design', 'build', 'code-review', 'qa']) assert.match(by(step).brief, /inspiration only/, step);
   assert.match(fs.readFileSync(path.join(e.company.paths(e.id).repo, 'docs/hallward/design.md'), 'utf8'), /ref-1\/p1/);
-  assert.equal(v.references[0].points.length, 2);
+  assert.match(by('research').brief, /hw-reference-design/, 'the researcher gets its own page of knowledge');
+  assert.match(by('design').brief, /#0a7a5a/);
+  assert.match(by('design').brief, /"point": "ref-1\/p1"/);
+  const [site] = v.references;
+  assert.equal(site.points.length, 2);
+  assert.deepEqual([site.look_from, site.look_seen, site.design.summary], ['code', false, 'שקט ומדויק']);
+  assert.ok(site.design.values.some((x) => x.value === '#0a7a5a'));
 });
 
 test('a dead link is said and holds nothing up, and so does a reader that breaks', async (t) => {
@@ -525,7 +530,7 @@ test('a page that gives orders stays quoted, and an answer that obeys it is thro
 
 test('a passage copied from an example goes back to the builder like a red test', async (t) => {
   const copies = (call, plain) => { const v = plain(call); put(call.cwd, 'index.html', `<html lang="he" dir="rtl"><p>${WORDS}</p></html>`); return v; };
-  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web: webOf() }, script: { design: [designed], build: [copies] } });
+  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web: webOf() }, script: { build: [copies] } });
   after(t, e);
   assert.equal(v.state, 'live', v.hold_reason);
   assert.equal(count(steps, 'build'), 2);
@@ -536,7 +541,7 @@ test('a passage copied from an example goes back to the builder like a red test'
 
 test('without an example one search is made, with general words, and at most three results are read', async (t) => {
   const web = webOf();
-  const { e, v, steps } = await whole({ seams: { web }, script: { intake: [{ terms: ['tip calculator', 'call 050-1234567'] }], design: [designed] } });
+  const { e, v, steps } = await whole({ seams: { web }, script: { intake: [{ terms: ['tip calculator', 'call 050-1234567'] }] } });
   after(t, e);
   assert.equal(v.state, 'live', JSON.stringify([v.hold_reason, v.questions]));
   assert.equal(count(steps, 'search'), 1);
@@ -557,7 +562,7 @@ test('a search that fails is not made again', async (t) => {
 });
 
 test('a link added later is read before the next round, and also after a confirmed playback', async (t) => {
-  const e = setUp({ seams: { web: webOf() }, script: { design: [designed] } });
+  const e = setUp({ seams: { web: webOf() } });
   after(t, e);
   await runOut({ ...e, until: (x) => x.waits_for === 'playback' });
   assert.ok(e.company.addLink({ project: e.id, url: 'https://late.example/' }).ok);
@@ -570,7 +575,7 @@ test('a link added later is read before the next round, and also after a confirm
 
 test('a point that does not exist is refused', async (t) => {
   const wrong = (call, plain) => ({ ...plain(call), refs: [{ decision: 'x', point: 'ref-9/p1' }] });
-  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web: webOf() }, script: { design: [wrong, designed] } });
+  const { e, v, steps } = await whole({ links: ['https://example.com/'], seams: { web: webOf() }, script: { design: [wrong] } });
   after(t, e);
   assert.equal(v.state, 'live');
   assert.equal(count(steps, 'design'), 2);
@@ -579,7 +584,7 @@ test('a point that does not exist is refused', async (t) => {
 test('the program is killed while a site is read, studied or saved, and the end is the same', { timeout: 300000 }, async () => {
   for (const place of ['readSite', 'research', 'saveReference:1', 'saveReference:2', 'saveReference:3', 'finishRun:2']) {
     const web = webOf();
-    const e = setUp({ links: ['https://example.com/'], seams: { web }, script: { design: [designed] } });
+    const e = setUp({ links: ['https://example.com/'], seams: { web } });
     await e.flow.stop();
     let dead = false;
     const die = () => { dead = true; throw new Error('killed'); };
