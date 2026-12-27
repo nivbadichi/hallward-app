@@ -4,8 +4,9 @@
 // shape every body has (stand-in.js): it is handed the agent as pinned, the job, the tools the
 // guard allowed and the level, and answers how the attempt ended.
 //
-// This is the one file of the engine that may start another program, and the one program it
-// starts is the Claude command it was given. A test holds both.
+// This is the one file of the engine that may start Claude, and the one program it starts is the
+// Claude command it was given (git and Node's test runner: company/programs.js, docs/adr/0053). A
+// test holds both.
 //
 // For each job it makes a fresh work folder, writes the agent's compiled file into it (with only
 // the tools the guard allowed), and runs:  claude -p --agent <id> --output-format json
@@ -35,10 +36,11 @@ const ACT_HOOK = path.join(__dirname, 'act-hook.js');
 // whose look does not answer this way is not started: Claude goes on with an act when a hook that
 // fails ends in any other way, so a look that is not shown to answer is a look that is not there.
 const KNOWN_DELETE = Object.freeze({ tool_name: 'Bash', tool_input: { command: 'rm -rf the-look-before-an-act-is-tried-on-this' } });
-function lookAnswers(command, folder) {
+// (A run of the company also tries a read outside its folders: docs/adr/0053.)
+function lookAnswers(command, folder, act = KNOWN_DELETE) {
   let seen;
   try {
-    seen = spawnSync(command, { shell: true, cwd: folder, input: JSON.stringify({ hook_event_name: 'PreToolUse', ...KNOWN_DELETE, cwd: folder }), encoding: 'utf8', timeout: 15000, windowsHide: true });
+    seen = spawnSync(command, { shell: true, cwd: folder, input: JSON.stringify({ hook_event_name: 'PreToolUse', ...act, cwd: folder }), encoding: 'utf8', timeout: 15000, windowsHide: true });
   } catch { return false; }
   return seen.status === 2 && /^Not done:/.test(String(seen.stderr || ''));
 }
@@ -649,22 +651,92 @@ function createClaudeBody({
 // time, or it could not be started). Used by usage-probe.js for `/usage`, which Claude answers
 // itself: no model turn, nothing spent. This file is the only one that starts a program.
 function askClaude({ bin, args, cwd, env, limitMs = 30000, maxBytes = 4 * 1024 * 1024 }) {
+  let out = '';
+  return listenTo({ bin, args, cwd, env, limitMs, onOut: (data) => { if (out.length < maxBytes) out += data; } })
+    .then((ended) => (ended.started && ended.stopped === null ? out : null));
+}
+
+// One start of the command, listened to until it ends: { started, code, stopped, err }. `stopped` is
+// 'limit', 'signal' or null. It never rejects. It stops its own child and nothing else.
+function listenTo({ bin, args, cwd, env, limitMs, signal = null, input = null, onOut }) {
   return new Promise((resolve) => {
-    let plan;
-    try { plan = startPlan(bin, args); } catch { resolve(null); return; }
+    if (signal && signal.aborted) { resolve({ started: false, code: null, stopped: 'signal', err: '' }); return; }
     let child;
-    try { child = spawn(plan.command, plan.args, { cwd, env, shell: plan.shell, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] }); } catch { resolve(null); return; }
-    let out = '';
+    try {
+      const plan = startPlan(bin, args);
+      child = spawn(plan.command, plan.args, { cwd, env, shell: plan.shell, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    } catch (error) { resolve({ started: false, code: null, stopped: null, err: String(error.message) }); return; }
+    let err = '';
+    let stopped = null;
     let done = false;
-    const finish = (value) => { if (done) return; done = true; clearTimeout(timer); resolve(value); };
-    const timer = setTimeout(() => { try { child.kill('SIGTERM'); } catch { /* gone */ } finish(null); }, limitMs);
-    child.stdout.on('data', (data) => { if (out.length < maxBytes) out += data; });
-    child.stderr.on('data', () => {});
-    child.on('error', () => finish(null));
-    child.on('close', () => finish(out));
+    let grace = null;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(grace);
+      if (signal) signal.removeEventListener('abort', onAbort);
+      resolve({ err, stopped, ...value });
+    };
+    const end = (why) => {
+      if (done || stopped) return;
+      stopped = why;
+      try { child.kill('SIGTERM'); } catch { /* gone */ }
+      // A child that does not close its pipes in time is not waited for.
+      grace = setTimeout(() => { try { child.kill('SIGKILL'); } catch { /* gone */ } finish({ started: true, code: null }); }, 5000);
+    };
+    const onAbort = () => end('signal');
+    const timer = setTimeout(() => end('limit'), limitMs);
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    // Read as text, so that a letter cut between two pieces of the output is put together again.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (data) => { if (!done) onOut(data); });
+    child.stderr.on('data', (data) => { if (err.length < 4000) err += data; });
+    child.on('error', (error) => { err += error.message; if (child.pid === undefined) finish({ started: false, code: null }); });
+    child.on('close', (code) => finish({ started: true, code }));
     child.stdin.on('error', () => {});
-    child.stdin.end();
+    child.stdin.end(input === null ? undefined : input);
   });
 }
 
-module.exports = { askClaude, seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };
+// Names that belong to the Claude session or the Node program the engine itself may have been started from,
+// and would change how the run (or the look, which is a Node program) starts.
+const SESSION_NAMES = Object.freeze(['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_CHILD_SESSION', 'NODE_OPTIONS', 'NODE_PATH', 'NODE_V8_COVERAGE', 'NODE_TEST_CONTEXT']);
+
+// One run of a role of the company (docs/adr/0053), on the person's own plan: the surroundings are
+// stripped as for every run, git is closed in them, and the task goes in on standard input. Answers
+// { started, code, stopped, err, events } where events are the lines the engine needs: the first
+// (the session), Claude's words on its limits and the final answer; the rest is not kept.
+async function startClaude({ bin, args, cwd, env = process.env, limitMs, signal = null, input }) {
+  const base = childEnv(env);
+  for (const name of Object.keys(base)) {
+    const upper = name.toUpperCase();
+    if (upper.startsWith('HALLWARD_') || upper.startsWith('GIT_') || takenOff(name) || SESSION_NAMES.includes(upper)) delete base[name];
+  }
+  Object.assign(base, {
+    GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'safe.bareRepository', GIT_CONFIG_VALUE_0: 'explicit', GIT_CONFIG_KEY_1: 'core.fsmonitor', GIT_CONFIG_VALUE_1: 'false',
+    GIT_CEILING_DIRECTORIES: path.dirname(path.resolve(cwd)), CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
+  });
+  const events = [];
+  let rest = '';
+  const take = (line) => {
+    if (!/"(rate_limit_event|result|system)"/.test(line)) return;
+    let one;
+    try { one = JSON.parse(line); } catch { return; }
+    if (isPlainObject(one) && (['rate_limit_event', 'result'].includes(one.type) || (one.type === 'system' && one.subtype === 'init'))) events.push(one);
+  };
+  const ended = await listenTo({
+    bin, args, cwd, env: base, limitMs, signal, input,
+    onOut: (data) => {
+      const lines = (rest + data).split('\n');
+      rest = lines.pop();
+      if (rest.length > 32 * 1024 * 1024) rest = '';
+      lines.forEach(take);
+    },
+  });
+  take(rest);
+  return { ...ended, events };
+}
+
+module.exports = { startClaude, askClaude, seams, lookAnswers, projectUser, USERS_FILE, HOMES_FOLDER, gateProblem, KEY_NAMES, PROVIDER_NAMES, TAKEN_OFF_NAMES, SHELL_SHAPE_NAMES, KEY_PLACEHOLDER, createClaudeBody, startPlan, childEnv, looksLikeColdStart, jobCard, readHandOvers, readAsked, NOTE_MARK, folderFor, canReach, wallProblem, HAND_OVER_MARK, CONNECTOR_ENV, RETRY_PROMPT };
