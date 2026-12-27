@@ -18,6 +18,11 @@
 //              same key again is taken again) or { ok: false, reason } (a key the door does not accept,
 //              or a different key than the first). No answer ever repeats the key.
 //
+//   company    { base, townsDir, claude, plan: true, testSeat }: the door opens the company and not a town
+//              (docs/adr/0054, src/company.js). Then no town, no data folder and no way of a town's real
+//              runs is given, the token is handed in, and the town's addresses below are not there; the
+//              line, and the checks before every request, are the same.
+//
 //   close()    closes the server and every open line, and does not wait for a waking: a waking
 //              that is cut is taken over by the next waker (docs/adr/0036)
 //   settled()  waits for every waking the door called (for the tests)
@@ -54,6 +59,7 @@ const { sayToLead } = require('./sentence');
 const { makeSlip, createSlipBook, canonicalBytes } = require('./slip');
 const { parseOwnerKey, signedBy } = require('./owner-key');
 const { standInLead } = require('./stand-in-lead');
+const { createCompanyRoutes, companySettingProblem } = require('./company');
 const { amountFrom, setDayBudget, statusOf, SHAPE: DAY_BUDGET_SHAPE } = require('./day-budget');
 const { amountFrom: runAmountFrom, setRunBudget, SHAPE: RUN_BUDGET_SHAPE } = require('./run-budget');
 const { pauseFrom, setUsageGuard, SHAPE: USAGE_GUARD_SHAPE } = require('./usage-guard');
@@ -120,10 +126,28 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const ORIGIN = /^[a-z][a-z0-9+.-]*:\/\/(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(:[0-9]{1,5})?$/i;
 const isOrigin = (o) => typeof o === 'string' && ORIGIN.test(o);
 
-function settingsProblem({ townDir, dataDir, host, port, beyond, origins }) {
+// What belongs to a town and is never given beside a company.
+const TOWN_SETTINGS = ['townDir', 'dataDir', 'agentFiles', 'ownComputer', 'wakeWith'];
+
+// The company as the engine opens it. Loaded only here, so a door of a town never loads it.
+const engineCompany = (given) => require('../../engine/src/company').openCompanyDoor(given);
+
+function townProblem({ townDir, dataDir }) {
   if (typeof townDir !== 'string' || !fs.existsSync(townDir) || !fs.statSync(townDir).isDirectory()) return refusal('town-folder', 'the town\'s folder was not found');
   const wrongData = dataFolderProblem(townDir, dataDir);
-  if (wrongData) return refusal('data-folder', wrongData);
+  return wrongData ? refusal('data-folder', wrongData) : null;
+}
+
+function companyProblem(settings) {
+  const wrong = companySettingProblem(settings.company);
+  if (wrong) return refusal('company', wrong);
+  if (TOWN_SETTINGS.some((name) => settings[name] != null)) return refusal('company', 'a door opens the company or a town, never both');
+  if (!Object.hasOwn(settings, 'token')) return refusal('company', 'the company is opened by the app, which hands the door its token');
+  if (settings.beyond) return refusal('company', 'the company answers on this computer only');
+  return null;
+}
+
+function settingsProblem({ host, port, beyond, origins }) {
   const wrongReach = reachProblem(host, { beyond });
   if (wrongReach) return refusal('beyond-this-computer', wrongReach);
   const wrongPort = portProblem(port);
@@ -147,12 +171,14 @@ async function openDoor(settings = {}) {
     // A seam for the tests only: what runs one waking. It is always handed the stand-in, and the
     // starting command never sets it.
     wakeWith = stayAwake,
+    // The company instead of a town (docs/adr/0054), and a seam for the tests only: what opens it.
+    company = null, makeCompany = engineCompany,
   } = settings;
-  const wrong = settingsProblem({ townDir, dataDir, host, port, beyond, origins });
+  const wrong = (company === null ? townProblem({ townDir, dataDir }) : companyProblem(settings)) || settingsProblem({ host, port, beyond, origins });
   if (wrong) return wrong;
   if (typeof wakeWith !== 'function') return refusal('waking', 'a waking is a function');
   if (agentFiles !== null && (typeof agentFiles !== 'string' || !agentFiles)) return refusal('agent-files', 'the folder of the agent files is a path');
-  const outDir = agentFiles === null ? path.join(path.dirname(path.resolve(dataDir)), 'agent-files') : agentFiles;
+  const outDir = company !== null ? null : agentFiles === null ? path.join(path.dirname(path.resolve(dataDir)), 'agent-files') : agentFiles;
   // The setting of the person's own computer (docs/adr/0040, docs/adr/0045): { work, claude } for the
   // key way, { work, claude, plan: true } for the plan way. Only with it may a sentence ask for a real
   // run: in the plan way at once, on the person's own Claude plan; in the key way only once the app
@@ -257,8 +283,8 @@ async function openDoor(settings = {}) {
   }
 
   // Tells every open line that the town's data was written.
-  function announce(what) {
-    const text = `event: changed\ndata: ${JSON.stringify({ what, at: now().toISOString() })}\n\n`;
+  function announce(what, more = {}) {
+    const text = `event: changed\ndata: ${JSON.stringify({ what, ...more, at: now().toISOString() })}\n\n`;
     for (const res of lines) res.write(text);
   }
 
@@ -306,7 +332,7 @@ async function openDoor(settings = {}) {
     return waking;
   }
 
-  function readBody(req, shape = 'a sentence is sent as JSON: { "key": ..., "text": ... }') {
+  function readBody(req, shape = 'a sentence is sent as JSON: { "key": ..., "text": ... }', maxBytes = BODY_MAX_BYTES) {
     return new Promise((resolve) => {
       if (!/^application\/json(;|$)/i.test(String(req.headers['content-type'] || ''))) {
         req.resume();
@@ -321,7 +347,7 @@ async function openDoor(settings = {}) {
         size += part.length;
         // Past the limit nothing more is read: the answer is given at once, and the request is
         // cut once the answer has gone out.
-        if (size > BODY_MAX_BYTES) { over = true; req.pause(); resolve(refusal('too-big', `a request may be at most ${BODY_MAX_BYTES} bytes`)); return; }
+        if (size > maxBytes) { over = true; req.pause(); resolve(refusal('too-big', `a request may be at most ${maxBytes} bytes`)); return; }
         parts.push(part);
       });
       req.on('end', () => {
@@ -611,6 +637,14 @@ async function openDoor(settings = {}) {
     const wrongProof = proofProblem(req, { token, origins, hosts });
     if (wrongProof) { send(req, res, wrongProof.status, { refused: [{ rule: wrongProof.rule, message: wrongProof.message }] }); return; }
 
+    if (companyRoutes !== null) {
+      if (req.method === 'GET' && where === LINE) { openLine(req, res); return; }
+      if (await companyRoutes.handle(req, res, new URL(req.url, 'http://door'))) return;
+      if (where === LINE) { send(req, res, 405, { refused: refusal('wrong-method', `${where} does not take ${req.method}`).refused }); return; }
+      send(req, res, 404, { refused: refusal('not-a-door', `the door has no ${where}`).refused });
+      return;
+    }
+
     if (req.method === 'GET' && Object.hasOwn(READS, where)) {
       try {
         send(req, res, 200, READS[where]({ townDir, dataDir, now: now() }));
@@ -632,6 +666,19 @@ async function openDoor(settings = {}) {
     send(req, res, 404, { refused: refusal('not-a-door', `the door has no ${where}`).refused });
   }
 
+  // The company is opened before the door listens, so a door that listens always has it.
+  let companyRoutes = null;
+  if (company !== null) {
+    const { base, townsDir = null, claude } = company;
+    let opened;
+    try {
+      opened = await makeCompany({ base, townsDir, claude, say, onChange: (project = null) => announce('company', { project }) });
+    } catch (error) {
+      return refusal('company', `the company could not be opened (${error.message})`);
+    }
+    companyRoutes = createCompanyRoutes({ opened, setting: company, now, say, send, readBody, announce, ownerKey: () => (owner === null ? null : owner.key) });
+  }
+
   const server = http.createServer((req, res) => {
     handle(req, res).catch((error) => {
       say(`A request failed: ${error.message}.`);
@@ -644,7 +691,10 @@ async function openDoor(settings = {}) {
     server.once('error', (error) => resolve(refusal('cannot-listen', `the door could not listen on ${host} port ${port} (${error.code || error.message})`)));
     server.listen(port, host, () => resolve({ ok: true }));
   });
-  if (!listening.ok) return listening;
+  if (!listening.ok) {
+    if (companyRoutes !== null) await companyRoutes.close();
+    return listening;
+  }
   const bound = server.address();
   // A door on this computer answers only requests addressed to this computer.
   hosts = LOOPBACK.includes(host) ? loopbackHosts(bound.port) : null;
@@ -652,16 +702,18 @@ async function openDoor(settings = {}) {
   // Every waking that was called, also one called while the last ones ended.
   async function settled() {
     while (wakings.size) await Promise.all([...wakings]);
+    if (companyRoutes !== null) await companyRoutes.settled();
   }
 
-  // Closes the server and every open line. It does not wait for a waking.
-  function close() {
-    return new Promise((resolve) => {
+  // Closes the server and every open line, then the company and its previews. It does not wait for a waking.
+  async function close() {
+    await new Promise((resolve) => {
       server.close(() => resolve());
       for (const res of lines) res.end();
       lines.clear();
       server.closeAllConnections();
     });
+    if (companyRoutes !== null) await companyRoutes.close();
   }
 
   // Only now that the door listens is its token written. A token that was handed in has no file.
@@ -675,10 +727,13 @@ async function openDoor(settings = {}) {
     }
   }
 
+  // Work that was under way when the app was last closed goes on.
+  if (companyRoutes !== null) companyRoutes.wake();
+
   const shown = host.includes(':') ? `[${host}]` : host;
   return {
     ok: true,
-    door: { url: `http://${shown}:${bound.port}`, host, port: bound.port, tokenFile, close, settled, setOwnerKey, setGatekeeper, realRuns: realRun === null ? null : realRun.way },
+    door: { url: `http://${shown}:${bound.port}`, host, port: bound.port, tokenFile, close, settled, setOwnerKey, setGatekeeper, realRuns: company !== null ? 'plan' : realRun === null ? null : realRun.way },
   };
 }
 
