@@ -26,7 +26,7 @@
     journey: { now: 'איפה אנחנו', why: 'למה', next: 'מה אחר כך', gets: 'מה יהיה לך בסוף השלב' },
     open: {
       title: 'פתיחת פרויקט חדש', lead: 'אין צורך לדעת איך בונים. כותבים מה שידוע, ומה שחסר נשאל אחר כך.',
-      kind: 'מה צריך לבנות?', kinds: { website: 'אתר', web_app: 'מערכת או אפליקציה בדפדפן', mobile_app: 'אפליקציה לטלפון', automation: 'חיבור או אוטומציה', data_ai: 'נתונים או בינה מלאכותית', not_sure: 'לא בטוח' },
+      kind: 'מה צריך לבנות?', kinds: { website: 'אתר', 'web-app': 'מערכת או אפליקציה בדפדפן', mobile: 'אפליקציה לטלפון', automation: 'חיבור או אוטומציה', data: 'נתונים או בינה מלאכותית', 'not-sure': 'לא בטוח' },
       kindHint: 'לא בטוח? זו תשובה טובה. נברר את זה יחד.',
       need: 'מה הצורך, במילים שלך', needHint: 'משפט אחד או עמוד שלם. נשמור את המילים בדיוק כמו שנכתבו.',
       who: 'למי זה מיועד?', whoHint: 'מי ישתמש בזה, ובאיזה רגע ביום שלהם.',
@@ -92,7 +92,7 @@
     settings: { title: 'הגדרות', language: 'שפה', name: 'השם שלך', nameHint: 'ככה דאגלס יפנה אליך, וככה יירשמו הפרויקטים.', save: 'לשמור', saved: 'נשמר.', old: 'הנתונים מהגרסה הקודמת', oldYes: 'העתקנו אותם למקום בטוח, והמקור נשאר כמו שהיה. הם לא הפכו לפרויקטים כאן.', oldNo: 'מצאנו אותם במחשב הזה. עוד אין להם עותק, ובמקור לא נגענו.', oldAt: 'הועתק', about: 'גרסה', theme: 'מראה', themes: { auto: 'כמו במחשב', light: 'בהיר', dark: 'כהה' } },
     start: { title: 'ברוכים הבאים ל־HallWard', lead: 'חברת תוכנה שבונה בשבילך, ומובילה אותך לשם צעד אחר צעד.', s1: 'Claude במחשב הזה', s1ok: 'מצאנו את Claude, והוא מחובר לתכנית שלך.', s1no: 'לא מצאנו את Claude במחשב הזה. צריך להתקין אותו ואז לבדוק שוב.', s1out: 'מצאנו את Claude, אבל הוא לא מחובר. פותחים אותו, מתחברים, וחוזרים לכאן.', s1silent: 'Claude לא ענה. אפשר לבדוק שוב.', s1wait: 'בודקים…', recheck: 'לבדוק שוב', s2: 'שפה ושם', s3: 'הפרויקט הראשון', s3body: 'פותחים פרויקט, ודאגלס מתחיל לשאול.', next: 'להמשיך', nameMissing: 'צריך שם כדי להמשיך.', later: 'לא עכשיו' },
     lost: { title: 'אין קשר למנוע', body: 'מה שמוצג כאן הוא המצב האחרון שראינו.', at: 'מהשעה', first: 'עוד לא הצלחנו להתחבר. ננסה שוב לבד.', retry: 'לנסות שוב' },
-    refused: 'זה לא נרשם', refusedRules: { 'gate-closed': 'ההחלטה הזו כבר התקבלה.' }, refusedPlain: 'המנוע לא קיבל את הבקשה. אפשר לנסות שוב.',
+    refused: 'זה לא נרשם', refusedRules: { 'gate-closed': 'ההחלטה הזו כבר התקבלה.', 'round-closed': 'השאלות האלה כבר נענו.', 'questions-closed': 'השאלות האלה כבר נענו.', 'playback-closed': 'הסיכום הזה כבר נענה.', 'project-held': 'הפרויקט מושהה. צריך להמשיך אותו קודם.', 'project-closed': 'הפרויקט סגור.', 'already-waiting': 'כבר יש משהו פתוח שמחכה לך בפרויקט הזה.', 'no-change': 'התשובה זהה לקודמת, אז אין מה לשנות.', 'too-late': 'כבר אי אפשר לשנות את זה כאן. אפשר לבקש שינוי בפרויקט.', 'too-big': 'זה גדול מדי. אפשר לקצר, או לצרף קבצים קטנים יותר.', files: 'אחד הקבצים לא התקבל. מותר עד 5 קבצים, 5 מגה־בייט ביחד.', links: 'אחד הקישורים לא תקין.' }, refusedPlain: 'המנוע לא קיבל את הבקשה. אפשר לנסות שוב.',
     toastClose: 'לסגור את ההודעה', copy: 'העתקה', notFound: 'את הפרויקט הזה לא מצאנו.', roleSome: 'אחד התפקידים', words: { and: 'וגם' }, 
     demo: { strip: 'נתונים לדוגמה', view: 'מצב לצפייה' },
   };
@@ -119,7 +119,7 @@
     journey: { now: 'Where we are', why: 'Why', next: 'What comes next', gets: 'What you’ll have at the end' },
     open: {
       title: 'Start a new project', lead: 'You don’t need to know how it gets built. Write what you know; we’ll ask about the rest.',
-      kind: 'What do you need built?', kinds: { website: 'A website', web_app: 'A system or app in the browser', mobile_app: 'A phone app', automation: 'A connection or automation', data_ai: 'Data or AI', not_sure: 'Not sure' },
+      kind: 'What do you need built?', kinds: { website: 'A website', 'web-app': 'A system or app in the browser', mobile: 'A phone app', automation: 'A connection or automation', data: 'Data or AI', 'not-sure': 'Not sure' },
       kindHint: 'Not sure? That’s a good answer. We’ll work it out together.',
       need: 'What you need, in your own words', needHint: 'One line or a whole page. We keep your words exactly as written.',
       who: 'Who is it for?', whoHint: 'Who will use it, and at what moment of their day.',
@@ -185,7 +185,7 @@
     settings: { title: 'Settings', language: 'Language', name: 'Your name', nameHint: 'How Douglas addresses you, and the name on your projects.', save: 'Save', saved: 'Saved.', old: 'Data from the previous version', oldYes: 'We copied it somewhere safe and left the original as it was. It was not turned into projects here.', oldNo: 'We found it on this computer. It has no copy yet, and the original is untouched.', oldAt: 'Copied', about: 'Version', theme: 'Appearance', themes: { auto: 'Match computer', light: 'Light', dark: 'Dark' } },
     start: { title: 'Welcome to HallWard', lead: 'A software company that builds for you and leads you there step by step.', s1: 'Claude on this computer', s1ok: 'We found Claude, and it is signed in to your plan.', s1no: 'We didn’t find Claude on this computer. Install it, then check again.', s1out: 'We found Claude, but it isn’t signed in. Open it, sign in, and come back here.', s1silent: 'Claude didn’t answer. You can check again.', s1wait: 'Checking…', recheck: 'Check again', s2: 'Language and name', s3: 'Your first project', s3body: 'Start a project and Douglas begins asking.', next: 'Continue', nameMissing: 'Enter a name to continue.', later: 'Not now' },
     lost: { title: 'No connection to the engine', body: 'This is the last state we saw.', at: 'From', first: 'We haven’t connected yet. We’ll keep trying.', retry: 'Try again' },
-    refused: 'This was not recorded', refusedRules: { 'gate-closed': 'This decision was already made.' }, refusedPlain: 'The engine did not accept the request. You can try again.',
+    refused: 'This was not recorded', refusedRules: { 'gate-closed': 'This decision was already made.', 'round-closed': 'These questions were already answered.', 'questions-closed': 'These questions were already answered.', 'playback-closed': 'This summary was already answered.', 'project-held': 'The project is on hold. Resume it first.', 'project-closed': 'The project is closed.', 'already-waiting': 'Something in this project is already waiting for you.', 'no-change': 'That’s the same answer as before, so nothing changes.', 'too-late': 'It’s too late to change this here. You can request a change in the project.', 'too-big': 'That’s too large. Shorten it, or attach smaller files.', files: 'One of the files was not accepted. Up to 5 files, 5 MB together.', links: 'One of the links isn’t valid.' }, refusedPlain: 'The engine did not accept the request. You can try again.',
     toastClose: 'Dismiss', copy: 'Copy', notFound: 'We couldn’t find this project.', roleSome: 'One of the roles', words: { and: 'and' },
     demo: { strip: 'Sample data', view: 'State to view' },
   };

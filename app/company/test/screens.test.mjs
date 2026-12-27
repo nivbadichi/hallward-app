@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { page, preview, fixtures } from '../build.mjs';
 
+const engine = (f) => fs.readFileSync(new URL(`../../../engine/src/company/${f}`, import.meta.url), 'utf8');
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8').replace(/\r\n/g, '\n');
 const F = fixtures();
@@ -64,4 +65,16 @@ test('the whole way in can be walked, and every send has the frozen shape', asyn
   await like('playback', { project: id, n: 2, decision: box.HWApi.PLAYBACK.yes, text: '' }); p = await until(id, 'gate'); assert.deepEqual(p.gate.covers, ['G1', 'G2']); assert.ok(p.spec.complete);
   await api.gate({ gate: p.gate.id, decision: 'go', text: '' }); p = await until(id, 'gate'); assert.deepEqual(p.gate.covers, ['G4', 'G5']);
   await api.gate({ gate: p.gate.id, decision: 'go', text: '' }); assert.equal(plain((await api.project(id)).json).state, 'live');
+});
+
+test('the page and the engine use the same words', () => {
+  const { HWStrings: S, HWApi } = load('strings.js', 'api.js'); const src = engine('projects.js');
+  const kinds = JSON.parse(/const KINDS = (\[.*?\]);/.exec(src)[1].replaceAll("'", '"')); assert.deepEqual(Object.keys(S.he.open.kinds).sort(), kinds.sort());
+  for (const w of Object.values(HWApi.PLAYBACK)) assert.ok(src.includes(`'${w}'`), w);
+  const unnamed = /DEFAULT_CLIENT = '([^']+)'/.exec(src)[1]; assert.ok(read('app.js').includes(`n === '${unnamed}'`), 'the first run knows the engine\'s word for no name yet');
+});
+test('the core is asked by its own names, not by the door\'s addresses', async () => {
+  const { HWApi } = load('strings.js', 'api.js'); const asked = []; const T = { core: { invoke: (name, a) => { asked.push([name, a.what]); return Promise.resolve([200, '{}']); } }, event: { listen: () => Promise.resolve() } };
+  const api = HWApi.core(T); await api.home(); await api.project('p-1'); await api.doc('p-1', 'docs/a.md'); await api.send('hold', { project: 'p-1' });
+  assert.deepEqual(asked, [['company_read', 'home'], ['company_read', 'project:p-1'], ['company_read', 'doc:p-1:docs/a.md'], ['company_send', 'hold']]);
 });

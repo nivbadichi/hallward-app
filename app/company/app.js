@@ -336,7 +336,7 @@
   };
 
   pages.start = () => {
-    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean((S.home.settings || {}).client_name); const at = !ok ? 1 : !named ? 2 : 3;
+    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean(nameOf(S.home.settings)); const at = !ok ? 1 : !named ? 2 : 3;
     const step = (n, title, ...kids) => h('li', { class: n < at ? 'done' : n === at ? 'now' : 'todo', 'aria-current': n === at ? 'step' : null }, h('i', { 'aria-hidden': 'true' }), h('div', {}, h('h2', {}, title), n <= at && kids));
     return [h('div', { class: 'first' }, h('h1', { tabindex: '-1' }, B.title), h('p', { class: 'lead' }, B.lead), h('ol', { class: 'begin' },
       step(1, B.s1, h('p', { role: 'status' }, pl === undefined ? B.s1wait : ok ? B.s1ok : !pl || pl[0] === 1 ? B.s1silent : pl[0] === 0 ? B.s1no : B.s1out), !ok && pl !== undefined && btn(B.recheck, 'plan-check', { kind: 'act' })),
@@ -347,7 +347,9 @@
   // ---------- the frame ----------
   const skeleton = (n) => h('div', { class: 'skel', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', {})));
   function route() { const [name, id, ...rest] = decodeURI(location.hash.replace(/^#\/?/, '')).split('/'); return { name: name || 'home', id, rest: rest.length ? decodeURIComponent(rest.join('/')) : null }; }
-  const isFirst = () => S.home && !(S.home.projects || []).length && !(S.home.settings || {}).client_name;
+  // Until the person gives a name the engine answers with its own word for "the client".
+  const nameOf = (s) => { const n = (s && s.client_name) || ''; return n === 'הלקוח' ? '' : n; };
+  const isFirst = () => S.home && !(S.home.projects || []).length && !nameOf(S.home.settings);
   function view() {
     const r = route(); let name = pages[r.name] ? r.name : 'home'; let body;
     if (name === 'home' && (isFirst() || S.ui.starting)) name = 'start';
@@ -397,13 +399,13 @@
   // ---------- reading ----------
   let reading = false; let again = false;
   const WAIT = 15000;   // a door that says nothing this long is a lost door, never a frozen screen
-  const timed = (call) => { let id; return Promise.race([call, new Promise((_, no) => { id = setTimeout(() => no(new Error('no answer')), WAIT); })]).finally(() => clearTimeout(id)); };
+  const timed = (call, wait = WAIT) => { let id; return Promise.race([call, new Promise((_, no) => { id = setTimeout(() => no(new Error('no answer')), wait); })]).finally(() => clearTimeout(id)); };
   async function read() {
     if (reading) { again = true; return; } reading = true;
     try {
       const r = route(); const a = await timed(api.home()); if (!a.ok || !a.json) throw new Error('home');
       S.home = a.json; if (!S.lang) S.lang = LANG[a.json.settings && a.json.settings.language] ? a.json.settings.language : 'he';
-      if (S.drafts.name === undefined) S.drafts.name = (a.json.settings && a.json.settings.client_name) || '';
+      if (S.drafts.name === undefined) S.drafts.name = nameOf(a.json.settings);
       if (r.id && NEEDS.includes(r.name)) { const p = await timed(api.project(r.id)); if (p.ok && p.json) S.project[r.id] = p.json; else if (p.status === 404) S.project[r.id] = null; else throw new Error('project'); if (r.name === 'doc' && r.rest) loadDoc(r.id, r.rest); }
       S.at = api.now(); S.lost = false;
     } catch { S.lost = true; }
@@ -427,7 +429,7 @@
   }
   async function press(name, call) {   // one press, one request; a refusal is shown and what was typed is kept
     if (S.busy || S.lost) return null; S.busy = name; S.refused = null; S.err = {}; paint(); let a = null;
-    try { a = await call(); } catch { S.busy = ''; lost(); return null; }
+    try { a = await (name === 'decide' || name === 'open-result' ? call() : timed(call(), 2 * WAIT)); } catch { S.busy = ''; lost(); return null; }
     S.busy = ''; if (!a.ok) { S.refused = refusal(a); paint(); document.querySelector('[data-id=refused]').scrollIntoView({ block: 'nearest' }); return null; } return a;
   }
   const newKey = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`);

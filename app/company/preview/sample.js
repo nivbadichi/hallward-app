@@ -81,7 +81,7 @@
   function reset(to) {
     timers.forEach(clearTimeout); timers = []; state = to; P = build(); home = copy(F.home);
     home.roles.forEach((r) => { r.purpose = PURPOSE[r.code]; r.busy = r.code === 'FE' ? { project: 'p-5', step: 'build', since: iso(3) } : null; }); home.engine.old_town.backup = { at: '2026-12-26T18:05:00.000Z', files: 12 }; home.settings.client_name = 'דנה'; home.messages.forEach((m) => { if (m.who === 'douglas') m.text = 'שלום, אני דאגלס. ארבעה דברים מחכים לך. הייתי מתחיל בשאלות על מחשבון הטיפים, זה קצר.'; });
-    if (to === 'empty' || to === 'first') P = []; if (to === 'first') home.settings.client_name = '';
+    if (to === 'empty' || to === 'first') P = []; if (to === 'first') home.settings.client_name = 'הלקוח';
     if (to === 'paused') { home.usage.session.pct = 92; home.usage.state = 'paused'; Object.assign(P[4], { state: 'waiting', waits_for: 'usage', now: null }); }
     if (to === 'held') Object.assign(P[4], { state: 'held', now: null }); if (to === 'failed') { P[4].now = null; P[4].runs.slice(-1)[0].status = 'failed'; P[4].runs.slice(-1)[0].ended = iso(1); }
     if (to === 'many') P = [...P, ...Array.from({ length: 34 }, (_, i) => Object.assign(copy(P[i % 2 ? 5 : 4]), { id: `p-${i + 7}`, title: `פרויקט לדוגמה ${i + 7}` }))];
