@@ -10,12 +10,40 @@
       "size": "XS",
       "state": "waiting",
       "stage": "S1",
-      "waits_for": "questions",
+      "waits_for": "interview",
       "now": null,
       "updated": "2026-12-27T08:30:00.000Z"
     },
     {
       "id": "p-2",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "waiting",
+      "stage": "S1",
+      "waits_for": "playback",
+      "now": null,
+      "updated": "2026-12-27T08:30:00.000Z"
+    },
+    {
+      "id": "p-3",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "waiting",
+      "stage": "S6",
+      "waits_for": "questions",
+      "now": null,
+      "updated": "2026-12-27T08:30:00.000Z"
+    },
+    {
+      "id": "p-4",
       "title": "מחשבון טיפים",
       "client": {
         "id": "c-1",
@@ -29,7 +57,7 @@
       "updated": "2026-12-27T08:30:00.000Z"
     },
     {
-      "id": "p-3",
+      "id": "p-5",
       "title": "מחשבון טיפים",
       "client": {
         "id": "c-1",
@@ -49,7 +77,7 @@
       "updated": "2026-12-27T08:30:00.000Z"
     },
     {
-      "id": "p-4",
+      "id": "p-6",
       "title": "מחשבון טיפים",
       "client": {
         "id": "c-1",
@@ -66,10 +94,14 @@
   "waiting": [
     {
       "project": "p-1",
-      "kind": "questions"
+      "kind": "interview"
     },
     {
       "project": "p-2",
+      "kind": "playback"
+    },
+    {
+      "project": "p-4",
       "kind": "gate",
       "gate": "G1+G2"
     }
@@ -127,7 +159,7 @@
       "id": 1,
       "project": null,
       "who": "douglas",
-      "text": "שלום, אני דאגלס. מה תרצה שנבנה?",
+      "text": "שלום, אני דאגלס. כשתרצה, נפתח פרויקט ואלווה אותך שלב אחר שלב.",
       "created": "2026-12-27T08:00:00.000Z"
     }
   ],

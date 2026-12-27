@@ -1,11 +1,70 @@
 {
+  "open": {
+    "key": "one-per-press",
+    "kind": "website",
+    "need": "מילים של הלקוח, קצר או ארוך",
+    "who_for": "",
+    "have": "",
+    "deadline": "",
+    "links": [],
+    "files": [
+      {
+        "name": "logo.png",
+        "base64": "AAAA"
+      }
+    ]
+  },
+  "round": {
+    "project": "p-1",
+    "round": 2,
+    "answers": [
+      {
+        "id": "q1",
+        "choice": 0,
+        "text": "",
+        "delegated": false
+      },
+      {
+        "id": "q2",
+        "choice": null,
+        "text": "",
+        "delegated": true
+      }
+    ]
+  },
+  "change-answer": {
+    "project": "p-1",
+    "round": 1,
+    "id": "q1",
+    "choice": 1,
+    "text": "",
+    "delegated": false,
+    "preview": true
+  },
+  "add-link": {
+    "project": "p-1",
+    "url": "https://example.com"
+  },
+  "correct-reference": {
+    "project": "p-1",
+    "reference": "ref-1",
+    "point": "p1",
+    "decision": "drop",
+    "text": "דווקא עדיף כפתור"
+  },
+  "playback": {
+    "project": "p-2",
+    "n": 1,
+    "decision": "correct",
+    "text": "גם לאנגלית"
+  },
   "say": {
     "key": "one-per-press",
-    "text": "אני צריך עמוד קטן שמחשב טיפ",
-    "project": null
+    "text": "שאלה בתוך פרויקט קיים",
+    "project": "p-1"
   },
   "answers": {
-    "project": "p-1",
+    "project": "p-3",
     "questions": 1,
     "answers": [
       {

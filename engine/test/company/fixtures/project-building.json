@@ -21,6 +21,417 @@
     "unit": "u-1",
     "since": "2026-12-27T08:28:00.000Z"
   },
+  "opening": {
+    "kind": "website",
+    "need": "אני צריך עמוד קטן שמחשב כמה טיפ לשלם ומחלק בין סועדים",
+    "who_for": "המלצרים והסועדים במסעדה",
+    "have": "יש לוגו",
+    "deadline": "אין",
+    "links": [
+      "https://example.com"
+    ],
+    "files": [
+      {
+        "name": "logo.png",
+        "path": "docs/hallward/intake/files/logo.png",
+        "bytes": 2048
+      }
+    ]
+  },
+  "interview": {
+    "rounds": [
+      {
+        "id": 1,
+        "n": 1,
+        "status": "answered",
+        "intro": "נתחיל במי ישתמש בעמוד ובמה חשוב לו.",
+        "items": [
+          {
+            "topic": "content",
+            "allow_delegate": true,
+            "ref": "ref-1",
+            "id": "q1",
+            "text": "האם העמוד צריך לעבוד גם בטלפון?",
+            "why": "זה קובע איך בונים את המסך.",
+            "options": [
+              "כן, קודם טלפון",
+              "רק מחשב"
+            ],
+            "recommended": 0,
+            "free_text": true,
+            "answer": {
+              "choice": 0,
+              "text": "",
+              "delegated": false,
+              "answered": "2026-12-27T08:08:00.000Z"
+            }
+          },
+          {
+            "topic": "users",
+            "allow_delegate": true,
+            "ref": null,
+            "id": "q2",
+            "text": "אילו אחוזי טיפ להציע?",
+            "why": "אלה הכפתורים הראשיים.",
+            "options": [
+              "10, 12, 15",
+              "12, 15, 18"
+            ],
+            "recommended": 1,
+            "free_text": true,
+            "answer": {
+              "choice": 1,
+              "text": "",
+              "delegated": true,
+              "answered": "2026-12-27T08:08:00.000Z"
+            }
+          }
+        ],
+        "asked": "2026-12-27T08:06:00.000Z",
+        "answered": "2026-12-27T08:08:00.000Z"
+      },
+      {
+        "id": 2,
+        "n": 2,
+        "status": "answered",
+        "intro": "נתחיל במי ישתמש בעמוד ובמה חשוב לו.",
+        "items": [
+          {
+            "topic": "content",
+            "allow_delegate": true,
+            "ref": "ref-1",
+            "id": "q1",
+            "text": "האם העמוד צריך לעבוד גם בטלפון?",
+            "why": "זה קובע איך בונים את המסך.",
+            "options": [
+              "כן, קודם טלפון",
+              "רק מחשב"
+            ],
+            "recommended": 0,
+            "free_text": true,
+            "answer": {
+              "choice": 0,
+              "text": "",
+              "delegated": false,
+              "answered": "2026-12-27T08:08:00.000Z"
+            }
+          },
+          {
+            "topic": "users",
+            "allow_delegate": true,
+            "ref": null,
+            "id": "q2",
+            "text": "אילו אחוזי טיפ להציע?",
+            "why": "אלה הכפתורים הראשיים.",
+            "options": [
+              "10, 12, 15",
+              "12, 15, 18"
+            ],
+            "recommended": 1,
+            "free_text": true,
+            "answer": {
+              "choice": 1,
+              "text": "",
+              "delegated": true,
+              "answered": "2026-12-27T08:08:00.000Z"
+            }
+          }
+        ],
+        "asked": "2026-12-27T08:06:00.000Z",
+        "answered": "2026-12-27T08:08:00.000Z"
+      }
+    ]
+  },
+  "playback": {
+    "n": 1,
+    "status": "confirmed",
+    "sections": [
+      {
+        "id": "purpose",
+        "title": "מה המטרה",
+        "text": "עמוד אחד שמחשב טיפ ומחלק את החשבון."
+      },
+      {
+        "id": "out_of_scope",
+        "title": "מה לא כלול",
+        "text": "תשלום דרך העמוד."
+      }
+    ],
+    "assumptions": [
+      {
+        "id": "a1",
+        "text": "העמוד בעברית בלבד",
+        "scope_changing": true,
+        "confirmed": true
+      }
+    ],
+    "correction": null,
+    "asked": "2026-12-27T08:12:00.000Z",
+    "answered": "2026-12-27T08:14:00.000Z"
+  },
+  "spec": {
+    "version": 1,
+    "fields": [
+      {
+        "id": "purpose",
+        "title": "מה המטרה",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "users",
+        "title": "מי ישתמש",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "success",
+        "title": "איך נדע שהצליח",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "content",
+        "title": "תוכן וחומרים",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "look",
+        "title": "מראה ודוגמאות",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "technical",
+        "title": "צד טכני",
+        "mandatory": false,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "constraints",
+        "title": "מגבלות",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "timing",
+        "title": "לוח זמנים",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "budget",
+        "title": "תקציב",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "approver",
+        "title": "מי מאשר",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      },
+      {
+        "id": "out_of_scope",
+        "title": "מה לא כלול",
+        "mandatory": true,
+        "status": "confirmed",
+        "text": "מה שהובן, במילים פשוטות",
+        "from": {
+          "round": 1,
+          "item": "q1"
+        }
+      }
+    ],
+    "requirements": [
+      {
+        "id": "R1",
+        "text": "הסועד מזין סכום ורואה כמה כל אחד משלם",
+        "priority": "must",
+        "refs": [
+          "ref-1/p1"
+        ],
+        "accept": [
+          "100 שקלים, 10 אחוז, 2 סועדים: כל אחד משלם 55"
+        ]
+      }
+    ],
+    "in_scope": [
+      "חישוב וחלוקה"
+    ],
+    "out_of_scope": [
+      "תשלום"
+    ],
+    "assumptions": [
+      {
+        "id": "a1",
+        "text": "העמוד בעברית בלבד",
+        "scope_changing": true,
+        "confirmed": true
+      }
+    ],
+    "open_questions": [],
+    "missing": [],
+    "complete": true
+  },
+  "references": [
+    {
+      "id": "ref-1",
+      "url": "https://example.com",
+      "origin": "client",
+      "status": "read",
+      "reason": null,
+      "read_at": "2026-12-27T08:05:00.000Z",
+      "pages": [
+        {
+          "url": "https://example.com/",
+          "title": "דף הבית",
+          "ok": true,
+          "reason": null
+        }
+      ],
+      "look_seen": false,
+      "look_from": "code",
+      "design": {
+        "summary": "עיצוב שקט, עם צבע אחד שמוביל לפעולה",
+        "values": [
+          {
+            "kind": "colour",
+            "name": "הדגשה",
+            "value": "#1457d9",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "type",
+            "name": "כותרת ראשית",
+            "value": "48px / 1.1 / 700",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "motion",
+            "name": "כניסת תוצאה",
+            "value": "200ms ease-out",
+            "from": "code",
+            "where": "main.css"
+          },
+          {
+            "kind": "layout",
+            "name": "רוחב תוכן",
+            "value": "960px",
+            "from": "inferred",
+            "where": "main.css"
+          }
+        ],
+        "shots": []
+      },
+      "breakdown": {
+        "capabilities": "חישוב מיידי בזמן הקלדה",
+        "content": "עמוד אחד, מעט טקסט",
+        "structure": "סכום, אחוז, תוצאה",
+        "visual": "רקע בהיר, צבע הדגשה אחד, כותרות גדולות ומעט תנועה"
+      },
+      "points": [
+        {
+          "id": "p1",
+          "text": "התוצאה מתעדכנת בלי כפתור",
+          "decision": "take",
+          "why": "חוסך צעד לסועד",
+          "correction": null
+        },
+        {
+          "id": "p2",
+          "text": "הרשמה לפני שימוש",
+          "decision": "drop",
+          "why": "לא נחוץ לחישוב קצר",
+          "correction": null
+        }
+      ]
+    },
+    {
+      "id": "ref-2",
+      "url": "https://missing.example",
+      "origin": "client",
+      "status": "failed",
+      "reason": "האתר לא ענה",
+      "read_at": "2026-12-27T08:05:00.000Z",
+      "pages": [],
+      "look_seen": false,
+      "look_from": null,
+      "design": null,
+      "breakdown": null,
+      "points": []
+    }
+  ],
+  "journey": {
+    "step": "build",
+    "steps": [
+      "open",
+      "interview",
+      "playback",
+      "requirements",
+      "approval",
+      "build",
+      "accept",
+      "deliver"
+    ],
+    "now": "השלב הנוכחי",
+    "why": "הסיבה",
+    "next": "מה הלאה",
+    "gets": "מה תקבל"
+  },
   "questions": null,
   "gate": null,
   "gates_done": [
