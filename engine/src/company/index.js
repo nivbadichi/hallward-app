@@ -26,9 +26,10 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
   company.setEngineInfo({ real: true, process_version: roles.process.version, old_town: { found: Boolean(townsDir && fs.existsSync(townsDir)), backup: backup && backup.ok ? { at: backup.at, files: backup.files } : null } });
   // Asked for only here, so a program that never opens a company never loads the start of Claude.
   const { createRunRole } = require('./run-role');
-  const runner = seams.runRole ? { runRole: seams.runRole, readUsage: seams.readUsage || (async () => null) } : createRunRole({ claude, work: path.join(base, 'runs'), say });
+  const runRole = seams.runRole || createRunRole({ claude, work: path.join(base, 'runs') });
+  const readUsage = seams.readUsage || runRole.readUsage || (async () => null);
   const orchestrator = createOrchestrator({
-    company, roles, processes, runRole: runner.runRole, readUsage: runner.readUsage,
+    company, roles, processes, runRole, readUsage,
     git: seams.git || require('./project-git'), tests: seams.tests || require('./project-tests'), now, say,
   });
   company.onChange((project) => onChange(project));
@@ -36,7 +37,7 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
     company,
     wake: () => orchestrator.wake(),
     settled: () => orchestrator.settled(),
-    usage: runner.readUsage,
+    usage: readUsage,
     async close() { await orchestrator.stop(); company.close(); },
   };
 }

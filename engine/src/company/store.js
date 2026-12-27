@@ -78,7 +78,7 @@ const MIGRATIONS = [
   `CREATE TABLE refs (
      project_id TEXT NOT NULL REFERENCES projects(id), n INTEGER NOT NULL, url TEXT NOT NULL, origin TEXT NOT NULL,
      status TEXT NOT NULL DEFAULT 'queued', reason TEXT, read_at INTEGER, pages_json TEXT NOT NULL DEFAULT '[]',
-     look_seen INTEGER NOT NULL DEFAULT 0, breakdown_json TEXT, points_json TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (project_id, n));`,
+     look_seen INTEGER NOT NULL DEFAULT 0, look_from TEXT, design_json TEXT, breakdown_json TEXT, points_json TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (project_id, n));`,
 ];
 
 function openStore(base, { busyMs = DEFAULT_BUSY_MS } = {}) {

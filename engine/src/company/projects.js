@@ -282,7 +282,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   };
   const referencesOf = (id) => all('SELECT * FROM refs WHERE project_id = ? ORDER BY n', id).map((r) => ({
     id: `ref-${r.n}`, url: r.url, origin: r.origin, status: r.status, reason: r.reason, read_at: r.read_at, pages: parse(r.pages_json),
-    look_seen: Boolean(r.look_seen), breakdown: parse(r.breakdown_json), points: parse(r.points_json),
+    look_seen: Boolean(r.look_seen), look_from: r.look_from ?? null, design: parse(r.design_json), breakdown: parse(r.breakdown_json), points: parse(r.points_json),
   }));
 
   // ---- Settings and the plan's usage.
@@ -1002,6 +1002,8 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
       set('read_at', at);
     } else if (['read', 'partly', 'failed'].includes(given.status)) set('read_at', now());
     if (given.look_seen !== undefined) set('look_seen', given.look_seen === true ? 1 : 0);
+    if (given.look_from !== undefined) set('look_from', ['code', 'screen'].includes(given.look_from) ? given.look_from : null);
+    if (given.design !== undefined) set('design_json', given.design ? JSON.stringify(given.design) : null);
     if (given.breakdown !== undefined) set('breakdown_json', jsonOrNull(checkBreakdown(given.breakdown)));
     if (given.points !== undefined) set('points_json', JSON.stringify(checkPoints(given.points, parse(old.points_json))));
     if (given.pages !== undefined) {
