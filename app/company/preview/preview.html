@@ -25,7 +25,7 @@ html { font: 100%/1.5 var(--font); background: var(--ground); color: var(--ink);
 body { margin: 0; } h1, h2, h3, p, ul, ol, dl, dd, blockquote, fieldset, legend { margin: 0; padding: 0; } ul, ol { list-style: none; } fieldset { border: 0; min-inline-size: 0; }
 h1 { font-size: 1.875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; } h2 { font-size: 1.1875rem; line-height: 1.3; font-weight: 700; text-wrap: balance; } h3 { font-size: 1rem; line-height: 1.4; font-weight: 600; }
 h1:focus { outline: none; } main:focus { outline: none; }
-p, li, dd, dt, h1, h2, h3, legend, label, a, blockquote { overflow-wrap: anywhere; } .said { text-align: match-parent; }
+p, li, dd, dt, h1, h2, h3, legend, label, a, blockquote { overflow-wrap: anywhere; } .said, .where dd, .spec dt, .spec dd { text-align: -webkit-match-parent; text-align: match-parent; } .talk .said, .sheet .said, .quote .said, blockquote.said { text-align: start; }
 ::selection { background: var(--you); color: var(--you-ink); }
 :focus-visible { outline: 3px solid var(--focus, light-dark(#0b57c2, #8cc0ff)); outline-offset: 2px; border-radius: 4px; }
 .num, time { font-variant-numeric: tabular-nums; } .brk { overflow-wrap: anywhere; } .vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -44,11 +44,11 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
 .top { display: grid; gap: 10px; } .top-r { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; } .top-r h1 { flex: 1 1 320px; min-inline-size: 0; } .lead { color: var(--ink-2); font-size: 1.0625rem; max-inline-size: 65ch; } .lead2 { max-inline-size: 65ch; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 32px 40px; align-items: start; } .cols > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; min-inline-size: 0; } .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-inline-size: 0; }
 .sect { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-inline-size: 0; }
-.link, .back { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: var(--edge); justify-self: start; padding-block: 2px; } .back { color: var(--ink-2); font-size: .9375rem; } .hint { color: var(--ink-2); font-size: .9375rem; max-inline-size: 65ch; } .none { color: var(--ink-2); } .fault { color: var(--bad); font-weight: 600; } .small { font-size: .9375rem; } .opt { color: var(--ink-2); font-weight: 400; font-size: .875rem; }
+.link, .back { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: var(--edge); justify-self: start; padding-block: 2px; } .back { color: var(--ink-2); font-size: .9375rem; min-inline-size: 24px; } .hint { color: var(--ink-2); font-size: .9375rem; max-inline-size: 65ch; } .none { color: var(--ink-2); } .fault { color: var(--bad); font-weight: 600; } .small { font-size: .9375rem; } .opt { color: var(--ink-2); font-weight: 400; font-size: .875rem; }
 
 /* buttons */
 .btn { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; padding: 9px 20px; border: 1px solid transparent; border-radius: var(--r-s); background: var(--act); color: var(--act-ink); font: 600 1rem/1.4 var(--font); text-decoration: none; text-align: center; cursor: pointer; touch-action: manipulation; transition: transform 120ms var(--ease), background-color 120ms ease; }
-.btn:active:not(:disabled) { transform: scale(.98); } .btn:disabled { opacity: .45; cursor: default; } .btn[aria-disabled=true] { cursor: progress; }
+.btn:active:not(:disabled) { transform: scale(.98); } .btn:disabled { opacity: .45; cursor: default; } .btn[aria-disabled=true] { cursor: progress; } a.btn[aria-disabled=true] { opacity: .45; cursor: default; pointer-events: none; }
 .btn.quiet { background: var(--surface); color: var(--ink); border-color: var(--edge); } .btn.plain { background: transparent; color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; padding-inline: 8px; justify-self: start; } .btn.stop { background: #a8261b; color: #fff; } .btn.sq { inline-size: 44px; padding: 0; } .sq svg, .x svg { inline-size: 16px; block-size: 16px; }
 .x { inline-size: 32px; block-size: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-s); background: transparent; color: inherit; cursor: pointer; flex: none; } .linkb { display: flex; align-items: center; gap: 8px; inline-size: 100%; min-block-size: 44px; padding: 6px 4px; border: 0; background: transparent; color: inherit; font: 600 1rem/1.4 var(--font); text-align: start; cursor: pointer; }
 .linkb:disabled { opacity: .5; cursor: default; } .chev { inline-size: 16px; block-size: 16px; transition: transform 160ms var(--ease); } [aria-expanded=true] > .chev { transform: rotate(180deg); }
@@ -111,7 +111,7 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
 .paper { max-inline-size: 72ch; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 4px 20px; line-height: 1.6; } .p-doc .paper { background: var(--surface); border-radius: var(--r); padding: 32px 36px; max-inline-size: 80ch; } .paper ul, .paper ol { list-style: revert; padding-inline-start: 24px; display: grid; gap: 4px; } .paper pre { overflow: auto; padding: 14px; background: var(--well); border-radius: var(--r-s); text-align: start; } .paper code { font-family: Consolas, monospace; font-size: .9375em; } .paper table { border-collapse: collapse; } .scrollx { overflow-x: auto; } .paper th, .paper td { padding: 8px 14px; border-block-end: 1px solid var(--rule); text-align: start; vertical-align: top; } .paper hr { inline-size: 100%; border: 0; border-block-start: 1px solid var(--rule); } .paper blockquote { background: var(--well); }
 
 /* the examples a person sent */
-.refs { display: grid; gap: 14px; } .ref { background: var(--surface); border-radius: var(--r); padding: 8px 20px; } .ref > .linkb, .ref-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-block-size: 48px; inline-size: 100%; } .ref .url { flex: 1 1 200px; font-weight: 600; min-inline-size: 0; overflow-wrap: anywhere; text-align: match-parent; } .ref .mark { font-weight: 400; } .ref-b { display: grid; gap: 20px; padding-block: 8px 16px; } .got { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 28px; } .got dt { color: var(--ink-2); font-size: .9375rem; }
+.refs { display: grid; gap: 14px; } .ref { background: var(--surface); border-radius: var(--r); padding: 8px 20px; } .ref > .linkb, .ref-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; min-block-size: 48px; inline-size: 100%; } .ref .url { flex: 1 1 200px; font-weight: 600; min-inline-size: 0; overflow-wrap: anywhere; } .ref .mark { font-weight: 400; } .ref-b { display: grid; gap: 20px; padding-block: 8px 16px; } .got { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 28px; } .got dt { color: var(--ink-2); font-size: .9375rem; }
 .points > li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 4px 18px; padding-block: 12px; border-block-start: 1px solid var(--rule); align-items: baseline; } .points b { font-weight: 700; } .points .take { color: var(--work); } .points .drop { color: var(--ink-2); } .points .change { color: var(--guess); } .points .more { grid-column: 1 / -1; } .refs-s { display: grid; gap: 12px; } .refs-s bdi { display: block; font-weight: 600; overflow-wrap: anywhere; } .src { color: var(--ink-2); font-size: .9375rem; }
 
 /* company, usage, first run */
@@ -123,17 +123,18 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
 
 /* notices */
 .alert { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; max-inline-size: 1200px; margin: 0 auto 24px; padding: 16px 20px; border: 2px solid var(--bad); border-radius: var(--r); background: var(--surface); } .alert > div { flex: 1 1 260px; min-inline-size: 0; } .alert.calm { border-color: var(--edge); }
-.toast { position: fixed; inset-block-end: 24px; inset-inline-start: 50%; translate: var(--mid, -50%) 0; padding: 12px 20px; border-radius: var(--r-s); background: var(--act); color: var(--act-ink); box-shadow: 0 6px 20px #0003; opacity: 0; transform: translateY(12px); visibility: hidden; transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 180ms; z-index: 5; } [dir=rtl] .toast { --mid: 50%; } .toast.on { opacity: 1; transform: none; visibility: visible; }
+.toast { position: fixed; inset-block-start: 20px; inset-inline-start: 50%; translate: var(--mid, -50%) 0; padding: 12px 20px; border-radius: var(--r-s); background: var(--act); color: var(--act-ink); box-shadow: 0 6px 20px #0003; opacity: 0; transform: translateY(-12px); visibility: hidden; transition: opacity 180ms var(--ease), transform 180ms var(--ease), visibility 180ms; z-index: 5; } [dir=rtl] .toast { --mid: 50%; } .toast.on { opacity: 1; transform: none; visibility: visible; }
 .skel { display: grid; gap: 16px; inline-size: 100%; } .skel i { block-size: 56px; border-radius: var(--r); background: var(--rule); animation: dim 1.4s ease-in-out infinite alternate; } .skel i:first-child { block-size: 34px; inline-size: 45%; } @keyframes dim { to { opacity: .5; } }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; } .tabs a { padding: 9px 14px; min-block-size: 44px; border-radius: var(--r-s); color: var(--ink-2); text-decoration: none; } .tabs a[aria-current] { background: var(--surface); color: var(--ink); font-weight: 600; }
 
 @media (hover: hover) and (pointer: fine) { .btn:not(.quiet, .plain, .stop, .segb):hover:not(:disabled) { background: var(--act-hover); } .yours .btn.act:hover:not(:disabled) { background: #1f5342; } .btn.quiet:hover:not(:disabled), .pick:hover { border-color: var(--ink); } .shell nav a:hover, .mini-use:hover { background: var(--shell-on); color: var(--shell-ink); } .row:hover { background: var(--well); } .linkb:hover:not(:disabled), .link:hover, .back:hover { text-decoration: underline; text-decoration-color: currentColor; text-underline-offset: 4px; } .tabs a:hover { color: var(--ink); } }
 @media (max-width: 1180px) { .cols, .gatec { grid-template-columns: minmax(0, 1fr) 290px; gap: 28px; } main { padding-inline: 28px; } .row { grid-template-columns: minmax(0, 1fr) 150px auto; } .row .path.mini { display: none; } .app { grid-template-columns: 196px minmax(0, 1fr); } .spec > div { grid-template-columns: 120px minmax(0, 1fr) 116px; } }
 @media (max-width: 860px) {
+  html { scroll-padding-block-end: 90px; }
   .app { display: block; padding-block-end: 68px; } .shell { position: static; block-size: auto; padding: 10px 16px; } .mini-use { display: none; }
   .shell nav { position: fixed; inset: auto 0 0; z-index: 4; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--shell); padding: 6px; } .shell nav a { flex-direction: column; gap: 2px; padding: 5px 2px; font-size: .8125rem; position: relative; } .shell nav b { position: absolute; inset-block-start: 1px; inset-inline-start: calc(50% + 8px); margin: 0; font-size: .75rem; min-inline-size: 20px; padding: 0 5px; }
   main { padding: 22px 16px 40px; } h1 { font-size: 1.5rem; } .first h1 { font-size: 1.75rem; } .cols, .gatec, .meters, .scope { grid-template-columns: minmax(0, 1fr); } .where { grid-template-columns: 1fr 1fr; gap: 16px 20px; } .yours { padding: 20px; grid-template-columns: minmax(0, 1fr); } .yours > .btn { justify-self: start; } .decide.yours { position: static; }
-  .pathbox .st { gap: 0; } .pathbox .nm { display: none; } .path-short { display: block; margin-block-start: 10px; font-weight: 600; } .row { grid-template-columns: minmax(0, 1fr) auto; } .row .mark { grid-row: 2; } .spec > div { grid-template-columns: minmax(0, 1fr) auto; } .spec dd:not(.sm) { grid-column: 1 / -1; grid-row: 2; } .sheet { padding: 22px 20px; } .p-doc .paper { padding: 22px 18px; } .top-r > .btn { inline-size: 100%; } .bar { inset-block-end: 66px; } .bar .btn.act { flex: 1 1 100%; } .toast { inset-block-end: 84px; inline-size: max-content; max-inline-size: 90vw; } .talk .person > div { max-inline-size: 92%; } .points > li { grid-template-columns: minmax(0, 1fr) auto; } .points > li > b { grid-column: 1; } .points > li > div { grid-column: 1 / -1; grid-row: 2; } .points > li > .btn { grid-column: 2; grid-row: 1; }
+  .pathbox .st { gap: 0; } .pathbox .nm { display: none; } .path-short { display: block; margin-block-start: 10px; font-weight: 600; } .row { grid-template-columns: minmax(0, 1fr) auto; } .row .mark { grid-row: 2; } .spec > div { grid-template-columns: minmax(0, 1fr) auto; } .spec dd:not(.sm) { grid-column: 1 / -1; grid-row: 2; } .sheet { padding: 22px 20px; } .p-doc .paper { padding: 22px 18px; } .top-r > .btn { inline-size: 100%; } .bar { inset-block-end: 66px; } .bar .btn.act { flex: 1 1 100%; } .toast { inline-size: max-content; max-inline-size: 90vw; } .talk .person > div { max-inline-size: 92%; } .points > li { grid-template-columns: minmax(0, 1fr) auto; } .points > li > b { grid-column: 1; } .points > li > div { grid-column: 1 / -1; grid-row: 2; } .points > li > .btn { grid-column: 2; grid-row: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: 1ms !important; } .st.now::after { display: none; } .btn:active:not(:disabled) { transform: none; } }
 @media (forced-colors: active) { .st > i, .st::before, .gauge i, .gauge b, .mark > i { forced-color-adjust: none; } .pick.on { outline: 2px solid; } }
@@ -143,6 +144,7 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
 
 /* the preview's own strip; not part of the app */
 .demo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-block-size: 40px; padding: 5px 16px; background: light-dark(#fff, #1d2c26); color: var(--ink); border-block-end: 1px solid var(--rule); font-size: .875rem; } .demo label { font-weight: 400; } .demo select { min-block-size: 30px; max-inline-size: 210px; padding: 2px 8px; border: 1px solid var(--edge); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
+@media (min-width: 861px) { .demo { position: sticky; inset-block-start: 0; z-index: 6; block-size: 41px; } .shell { inset-block-start: 41px; block-size: calc(100dvh - 41px); } .app { min-block-size: calc(100dvh - 41px); } .decide.yours { inset-block-start: 65px; } }
 </style>
 </head>
 <body>
@@ -176,7 +178,7 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
     journey: { now: 'איפה אנחנו', why: 'למה', next: 'מה אחר כך', gets: 'מה יהיה לך בסוף השלב' },
     open: {
       title: 'פתיחת פרויקט חדש', lead: 'אין צורך לדעת איך בונים. כותבים מה שידוע, ומה שחסר נשאל אחר כך.',
-      kind: 'מה צריך לבנות?', kinds: { website: 'אתר', web_app: 'מערכת או אפליקציה בדפדפן', mobile_app: 'אפליקציה לטלפון', automation: 'חיבור או אוטומציה', data_ai: 'נתונים או בינה מלאכותית', not_sure: 'לא בטוח' },
+      kind: 'מה צריך לבנות?', kinds: { website: 'אתר', 'web-app': 'מערכת או אפליקציה בדפדפן', mobile: 'אפליקציה לטלפון', automation: 'חיבור או אוטומציה', data: 'נתונים או בינה מלאכותית', 'not-sure': 'לא בטוח' },
       kindHint: 'לא בטוח? זו תשובה טובה. נברר את זה יחד.',
       need: 'מה הצורך, במילים שלך', needHint: 'משפט אחד או עמוד שלם. נשמור את המילים בדיוק כמו שנכתבו.',
       who: 'למי זה מיועד?', whoHint: 'מי ישתמש בזה, ובאיזה רגע ביום שלהם.',
@@ -236,12 +238,13 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
       names: { G0: 'קבלת הפרויקט', G1: 'האפיון', G2: 'התכנית וההיקף', G3: 'העיצוב', G4: 'קבלת התוצאה', G5: 'מסירה' }, notOk: 'לא עבר',
     },
     douglas: { title: 'דאגלס', lead: 'הקול של החברה. הוא מדבר איתך, והוא מעביר את מה שאמרת לכל השאר.', input: 'לכתוב לדאגלס…', you: 'את/ה', newHint: 'רוצה לבנות משהו חדש? פותחים פרויקט, ודאגלס ילווה אותך משם.', who: { douglas: 'דאגלס', person: 'ההודעה שלך' } },
+    roles: { AM: 'מנהל לקוח', DM: 'מנהל העבודה', PM: 'מנהל מוצר', UXR: 'חוקר משתמשים', UI: 'מעצב', ARCH: 'ארכיטקט', FE: 'מפתח המסכים', BE: 'מפתח השרת', MOB: 'מפתח האפליקציה', DATA: 'מהנדס נתונים', OPS: 'מהנדס תשתית', SRE: 'מהנדס תפעול', SEC: 'מהנדס אבטחה', QA: 'מהנדס בדיקות', TW: 'כותב התוכן', REL: 'מנהל גרסאות', SUP: 'תמיכה', FIN: 'בקרת עלויות', LEG: 'רישוי ופרטיות', KM: 'ניהול ידע ואיכות' },
     company: { title: 'מי עובד בחברה', lead: 'כל תפקיד עושה דבר אחד. מי שבונה אף פעם לא בודק את עצמו.', working: 'עובדים עכשיו', free: 'פנויים', nobody: 'אף אחד לא עובד ברגע זה.', on: 'על' },
     usage: { title: 'השימוש ב־Claude', lead: 'החברה עובדת על התכנית שלך ב־Claude. כאן רואים כמה ממנה נוצל.', session: 'חמש השעות האחרונות', week: 'השבוע', used: 'נוצלו', resets: 'מתחדש', line: (n) => `עוצרים ב־${n}%`, control: 'איפה לעצור', controlHint: 'כשהשימוש מגיע לקו, לא מתחילה עבודה חדשה. מה שנשאר מעל הקו נשמר לשימוש שלך ב־Claude.', save: 'לשמור', saved: 'הקו עודכן.', unreadable: 'לא הצלחנו לקרוא את השימוש', unreadableBody: 'בלי הקריאה הזו לא מתחילים עבודה חדשה. ננסה שוב לבד.', paused: 'השימוש הגיע לקו', pausedBody: (t) => `שום עבודה חדשה לא מתחילה. ממשיכים לבד ${t}.`, pausedShort: 'העבודה עצרה בקו השימוש', ok: 'העבודה יכולה להמשיך.' , less: 'להוריד', more: 'להעלות' },
     settings: { title: 'הגדרות', language: 'שפה', name: 'השם שלך', nameHint: 'ככה דאגלס יפנה אליך, וככה יירשמו הפרויקטים.', save: 'לשמור', saved: 'נשמר.', old: 'הנתונים מהגרסה הקודמת', oldYes: 'העתקנו אותם למקום בטוח, והמקור נשאר כמו שהיה. הם לא הפכו לפרויקטים כאן.', oldNo: 'מצאנו אותם במחשב הזה. עוד אין להם עותק, ובמקור לא נגענו.', oldAt: 'הועתק', about: 'גרסה', theme: 'מראה', themes: { auto: 'כמו במחשב', light: 'בהיר', dark: 'כהה' } },
     start: { title: 'ברוכים הבאים ל־HallWard', lead: 'חברת תוכנה שבונה בשבילך, ומובילה אותך לשם צעד אחר צעד.', s1: 'Claude במחשב הזה', s1ok: 'מצאנו את Claude, והוא מחובר לתכנית שלך.', s1no: 'לא מצאנו את Claude במחשב הזה. צריך להתקין אותו ואז לבדוק שוב.', s1out: 'מצאנו את Claude, אבל הוא לא מחובר. פותחים אותו, מתחברים, וחוזרים לכאן.', s1silent: 'Claude לא ענה. אפשר לבדוק שוב.', s1wait: 'בודקים…', recheck: 'לבדוק שוב', s2: 'שפה ושם', s3: 'הפרויקט הראשון', s3body: 'פותחים פרויקט, ודאגלס מתחיל לשאול.', next: 'להמשיך', nameMissing: 'צריך שם כדי להמשיך.', later: 'לא עכשיו' },
     lost: { title: 'אין קשר למנוע', body: 'מה שמוצג כאן הוא המצב האחרון שראינו.', at: 'מהשעה', first: 'עוד לא הצלחנו להתחבר. ננסה שוב לבד.', retry: 'לנסות שוב' },
-    refused: 'זה לא נרשם', refusedRules: { 'gate-closed': 'ההחלטה הזו כבר התקבלה.' }, refusedPlain: 'המנוע לא קיבל את הבקשה. אפשר לנסות שוב.',
+    refused: 'זה לא נרשם', refusedRules: { 'gate-closed': 'ההחלטה הזו כבר התקבלה.', 'round-closed': 'השאלות האלה כבר נענו.', 'questions-closed': 'השאלות האלה כבר נענו.', 'playback-closed': 'הסיכום הזה כבר נענה.', 'project-held': 'הפרויקט מושהה. צריך להמשיך אותו קודם.', 'project-closed': 'הפרויקט סגור.', 'already-waiting': 'כבר יש משהו פתוח שמחכה לך בפרויקט הזה.', 'no-change': 'התשובה זהה לקודמת, אז אין מה לשנות.', 'too-late': 'כבר אי אפשר לשנות את זה כאן. אפשר לבקש שינוי בפרויקט.', 'too-big': 'זה גדול מדי. אפשר לקצר, או לצרף קבצים קטנים יותר.', files: 'אחד הקבצים לא התקבל. מותר עד 5 קבצים, 5 מגה־בייט ביחד.', links: 'אחד הקישורים לא תקין.' }, refusedPlain: 'המנוע לא קיבל את הבקשה. אפשר לנסות שוב.',
     toastClose: 'לסגור את ההודעה', copy: 'העתקה', notFound: 'את הפרויקט הזה לא מצאנו.', roleSome: 'אחד התפקידים', words: { and: 'וגם' }, 
     demo: { strip: 'נתונים לדוגמה', view: 'מצב לצפייה' },
   };
@@ -268,7 +271,7 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
     journey: { now: 'Where we are', why: 'Why', next: 'What comes next', gets: 'What you’ll have at the end' },
     open: {
       title: 'Start a new project', lead: 'You don’t need to know how it gets built. Write what you know; we’ll ask about the rest.',
-      kind: 'What do you need built?', kinds: { website: 'A website', web_app: 'A system or app in the browser', mobile_app: 'A phone app', automation: 'A connection or automation', data_ai: 'Data or AI', not_sure: 'Not sure' },
+      kind: 'What do you need built?', kinds: { website: 'A website', 'web-app': 'A system or app in the browser', mobile: 'A phone app', automation: 'A connection or automation', data: 'Data or AI', 'not-sure': 'Not sure' },
       kindHint: 'Not sure? That’s a good answer. We’ll work it out together.',
       need: 'What you need, in your own words', needHint: 'One line or a whole page. We keep your words exactly as written.',
       who: 'Who is it for?', whoHint: 'Who will use it, and at what moment of their day.',
@@ -328,12 +331,13 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
       names: { G0: 'Taking the project', G1: 'The specification', G2: 'The plan and its size', G3: 'The design', G4: 'Accepting the result', G5: 'Delivery' }, notOk: 'did not pass',
     },
     douglas: { title: 'Douglas', lead: 'The company’s voice. He talks with you and passes what you say to everyone else.', input: 'Write to Douglas…', you: 'You', newHint: 'Want something new built? Start a project and Douglas will lead you from there.', who: { douglas: 'Douglas', person: 'Your message' } },
+    roles: { AM: 'Client manager', DM: 'Work manager', PM: 'Product manager', UXR: 'User researcher', UI: 'Designer', ARCH: 'Architect', FE: 'Screen developer', BE: 'Server developer', MOB: 'App developer', DATA: 'Data engineer', OPS: 'Infrastructure engineer', SRE: 'Operations engineer', SEC: 'Security engineer', QA: 'Test engineer', TW: 'Writer', REL: 'Release manager', SUP: 'Support', FIN: 'Cost control', LEG: 'Licences and privacy', KM: 'Knowledge and quality' },
     company: { title: 'Who works in the company', lead: 'Each role does one thing. Whoever builds never checks their own work.', working: 'Working now', free: 'Available', nobody: 'Nobody is working at this moment.', on: 'on' },
     usage: { title: 'Your Claude usage', lead: 'The company works on your Claude plan. This is how much of it has been used.', session: 'Last five hours', week: 'This week', used: 'used', resets: 'Resets', line: (n) => `We stop at ${n}%`, control: 'Where to stop', controlHint: 'When usage reaches the line, no new work starts. What is above the line stays free for your own use of Claude.', save: 'Save', saved: 'The line was updated.', unreadable: 'We couldn’t read your usage', unreadableBody: 'Without this reading no new work starts. We’ll try again by ourselves.', paused: 'Usage has reached the line', pausedBody: (t) => `No new work starts. We continue by ourselves ${t}.`, pausedShort: 'Work stopped at the usage line', ok: 'Work can continue.', less: 'Lower', more: 'Raise' },
     settings: { title: 'Settings', language: 'Language', name: 'Your name', nameHint: 'How Douglas addresses you, and the name on your projects.', save: 'Save', saved: 'Saved.', old: 'Data from the previous version', oldYes: 'We copied it somewhere safe and left the original as it was. It was not turned into projects here.', oldNo: 'We found it on this computer. It has no copy yet, and the original is untouched.', oldAt: 'Copied', about: 'Version', theme: 'Appearance', themes: { auto: 'Match computer', light: 'Light', dark: 'Dark' } },
     start: { title: 'Welcome to HallWard', lead: 'A software company that builds for you and leads you there step by step.', s1: 'Claude on this computer', s1ok: 'We found Claude, and it is signed in to your plan.', s1no: 'We didn’t find Claude on this computer. Install it, then check again.', s1out: 'We found Claude, but it isn’t signed in. Open it, sign in, and come back here.', s1silent: 'Claude didn’t answer. You can check again.', s1wait: 'Checking…', recheck: 'Check again', s2: 'Language and name', s3: 'Your first project', s3body: 'Start a project and Douglas begins asking.', next: 'Continue', nameMissing: 'Enter a name to continue.', later: 'Not now' },
     lost: { title: 'No connection to the engine', body: 'This is the last state we saw.', at: 'From', first: 'We haven’t connected yet. We’ll keep trying.', retry: 'Try again' },
-    refused: 'This was not recorded', refusedRules: { 'gate-closed': 'This decision was already made.' }, refusedPlain: 'The engine did not accept the request. You can try again.',
+    refused: 'This was not recorded', refusedRules: { 'gate-closed': 'This decision was already made.', 'round-closed': 'These questions were already answered.', 'questions-closed': 'These questions were already answered.', 'playback-closed': 'This summary was already answered.', 'project-held': 'The project is on hold. Resume it first.', 'project-closed': 'The project is closed.', 'already-waiting': 'Something in this project is already waiting for you.', 'no-change': 'That’s the same answer as before, so nothing changes.', 'too-late': 'It’s too late to change this here. You can request a change in the project.', 'too-big': 'That’s too large. Shorten it, or attach smaller files.', files: 'One of the files was not accepted. Up to 5 files, 5 MB together.', links: 'One of the links isn’t valid.' }, refusedPlain: 'The engine did not accept the request. You can try again.',
     toastClose: 'Dismiss', copy: 'Copy', notFound: 'We couldn’t find this project.', roleSome: 'One of the roles', words: { and: 'and' },
     demo: { strip: 'Sample data', view: 'State to view' },
   };
@@ -372,7 +376,8 @@ main { padding: 32px 40px 72px; min-inline-size: 0; } .page { max-inline-size: 1
     const sent = (a) => (Array.isArray(a) ? answer(a[0], a[1]) : { ok: true, status: 200, json: a && typeof a === 'object' ? a : null, text: '' });
     return {
       kind: 'core', now: () => Date.now(),
-      home: () => read(paths.home()), project: (id) => read(paths.project(id)), doc: (id, p) => read(paths.doc(id, p)),
+      // The core takes its own short names, never the door's addresses (company.rs, read_address).
+      home: () => read('home'), project: (id) => read(`project:${id}`), doc: (id, p) => read(`doc:${id}:${p}`),
       send: (what, body) => T.core.invoke('company_send', { what, body }).then(sent),
       gate: (g) => T.core.invoke('gate_decide', { gate: g.gate, decision: g.decision, text: g.text || '' }).then(sent),
       openResult: (project) => T.core.invoke('open_result', { project }).then(sent),
@@ -559,7 +564,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   function reset(to) {
     timers.forEach(clearTimeout); timers = []; state = to; P = build(); home = copy(F.home);
     home.roles.forEach((r) => { r.purpose = PURPOSE[r.code]; r.busy = r.code === 'FE' ? { project: 'p-5', step: 'build', since: iso(3) } : null; }); home.engine.old_town.backup = { at: '2026-12-26T18:05:00.000Z', files: 12 }; home.settings.client_name = 'דנה'; home.messages.forEach((m) => { if (m.who === 'douglas') m.text = 'שלום, אני דאגלס. ארבעה דברים מחכים לך. הייתי מתחיל בשאלות על מחשבון הטיפים, זה קצר.'; });
-    if (to === 'empty' || to === 'first') P = []; if (to === 'first') home.settings.client_name = '';
+    if (to === 'empty' || to === 'first') P = []; if (to === 'first') home.settings.client_name = 'הלקוח';
     if (to === 'paused') { home.usage.session.pct = 92; home.usage.state = 'paused'; Object.assign(P[4], { state: 'waiting', waits_for: 'usage', now: null }); }
     if (to === 'held') Object.assign(P[4], { state: 'held', now: null }); if (to === 'failed') { P[4].now = null; P[4].runs.slice(-1)[0].status = 'failed'; P[4].runs.slice(-1)[0].ended = iso(1); }
     if (to === 'many') P = [...P, ...Array.from({ length: 34 }, (_, i) => Object.assign(copy(P[i % 2 ? 5 : 4]), { id: `p-${i + 7}`, title: `פרויקט לדוגמה ${i + 7}` }))];
@@ -613,7 +618,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   };
   reset('normal');
   const wire = (answer) => {
-    const gone = () => state === 'lost'; const tell = (json, status = 200) => new Promise((ok, no) => setTimeout(() => (gone() ? no(new Error('no engine')) : ok(answer(status, typeof json === 'string' ? json : JSON.stringify(json)))), 120)); const never = () => new Promise(() => {});
+    const gone = () => state === 'lost'; const tell = (json, status = 200) => new Promise((ok, no) => setTimeout(() => (gone() ? no(new Error('no engine')) : ok(answer(status, typeof json === 'string' ? json : JSON.stringify(json)))), 120)); const never = () => new Promise((ok, no) => { const id = setInterval(() => { if (state !== 'loading') { clearInterval(id); no(new Error('moved on')); } }, 60); });
     const short = (p) => ({ id: p.id, title: p.title, client: p.client, size: p.size, state: p.state, stage: p.stage, waits_for: p.waits_for, now: p.now, updated: p.updated });
     const send = (what, body) => { if (state === 'refused') return tell(F.refused, 409); const a = does[what](copy(body)); return a === null ? tell(F.refused, 409) : tell(a || {}).then((r) => { setTimeout(() => on && on.changed(), 0); return r; }); };
     return {
@@ -629,7 +634,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
     attach(a) {
       app = a; const s = document.getElementById('demo-s'); const names = () => { const en = document.documentElement.lang === 'en'; [...s.options].forEach((o, i) => { o.textContent = STATES[i][en ? 2 : 1]; }); document.getElementById('demo-t').textContent = en ? 'Sample data' : 'נתונים לדוגמה'; document.getElementById('demo-l').textContent = en ? 'State to view' : 'מצב לצפייה'; };
       STATES.forEach(([v]) => s.append(new Option(v, v))); names(); new MutationObserver(names).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-      s.addEventListener('change', () => { const to = s.value; reset(to); a.S.project = {}; a.S.docs = {}; a.S.refused = null; a.S.ui = { theme: a.S.ui.theme }; a.S.plan = undefined; if (to === 'loading') { a.S.home = null; a.S.lost = false; } a.go(START[to] || ''); if (to === 'lost') a.lost(); else { a.S.lost = false; a.paint(); a.read(); } });
+      s.addEventListener('change', () => { const to = s.value; reset(to); a.S.project = {}; a.S.docs = {}; a.S.refused = null; a.S.ui = { theme: a.S.ui.theme }; a.S.plan = undefined; delete a.S.drafts.name; if (to === 'loading') { a.S.home = null; a.S.lost = false; } a.go(START[to] || ''); if (to === 'lost') a.lost(); else { a.S.lost = false; a.paint(); a.read(); setTimeout(a.read, 150); } });
     },
     test: { data: () => ({ home, projects: P }), reset },
   };
@@ -677,7 +682,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
     const wait = S.busy && S.busy === (o.busy || name);
     return h('button', { type: 'button', class: `btn ${o.kind || ''}`.trim(), ...act(name, o.id), disabled: (S.lost && !o.local) || o.disabled, 'aria-disabled': S.busy && !o.local ? 'true' : null, 'aria-busy': wait ? 'true' : null, 'aria-expanded': o.expanded, 'aria-label': o.aria, 'aria-pressed': o.pressed }, wait ? L.sending : label);
   }
-  const link = (label, to, cls, id) => h('a', { href: `#/${to}`, class: cls || 'link', ...act('go', id || to) }, label);
+  const link = (label, to, cls, id) => h('a', { href: S.lost && /\bbtn\b/.test(cls || '') ? null : `#/${to}`, 'aria-disabled': S.lost && /\bbtn\b/.test(cls || '') ? 'true' : null, class: cls || 'link', ...act('go', id || to) }, label);
   const same = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   function when(ts) { if (!ts) return ''; const d = new Date(ts); const time = { hour: '2-digit', minute: '2-digit' }; return new Intl.DateTimeFormat(L.locale, same(d, api.now()) ? time : { day: 'numeric', month: 'long', ...time }).format(d); }
   const time = (ts) => h('time', { datetime: ts, class: 'num' }, when(ts));
@@ -686,7 +691,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   function resetAt(ts) { const d = new Date(ts); return new Intl.DateTimeFormat(L.locale, same(d, api.now()) ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(d); }
   const sect = (title, id, ...kids) => h('section', { class: 'sect', 'aria-labelledby': `h-${id}` }, h('h2', { id: `h-${id}` }, title), kids);
   const mark = (state, word) => h('span', { class: `mark ${state}` }, h('i', { 'aria-hidden': 'true' }), word);
-  function roleName(code) { const list = (S.home && S.home.roles) || []; const r = list.find((x) => x.code === code) || list.find((x) => x.code === String(code).split('-')[0]); return r ? (S.lang === 'en' ? r.title_en : r.title_he) : L.roleSome; }
+  function roleName(code) { const list = (S.home && S.home.roles) || []; const r = list.find((x) => x.code === code) || list.find((x) => x.code === String(code).split('-')[0]); return L.roles[code] || L.roles[String(code).split('-')[0]] || (r ? (S.lang === 'en' ? r.title_en : r.title_he) : L.roleSome); }
   function field(o) {   // a labelled box for words; its hint and its fault are tied to it
     const id = `f-${o.key.replace(/[^\w-]/g, '-')}`; const fault = S.err[o.key]; const v = S.drafts[o.key] || '';
     const ties = [o.hint && `${id}-h`, fault && `${id}-e`].filter(Boolean).join(' ') || null;
@@ -951,7 +956,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
 
   pages.company = () => {
     const C = L.company; const roles = S.home.roles || []; const busy = roles.filter((r) => r.busy); const free = roles.filter((r) => !r.busy);
-    const line = (r) => { const p = r.busy && (S.home.projects || []).find((x) => x.id === r.busy.project); return h('li', { 'data-id': `role-${r.code}` }, r.code === 'AM' ? face() : null, h('div', {}, h('h3', {}, t(S.lang === 'en' ? r.title_en : r.title_he), r.code === 'AM' && ` (${L.douglas.title})`), say('p', '', r.purpose)), p && h('p', { class: 'on' }, mark('now', h('span', {}, link([t(p.title)], `project/${p.id}`, 'link', `role-p-${r.code}`), ' ', since(r.busy.since))))); };
+    const line = (r) => { const p = r.busy && (S.home.projects || []).find((x) => x.id === r.busy.project); return h('li', { 'data-id': `role-${r.code}` }, r.code === 'AM' ? face() : null, h('div', {}, h('h3', {}, t(roleName(r.code)), r.code === 'AM' && ` (${L.douglas.title})`), say('p', '', r.purpose)), p && h('p', { class: 'on' }, mark('now', h('span', {}, link([t(p.title)], `project/${p.id}`, 'link', `role-p-${r.code}`), ' ', since(r.busy.since))))); };
     return [head(C.title, { lead: C.lead }), sect(C.working, 'cw', busy.length ? h('ul', { class: 'roles' }, busy.map(line)) : h('p', { class: 'none' }, C.nobody)), sect(C.free, 'cf', h('ul', { class: 'roles free' }, free.map(line)))];
   };
 
@@ -973,7 +978,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   };
 
   pages.start = () => {
-    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean((S.home.settings || {}).client_name); const at = !ok ? 1 : !named ? 2 : 3;
+    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean(nameOf(S.home.settings)); const at = !ok ? 1 : !named ? 2 : 3;
     const step = (n, title, ...kids) => h('li', { class: n < at ? 'done' : n === at ? 'now' : 'todo', 'aria-current': n === at ? 'step' : null }, h('i', { 'aria-hidden': 'true' }), h('div', {}, h('h2', {}, title), n <= at && kids));
     return [h('div', { class: 'first' }, h('h1', { tabindex: '-1' }, B.title), h('p', { class: 'lead' }, B.lead), h('ol', { class: 'begin' },
       step(1, B.s1, h('p', { role: 'status' }, pl === undefined ? B.s1wait : ok ? B.s1ok : !pl || pl[0] === 1 ? B.s1silent : pl[0] === 0 ? B.s1no : B.s1out), !ok && pl !== undefined && btn(B.recheck, 'plan-check', { kind: 'act' })),
@@ -984,7 +989,9 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   // ---------- the frame ----------
   const skeleton = (n) => h('div', { class: 'skel', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', {})));
   function route() { const [name, id, ...rest] = decodeURI(location.hash.replace(/^#\/?/, '')).split('/'); return { name: name || 'home', id, rest: rest.length ? decodeURIComponent(rest.join('/')) : null }; }
-  const isFirst = () => S.home && !(S.home.projects || []).length && !(S.home.settings || {}).client_name;
+  // Until the person gives a name the engine answers with its own word for "the client".
+  const nameOf = (s) => { const n = (s && s.client_name) || ''; return n === 'הלקוח' ? '' : n; };
+  const isFirst = () => S.home && !(S.home.projects || []).length && !nameOf(S.home.settings);
   function view() {
     const r = route(); let name = pages[r.name] ? r.name : 'home'; let body;
     if (name === 'home' && (isFirst() || S.ui.starting)) name = 'start';
@@ -998,7 +1005,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
         h('nav', { 'aria-label': L.nav.label }, nav.map(([to, k, v]) => h('a', { href: `#/${to}`, 'aria-current': here === k ? 'page' : null, ...act('go', `nav-${k}`) }, icon(k), h('span', {}, v), k === 'home' && waiting > 0 && h('b', { class: 'num', 'aria-label': waiting === 1 ? L.count.one : L.count.many(waiting) }, String(waiting))))),
         u && u.readable && h('a', { class: 'mini-use', href: '#/usage', ...act('go', 'mini-usage') }, h('span', {}, L.usage.title), h('span', { class: 'gauge', 'aria-hidden': 'true' }, h('i', { style: `inline-size:${Math.min(100, u.session.pct)}%` }), h('b', { style: `inset-inline-start:${u.pause_pct}%` })), h('span', { class: 'num' }, h('bdi', { dir: 'ltr' }, `${u.session.pct}%`), ` ${L.usage.used}`))),
       h('main', { id: 'main', tabindex: '-1' },
-        S.lost && h('section', { class: 'alert', role: 'alert', 'data-id': 'lost' }, h('div', {}, h('h2', {}, L.lost.title), h('p', {}, S.at ? [L.lost.body, ' ', L.lost.at, ' ', time(new Date(S.at).toISOString()), '.'] : L.lost.first)), btn(L.lost.retry, 'retry', { kind: 'quiet', local: true })),
+        S.lost && h('section', { class: 'alert', role: 'alert', 'data-id': 'lost' }, h('div', {}, h(S.home ? 'h2' : 'h1', {}, L.lost.title), h('p', {}, S.at && S.home ? [L.lost.body, ' ', L.lost.at, ' ', time(new Date(S.at).toISOString()), '.'] : L.lost.first)), btn(L.lost.retry, 'retry', { kind: 'quiet', local: true })),
         !S.lost && u && u.state === 'paused' && name !== 'usage' && h('section', { class: 'alert calm', role: 'status', 'data-id': 'usage-paused' }, h('div', {}, h('h2', {}, L.usage.pausedShort), h('p', {}, L.usage.pausedBody(resetAt((u.session.pct >= u.pause_pct ? u.session : u.week).resets_at)))), link(L.usage.title, 'usage', 'btn quiet', 'paused-usage')),
         S.refused && h('section', { class: 'alert', role: 'alert', 'data-id': 'refused' }, h('div', {}, h('h2', {}, L.refused), say('p', '', S.refused)), h('button', { type: 'button', class: 'x', 'aria-label': L.toastClose, ...act('refused-close') }, cross())),
         h('div', { class: `page p-${name}`, 'data-key': `${name}/${r.id || ''}/${r.rest || ''}/${body && S.home ? 1 : 0}` }, body)),
@@ -1033,13 +1040,15 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
 
   // ---------- reading ----------
   let reading = false; let again = false;
+  const WAIT = 15000;   // a door that says nothing this long is a lost door, never a frozen screen
+  const timed = (call, wait = WAIT) => { let id; return Promise.race([call, new Promise((_, no) => { id = setTimeout(() => no(new Error('no answer')), wait); })]).finally(() => clearTimeout(id)); };
   async function read() {
     if (reading) { again = true; return; } reading = true;
     try {
-      const r = route(); const a = await api.home(); if (!a.ok || !a.json) throw new Error('home');
+      const r = route(); const a = await timed(api.home()); if (!a.ok || !a.json) throw new Error('home');
       S.home = a.json; if (!S.lang) S.lang = LANG[a.json.settings && a.json.settings.language] ? a.json.settings.language : 'he';
-      if (S.drafts.name === undefined) S.drafts.name = (a.json.settings && a.json.settings.client_name) || '';
-      if (r.id && NEEDS.includes(r.name)) { const p = await api.project(r.id); if (p.ok && p.json) S.project[r.id] = p.json; else if (p.status === 404) S.project[r.id] = null; else throw new Error('project'); if (r.name === 'doc' && r.rest) loadDoc(r.id, r.rest); }
+      if (S.drafts.name === undefined) S.drafts.name = nameOf(a.json.settings);
+      if (r.id && NEEDS.includes(r.name)) { const p = await timed(api.project(r.id)); if (p.ok && p.json) S.project[r.id] = p.json; else if (p.status === 404) S.project[r.id] = null; else throw new Error('project'); if (r.name === 'doc' && r.rest) loadDoc(r.id, r.rest); }
       S.at = api.now(); S.lost = false;
     } catch { S.lost = true; }
     reading = false; paint(); if (isFirst() && S.plan === undefined) checkPlan();
@@ -1062,7 +1071,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   }
   async function press(name, call) {   // one press, one request; a refusal is shown and what was typed is kept
     if (S.busy || S.lost) return null; S.busy = name; S.refused = null; S.err = {}; paint(); let a = null;
-    try { a = await call(); } catch { S.busy = ''; lost(); return null; }
+    try { a = await (name === 'decide' || name === 'open-result' ? call() : timed(call(), 2 * WAIT)); } catch { S.busy = ''; lost(); return null; }
     S.busy = ''; if (!a.ok) { S.refused = refusal(a); paint(); document.querySelector('[data-id=refused]').scrollIntoView({ block: 'nearest' }); return null; } return a;
   }
   const newKey = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -1136,7 +1145,7 @@ globalThis.HWFixtures = {"effect":{"effect":{"fields":["users","look"],"reopens"
   });
   document.addEventListener('change', (e) => {
     const k = e.target.dataset.field; if (e.target.type === 'file') { take([...e.target.files]); e.target.value = ''; return; } if (!k || e.target.type !== 'radio') return;
-    if (k === 'lang') { S.lang = e.target.value; if (S.home && !isFirst() && !S.lost) settings({ language: S.lang }, L.settings.saved); paint(); return; }
+    if (k === 'lang') { S.lang = e.target.value; if (S.home && !isFirst() && !S.lost) settings({ language: S.lang }, LANG[S.lang].settings.saved); paint(); return; }
     if (k === 'theme') { S.ui.theme = e.target.value; store.set('theme', e.target.value); paint(); return; }
     S.drafts[k] = e.target.value; delete S.err[k]; store.set('drafts', S.drafts); if (S.ui.change) S.ui.change.effect = null; paint();
   });

@@ -40,7 +40,7 @@
     const wait = S.busy && S.busy === (o.busy || name);
     return h('button', { type: 'button', class: `btn ${o.kind || ''}`.trim(), ...act(name, o.id), disabled: (S.lost && !o.local) || o.disabled, 'aria-disabled': S.busy && !o.local ? 'true' : null, 'aria-busy': wait ? 'true' : null, 'aria-expanded': o.expanded, 'aria-label': o.aria, 'aria-pressed': o.pressed }, wait ? L.sending : label);
   }
-  const link = (label, to, cls, id) => h('a', { href: `#/${to}`, class: cls || 'link', ...act('go', id || to) }, label);
+  const link = (label, to, cls, id) => h('a', { href: S.lost && /\bbtn\b/.test(cls || '') ? null : `#/${to}`, 'aria-disabled': S.lost && /\bbtn\b/.test(cls || '') ? 'true' : null, class: cls || 'link', ...act('go', id || to) }, label);
   const same = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
   function when(ts) { if (!ts) return ''; const d = new Date(ts); const time = { hour: '2-digit', minute: '2-digit' }; return new Intl.DateTimeFormat(L.locale, same(d, api.now()) ? time : { day: 'numeric', month: 'long', ...time }).format(d); }
   const time = (ts) => h('time', { datetime: ts, class: 'num' }, when(ts));
@@ -49,7 +49,7 @@
   function resetAt(ts) { const d = new Date(ts); return new Intl.DateTimeFormat(L.locale, same(d, api.now()) ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'long', hour: '2-digit', minute: '2-digit' }).format(d); }
   const sect = (title, id, ...kids) => h('section', { class: 'sect', 'aria-labelledby': `h-${id}` }, h('h2', { id: `h-${id}` }, title), kids);
   const mark = (state, word) => h('span', { class: `mark ${state}` }, h('i', { 'aria-hidden': 'true' }), word);
-  function roleName(code) { const list = (S.home && S.home.roles) || []; const r = list.find((x) => x.code === code) || list.find((x) => x.code === String(code).split('-')[0]); return r ? (S.lang === 'en' ? r.title_en : r.title_he) : L.roleSome; }
+  function roleName(code) { const list = (S.home && S.home.roles) || []; const r = list.find((x) => x.code === code) || list.find((x) => x.code === String(code).split('-')[0]); return L.roles[code] || L.roles[String(code).split('-')[0]] || (r ? (S.lang === 'en' ? r.title_en : r.title_he) : L.roleSome); }
   function field(o) {   // a labelled box for words; its hint and its fault are tied to it
     const id = `f-${o.key.replace(/[^\w-]/g, '-')}`; const fault = S.err[o.key]; const v = S.drafts[o.key] || '';
     const ties = [o.hint && `${id}-h`, fault && `${id}-e`].filter(Boolean).join(' ') || null;
@@ -314,7 +314,7 @@
 
   pages.company = () => {
     const C = L.company; const roles = S.home.roles || []; const busy = roles.filter((r) => r.busy); const free = roles.filter((r) => !r.busy);
-    const line = (r) => { const p = r.busy && (S.home.projects || []).find((x) => x.id === r.busy.project); return h('li', { 'data-id': `role-${r.code}` }, r.code === 'AM' ? face() : null, h('div', {}, h('h3', {}, t(S.lang === 'en' ? r.title_en : r.title_he), r.code === 'AM' && ` (${L.douglas.title})`), say('p', '', r.purpose)), p && h('p', { class: 'on' }, mark('now', h('span', {}, link([t(p.title)], `project/${p.id}`, 'link', `role-p-${r.code}`), ' ', since(r.busy.since))))); };
+    const line = (r) => { const p = r.busy && (S.home.projects || []).find((x) => x.id === r.busy.project); return h('li', { 'data-id': `role-${r.code}` }, r.code === 'AM' ? face() : null, h('div', {}, h('h3', {}, t(roleName(r.code)), r.code === 'AM' && ` (${L.douglas.title})`), say('p', '', r.purpose)), p && h('p', { class: 'on' }, mark('now', h('span', {}, link([t(p.title)], `project/${p.id}`, 'link', `role-p-${r.code}`), ' ', since(r.busy.since))))); };
     return [head(C.title, { lead: C.lead }), sect(C.working, 'cw', busy.length ? h('ul', { class: 'roles' }, busy.map(line)) : h('p', { class: 'none' }, C.nobody)), sect(C.free, 'cf', h('ul', { class: 'roles free' }, free.map(line)))];
   };
 
@@ -336,7 +336,7 @@
   };
 
   pages.start = () => {
-    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean((S.home.settings || {}).client_name); const at = !ok ? 1 : !named ? 2 : 3;
+    const B = L.start; const pl = S.plan; const ok = Array.isArray(pl) && pl[0] === 2 && pl[1] === true; const named = Boolean(nameOf(S.home.settings)); const at = !ok ? 1 : !named ? 2 : 3;
     const step = (n, title, ...kids) => h('li', { class: n < at ? 'done' : n === at ? 'now' : 'todo', 'aria-current': n === at ? 'step' : null }, h('i', { 'aria-hidden': 'true' }), h('div', {}, h('h2', {}, title), n <= at && kids));
     return [h('div', { class: 'first' }, h('h1', { tabindex: '-1' }, B.title), h('p', { class: 'lead' }, B.lead), h('ol', { class: 'begin' },
       step(1, B.s1, h('p', { role: 'status' }, pl === undefined ? B.s1wait : ok ? B.s1ok : !pl || pl[0] === 1 ? B.s1silent : pl[0] === 0 ? B.s1no : B.s1out), !ok && pl !== undefined && btn(B.recheck, 'plan-check', { kind: 'act' })),
@@ -347,7 +347,9 @@
   // ---------- the frame ----------
   const skeleton = (n) => h('div', { class: 'skel', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', {})));
   function route() { const [name, id, ...rest] = decodeURI(location.hash.replace(/^#\/?/, '')).split('/'); return { name: name || 'home', id, rest: rest.length ? decodeURIComponent(rest.join('/')) : null }; }
-  const isFirst = () => S.home && !(S.home.projects || []).length && !(S.home.settings || {}).client_name;
+  // Until the person gives a name the engine answers with its own word for "the client".
+  const nameOf = (s) => { const n = (s && s.client_name) || ''; return n === 'הלקוח' ? '' : n; };
+  const isFirst = () => S.home && !(S.home.projects || []).length && !nameOf(S.home.settings);
   function view() {
     const r = route(); let name = pages[r.name] ? r.name : 'home'; let body;
     if (name === 'home' && (isFirst() || S.ui.starting)) name = 'start';
@@ -361,7 +363,7 @@
         h('nav', { 'aria-label': L.nav.label }, nav.map(([to, k, v]) => h('a', { href: `#/${to}`, 'aria-current': here === k ? 'page' : null, ...act('go', `nav-${k}`) }, icon(k), h('span', {}, v), k === 'home' && waiting > 0 && h('b', { class: 'num', 'aria-label': waiting === 1 ? L.count.one : L.count.many(waiting) }, String(waiting))))),
         u && u.readable && h('a', { class: 'mini-use', href: '#/usage', ...act('go', 'mini-usage') }, h('span', {}, L.usage.title), h('span', { class: 'gauge', 'aria-hidden': 'true' }, h('i', { style: `inline-size:${Math.min(100, u.session.pct)}%` }), h('b', { style: `inset-inline-start:${u.pause_pct}%` })), h('span', { class: 'num' }, h('bdi', { dir: 'ltr' }, `${u.session.pct}%`), ` ${L.usage.used}`))),
       h('main', { id: 'main', tabindex: '-1' },
-        S.lost && h('section', { class: 'alert', role: 'alert', 'data-id': 'lost' }, h('div', {}, h('h2', {}, L.lost.title), h('p', {}, S.at ? [L.lost.body, ' ', L.lost.at, ' ', time(new Date(S.at).toISOString()), '.'] : L.lost.first)), btn(L.lost.retry, 'retry', { kind: 'quiet', local: true })),
+        S.lost && h('section', { class: 'alert', role: 'alert', 'data-id': 'lost' }, h('div', {}, h(S.home ? 'h2' : 'h1', {}, L.lost.title), h('p', {}, S.at && S.home ? [L.lost.body, ' ', L.lost.at, ' ', time(new Date(S.at).toISOString()), '.'] : L.lost.first)), btn(L.lost.retry, 'retry', { kind: 'quiet', local: true })),
         !S.lost && u && u.state === 'paused' && name !== 'usage' && h('section', { class: 'alert calm', role: 'status', 'data-id': 'usage-paused' }, h('div', {}, h('h2', {}, L.usage.pausedShort), h('p', {}, L.usage.pausedBody(resetAt((u.session.pct >= u.pause_pct ? u.session : u.week).resets_at)))), link(L.usage.title, 'usage', 'btn quiet', 'paused-usage')),
         S.refused && h('section', { class: 'alert', role: 'alert', 'data-id': 'refused' }, h('div', {}, h('h2', {}, L.refused), say('p', '', S.refused)), h('button', { type: 'button', class: 'x', 'aria-label': L.toastClose, ...act('refused-close') }, cross())),
         h('div', { class: `page p-${name}`, 'data-key': `${name}/${r.id || ''}/${r.rest || ''}/${body && S.home ? 1 : 0}` }, body)),
@@ -396,13 +398,15 @@
 
   // ---------- reading ----------
   let reading = false; let again = false;
+  const WAIT = 15000;   // a door that says nothing this long is a lost door, never a frozen screen
+  const timed = (call, wait = WAIT) => { let id; return Promise.race([call, new Promise((_, no) => { id = setTimeout(() => no(new Error('no answer')), wait); })]).finally(() => clearTimeout(id)); };
   async function read() {
     if (reading) { again = true; return; } reading = true;
     try {
-      const r = route(); const a = await api.home(); if (!a.ok || !a.json) throw new Error('home');
+      const r = route(); const a = await timed(api.home()); if (!a.ok || !a.json) throw new Error('home');
       S.home = a.json; if (!S.lang) S.lang = LANG[a.json.settings && a.json.settings.language] ? a.json.settings.language : 'he';
-      if (S.drafts.name === undefined) S.drafts.name = (a.json.settings && a.json.settings.client_name) || '';
-      if (r.id && NEEDS.includes(r.name)) { const p = await api.project(r.id); if (p.ok && p.json) S.project[r.id] = p.json; else if (p.status === 404) S.project[r.id] = null; else throw new Error('project'); if (r.name === 'doc' && r.rest) loadDoc(r.id, r.rest); }
+      if (S.drafts.name === undefined) S.drafts.name = nameOf(a.json.settings);
+      if (r.id && NEEDS.includes(r.name)) { const p = await timed(api.project(r.id)); if (p.ok && p.json) S.project[r.id] = p.json; else if (p.status === 404) S.project[r.id] = null; else throw new Error('project'); if (r.name === 'doc' && r.rest) loadDoc(r.id, r.rest); }
       S.at = api.now(); S.lost = false;
     } catch { S.lost = true; }
     reading = false; paint(); if (isFirst() && S.plan === undefined) checkPlan();
@@ -425,7 +429,7 @@
   }
   async function press(name, call) {   // one press, one request; a refusal is shown and what was typed is kept
     if (S.busy || S.lost) return null; S.busy = name; S.refused = null; S.err = {}; paint(); let a = null;
-    try { a = await call(); } catch { S.busy = ''; lost(); return null; }
+    try { a = await (name === 'decide' || name === 'open-result' ? call() : timed(call(), 2 * WAIT)); } catch { S.busy = ''; lost(); return null; }
     S.busy = ''; if (!a.ok) { S.refused = refusal(a); paint(); document.querySelector('[data-id=refused]').scrollIntoView({ block: 'nearest' }); return null; } return a;
   }
   const newKey = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : `k-${Date.now()}-${Math.random().toString(36).slice(2)}`);
@@ -499,7 +503,7 @@
   });
   document.addEventListener('change', (e) => {
     const k = e.target.dataset.field; if (e.target.type === 'file') { take([...e.target.files]); e.target.value = ''; return; } if (!k || e.target.type !== 'radio') return;
-    if (k === 'lang') { S.lang = e.target.value; if (S.home && !isFirst() && !S.lost) settings({ language: S.lang }, L.settings.saved); paint(); return; }
+    if (k === 'lang') { S.lang = e.target.value; if (S.home && !isFirst() && !S.lost) settings({ language: S.lang }, LANG[S.lang].settings.saved); paint(); return; }
     if (k === 'theme') { S.ui.theme = e.target.value; store.set('theme', e.target.value); paint(); return; }
     S.drafts[k] = e.target.value; delete S.err[k]; store.set('drafts', S.drafts); if (S.ui.change) S.ui.change.effect = null; paint();
   });
