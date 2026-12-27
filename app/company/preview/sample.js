@@ -135,7 +135,7 @@
   };
   reset('normal');
   const wire = (answer) => {
-    const gone = () => state === 'lost'; const tell = (json, status = 200) => new Promise((ok, no) => setTimeout(() => (gone() ? no(new Error('no engine')) : ok(answer(status, typeof json === 'string' ? json : JSON.stringify(json)))), 120)); const never = () => new Promise(() => {});
+    const gone = () => state === 'lost'; const tell = (json, status = 200) => new Promise((ok, no) => setTimeout(() => (gone() ? no(new Error('no engine')) : ok(answer(status, typeof json === 'string' ? json : JSON.stringify(json)))), 120)); const never = () => new Promise((ok, no) => { const id = setInterval(() => { if (state !== 'loading') { clearInterval(id); no(new Error('moved on')); } }, 60); });
     const short = (p) => ({ id: p.id, title: p.title, client: p.client, size: p.size, state: p.state, stage: p.stage, waits_for: p.waits_for, now: p.now, updated: p.updated });
     const send = (what, body) => { if (state === 'refused') return tell(F.refused, 409); const a = does[what](copy(body)); return a === null ? tell(F.refused, 409) : tell(a || {}).then((r) => { setTimeout(() => on && on.changed(), 0); return r; }); };
     return {
@@ -151,7 +151,7 @@
     attach(a) {
       app = a; const s = document.getElementById('demo-s'); const names = () => { const en = document.documentElement.lang === 'en'; [...s.options].forEach((o, i) => { o.textContent = STATES[i][en ? 2 : 1]; }); document.getElementById('demo-t').textContent = en ? 'Sample data' : 'נתונים לדוגמה'; document.getElementById('demo-l').textContent = en ? 'State to view' : 'מצב לצפייה'; };
       STATES.forEach(([v]) => s.append(new Option(v, v))); names(); new MutationObserver(names).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-      s.addEventListener('change', () => { const to = s.value; reset(to); a.S.project = {}; a.S.docs = {}; a.S.refused = null; a.S.ui = { theme: a.S.ui.theme }; a.S.plan = undefined; if (to === 'loading') { a.S.home = null; a.S.lost = false; } a.go(START[to] || ''); if (to === 'lost') a.lost(); else { a.S.lost = false; a.paint(); a.read(); } });
+      s.addEventListener('change', () => { const to = s.value; reset(to); a.S.project = {}; a.S.docs = {}; a.S.refused = null; a.S.ui = { theme: a.S.ui.theme }; a.S.plan = undefined; delete a.S.drafts.name; if (to === 'loading') { a.S.home = null; a.S.lost = false; } a.go(START[to] || ''); if (to === 'lost') a.lost(); else { a.S.lost = false; a.paint(); a.read(); setTimeout(a.read, 150); } });
     },
     test: { data: () => ({ home, projects: P }), reset },
   };
