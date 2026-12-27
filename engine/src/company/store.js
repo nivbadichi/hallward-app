@@ -18,6 +18,7 @@ const MAX_DOC = 1024 * 1024;
 // Ids shown to people and used as folder names are made here (p-1, c-1, r-1), never from a
 // person's words. A counter only goes up, so an id is never given twice.
 const MIGRATIONS = [
+  // 1: the company as it was first built.
   `CREATE TABLE counters (kind TEXT PRIMARY KEY, n INTEGER NOT NULL);
    CREATE TABLE clients (
      n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL UNIQUE, language TEXT NOT NULL, created INTEGER NOT NULL);
@@ -72,6 +73,12 @@ const MIGRATIONS = [
    CREATE TABLE log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, project_id TEXT, kind TEXT NOT NULL, text TEXT NOT NULL);
    CREATE TABLE usage (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, reading_json TEXT NOT NULL);
    CREATE TABLE settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL);`,
+  // 2: the sites read before the questions (plan section 15). The text of their pages is not here:
+  //    it is kept as files in the project's evidence folder.
+  `CREATE TABLE refs (
+     project_id TEXT NOT NULL REFERENCES projects(id), n INTEGER NOT NULL, url TEXT NOT NULL, origin TEXT NOT NULL,
+     status TEXT NOT NULL DEFAULT 'queued', reason TEXT, read_at INTEGER, pages_json TEXT NOT NULL DEFAULT '[]',
+     look_seen INTEGER NOT NULL DEFAULT 0, breakdown_json TEXT, points_json TEXT NOT NULL DEFAULT '[]', PRIMARY KEY (project_id, n));`,
 ];
 
 function openStore(base, { busyMs = DEFAULT_BUSY_MS } = {}) {

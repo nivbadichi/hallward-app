@@ -78,7 +78,7 @@ function schemaOf(samples) {
   }
   return { types, keys, item: lists.length ? schemaOf(lists) : null };
 }
-const ISO = new Set(['created', 'updated', 'started', 'ended', 'since', 'asked', 'answered', 'opened', 'decided', 'resets_at']);
+const ISO = new Set(['read_at', 'created', 'updated', 'started', 'ended', 'since', 'asked', 'answered', 'opened', 'decided', 'resets_at']);
 function fits(value, schema, at) {
   const type = value === null ? 'null' : Array.isArray(value) ? 'list' : typeof value;
   assert.ok(schema.types.has(type), `${at} is ${type}, the fixtures have ${[...schema.types].join(' or ')}`);
@@ -118,7 +118,11 @@ test('a project has the frozen shape in every state it passes through', (t) => {
 
   ok(c.setProject(id, { title: 'מחשבון', size: 'XS', playbook: 'websites', stage: 'S1', step: 'interview', journey: fixture('project-interview').journey }));
   ok(c.setStage(id, 'S0', 'done')); ok(c.setStage(id, 'S1', 'active'));
-  ok(c.askRound(id, { intro: 'נתחיל', items: ITEMS }));
+  const site = fixture('project-interview').references[0];
+  const added = ok(c.addLink({ project: id, url: site.url })).reference;
+  ok(c.saveReference(id, { ...site, id: added, pages: site.pages.map((p) => ({ ...p, text: 'raw page text' })) }));
+  ok(c.saveReference(id, { url: 'https://missing.example', status: 'failed', reason: 'לא ענה' }));
+  ok(c.askRound(id, { intro: 'נתחיל', items: [{ ...ITEMS[0], ref: added }, ITEMS[1]] }));
   assert.equal(look('interview', 'interview').stages[1].status, 'waiting');
   ok(c.answerRound({ project: id, round: 1, answers: ANSWERS }));
   assert.equal(c.project(id).state, 'active');
@@ -491,4 +495,59 @@ test('listeners hear after the write, a failing one harms nothing, a refusal is 
   const kept = JSON.stringify(again.facts(id));
   again.close();
   assert.equal(kept, before);
+});
+
+test('links become sites to read: only http, at most ten, only before G2', (t) => {
+  const c = open(t);
+  const id = begin(c, { links: ['https://a.example', 'https://a.example', 'http://b.example/x'] });
+  assert.deepEqual(c.project(id).references.map((r) => [r.id, r.url, r.origin, r.status]), [['ref-1', 'https://a.example', 'client', 'queued'], ['ref-2', 'http://b.example/x', 'client', 'queued']]);
+  for (const url of ['ftp://a.b', 'javascript:alert(1)', 'https://me:secret@a.example', 'a.example', null]) refused(c.addLink({ project: id, url }), 'links');
+  assert.deepEqual(c.addLink({ project: id, url: 'https://a.example' }), { ok: true, reference: 'ref-1', created: false });
+  for (let n = 3; n <= 10; n += 1) ok(c.addLink({ project: id, url: `https://a.example/${n}` }));
+  ok(c.saveReference(id, { url: 'https://found.example', origin: 'search', status: 'read' }));
+  refused(c.addLink({ project: id, url: 'https://a.example/11' }), 'links');
+  refused(c.openProject(opening({ links: Array.from({ length: 11 }, (_, n) => `https://a.example/${n}`) })), 'links');
+  const other = begin(c);
+  approved(c, other);
+  refused(c.addLink({ project: other, url: 'https://a.example' }), 'too-late');
+});
+
+const POINTS = [{ id: 'p1', text: 'בלי כפתור', decision: 'take', why: 'חוסך צעד' }, { id: 'p2', text: 'הרשמה', decision: 'drop', why: 'לא נחוץ' }];
+test('the text of a page is kept as evidence and reaches neither a view nor the repository', (t) => {
+  const c = open(t);
+  const [id, other] = [begin(c, { links: ['https://a.example'] }), begin(c)];
+  ok(c.saveReference(id, { id: 'ref-1', status: 'read', pages: [{ url: 'https://a.example/', title: 'x', ok: true, reason: null, text: 'RAW-WORDS' }], points: POINTS }));
+  assert.deepEqual(c.pagesOf(id), [{ reference: 'ref-1', url: 'https://a.example/', title: 'x', text: 'RAW-WORDS' }]);
+  assert.deepEqual(c.pagesOf(other), []);
+  assert.ok(!JSON.stringify([c.project(id), c.facts(id), c.home()]).includes('RAW-WORDS'));
+  assert.deepEqual(fs.readdirSync(path.join(c.paths(id).evidence, 'references')), ['ref-1.json']);
+  ok(c.saveReference(id, { id: 'ref-1', status: 'partly' }));
+  assert.equal(c.pagesOf(id).length, 1, 'an update without pages keeps them');
+  for (const bad of [{ id: 'ref-9' }, { id: '../ref-1' }]) refused(c.saveReference(id, bad), 'no-reference');
+  refused(c.saveReference(other, { id: 'ref-1' }), 'no-reference');
+  for (const bad of [{ id: 'ref-1', status: 'x' }, { id: 'ref-1', points: [{ ...POINTS[0], decision: 'copy' }] }, { id: 'ref-1', pages: ['x'] }]) refused(c.saveReference(id, bad), 'shape');
+});
+
+test('a corrected point keeps the person\'s words, reopens the summary, and after G1 is a change request', (t) => {
+  const c = open(t);
+  const id = begin(c, { links: ['https://a.example'] });
+  ok(c.saveReference(id, { id: 'ref-1', status: 'read', points: POINTS }));
+  understood(c, id);
+  const gate = gateOpen(c, id);
+  const fix = { project: id, reference: 'ref-1', point: 'p1', decision: 'drop', text: 'דווקא עדיף כפתור' };
+  refused(c.correctReference({ ...fix, text: '' }), 'text');
+  refused(c.correctReference({ ...fix, point: 'p9' }), 'no-reference');
+  refused(c.correctReference({ ...fix, decision: 'x' }), 'decision');
+  assert.equal(ok(c.correctReference(fix)).effect.reopens, 'playback');
+  const after = c.facts(id);
+  assert.deepEqual([after.playback.status, after.project.state], ['corrected', 'active']);
+  refused(go(c, gate), 'gate-closed');
+  ok(c.saveReference(id, { id: 'ref-1', points: [{ ...POINTS[0], text: 'other' }] }));
+  assert.deepEqual(c.facts(id).references[0].points, [{ ...POINTS[0], decision: 'drop', correction: 'דווקא עדיף כפתור' }], 'a later reading never overwrites the person');
+  ok(c.offerPlayback(id, { sections: SECTIONS }));
+  ok(c.answerPlayback({ project: id, n: 2, decision: 'confirm' }));
+  ok(go(c, gateOpen(c, id)));
+  assert.equal(ok(c.correctReference({ ...fix, decision: 'take', text: 'חזרתי בי' })).effect.reopens, 'change');
+  assert.equal(c.facts(id).references[0].points[0].decision, 'drop');
+  assert.match(c.facts(id).changes[0].text, /חזרתי בי/);
 });

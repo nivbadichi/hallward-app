@@ -25,6 +25,10 @@ const FILE_ENDINGS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.pdf', '.txt', 
 const TEXT_DOCS = ['.md', '.txt', '.json', '.csv'];
 const MAX_FILES = 5;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_LINKS = 10;
+const MAX_REFERENCES = 40;
+const REF_STATUS = ['queued', 'reading', 'read', 'partly', 'failed'];
+const POINT_DECISIONS = ['take', 'change', 'drop'];
 const STAGE = /^S\d{1,2}$/;
 const WORD = /^[\w.:+-]{1,80}$/;
 const DEFAULT_CLIENT = 'הלקוח';
@@ -104,7 +108,7 @@ function checkItems(items, max, interview) {
       id: q.id, text: textOf(q.text, 'A question', { max: 1000 }), why: textOf(q.why, 'The reason for a question', { max: 1000 }),
       options, recommended, free_text: q.free_text !== false || !options.length,
     };
-    return interview ? { topic: typeof q.topic === 'string' ? q.topic.slice(0, 80) : '', allow_delegate: q.allow_delegate !== false, ...out } : out;
+    return interview ? { topic: typeof q.topic === 'string' ? q.topic.slice(0, 80) : '', allow_delegate: q.allow_delegate !== false, ref: typeof q.ref === 'string' ? q.ref : null, ...out } : out;
   });
 }
 
@@ -156,13 +160,32 @@ function checkFiles(files) {
   });
 }
 
-function checkLinks(links) {
-  return listOf(links, 'The links', 20).map((link) => {
-    let url = null;
-    if (typeof link === 'string' && link.length <= 2000) { try { url = new URL(link.trim()); } catch { /* said below */ } }
-    if (!url || !['http:', 'https:'].includes(url.protocol)) no('links', 'A link must start with http:// or https://.');
-    return link.trim();
+// A link is kept as it was given and read later by the engine, never here. A name and password
+// inside a link are refused: they would be kept in the open and sent on.
+function checkLink(link) {
+  let url = null;
+  if (typeof link === 'string' && link.length <= 2000) { try { url = new URL(link.trim()); } catch { /* said below */ } }
+  if (!url || !['http:', 'https:'].includes(url.protocol)) no('links', 'A link must start with http:// or https://.');
+  if (url.username || url.password) no('links', 'A link cannot hold a user name or a password.');
+  return link.trim();
+}
+
+// What was learned of a site, brought to its exact shape. `kept` are the points as they stand: one
+// that the person corrected stays as he left it, whatever a later reading says.
+function checkPoints(points, kept) {
+  const seen = new Set();
+  const corrected = kept.filter((o) => o.correction !== null);
+  const fresh = listOf(points, 'The points', 40).map((x) => {
+    oneId(x, seen, 'the points');
+    if (!POINT_DECISIONS.includes(x.decision)) no('shape', 'A point is taken, changed or dropped.');
+    return { id: x.id, text: textOf(x.text, 'A point', { max: 1000 }), decision: x.decision, why: textOf(x.why, 'The reason of a point', { max: 1000 }), correction: null };
   });
+  return [...fresh.map((x) => corrected.find((o) => o.id === x.id) || x), ...corrected.filter((o) => !seen.has(o.id))];
+}
+function checkBreakdown(b) {
+  if (b === null) return null;
+  if (!isObject(b)) no('shape', 'The breakdown is not a record.');
+  return Object.fromEntries(['capabilities', 'content', 'structure', 'visual'].map((k) => [k, textOf(b[k], 'The breakdown', { min: 0, max: 4000 })]));
 }
 
 function openCompany({ base, now = () => Date.now(), company = null }) {
@@ -245,6 +268,22 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   }
   const lastDecision = (id, gate) => one('SELECT decision FROM gate_decisions WHERE project_id = ? AND gate = ? ORDER BY n DESC LIMIT 1', id, gate);
   const passed = (id, gate) => PASSES.includes((lastDecision(id, gate) || {}).decision);
+
+  // ---- The sites read before the questions.
+  function newReference(id, url, origin) {
+    const { n } = one('SELECT COUNT(*) + 1 AS n FROM refs WHERE project_id = ?', id);
+    if (n > MAX_REFERENCES) no('links', 'The project already has as many sites as it can hold.');
+    run('INSERT INTO refs (project_id, n, url, origin) VALUES (?, ?, ?, ?)', id, n, url, origin);
+    return `ref-${n}`;
+  }
+  const referenceOf = (id, ref) => {
+    const m = /^ref-(\d{1,4})$/.exec(typeof ref === 'string' ? ref : '');
+    return m && one('SELECT * FROM refs WHERE project_id = ? AND n = ?', id, Number(m[1]));
+  };
+  const referencesOf = (id) => all('SELECT * FROM refs WHERE project_id = ? ORDER BY n', id).map((r) => ({
+    id: `ref-${r.n}`, url: r.url, origin: r.origin, status: r.status, reason: r.reason, read_at: r.read_at, pages: parse(r.pages_json),
+    look_seen: Boolean(r.look_seen), breakdown: parse(r.breakdown_json), points: parse(r.points_json),
+  }));
 
   // ---- Settings and the plan's usage.
   function settings() {
@@ -344,7 +383,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
       state: p.state, stage: p.stage, stages: stagesOf(id).map((s) => ({ id: s.id, status: s.status, started: iso(s.started), ended: iso(s.ended) })),
       hold_reason: p.hold_reason, created: iso(p.created), updated: iso(p.updated), lock_hash: p.lock_hash, waits_for: waitsFor(p, running), now: nowOf(running),
       opening: parse(p.opening_json), interview: { rounds: all('SELECT * FROM rounds WHERE project_id = ? ORDER BY n', id).map(roundView) },
-      playback: playbackView(lastPlayback(id)), spec: specView(p), journey: parse(p.journey_json),
+      playback: playbackView(lastPlayback(id)), spec: specView(p), references: referencesOf(id).map((r) => ({ ...r, read_at: iso(r.read_at) })), journey: parse(p.journey_json),
       questions: asked && { id: asked.id, stage: asked.stage, items: parse(asked.items_json) },
       gate: g && { id: g.id, gate: g.gate, covers: g.covers, n: g.n, title: g.title, seat: g.seat, text: g.text, recommendation: g.recommendation, evidence: g.evidence, checks: g.checks, actions: DECISIONS, opened: iso(g.opened) },
       gates_done: all('SELECT * FROM gate_decisions WHERE project_id = ? ORDER BY id', id)
@@ -373,9 +412,10 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
         const lang = language === undefined || language === null ? settings().language : language;
         if (!['he', 'en'].includes(lang)) no('language', 'The language is Hebrew or English.');
         const name = client === undefined || client === null ? settings().client_name : textOf(client, 'The client\'s name', { max: 80 }).trim();
+        if (Array.isArray(links) && links.length > MAX_LINKS) no('links', `At most ${MAX_LINKS} links can be added to a project.`);
         const opening = {
           kind, need: said, who_for: textOf(whoFor, 'Who it is for', { min: 0, max: 4000 }), have: textOf(have, 'What already exists', { min: 0, max: 4000 }),
-          deadline: textOf(deadline, 'The deadline', { min: 0, max: 400 }), links: checkLinks(links),
+          deadline: textOf(deadline, 'The deadline', { min: 0, max: 400 }), links: [...new Set(listOf(links, 'The links', MAX_LINKS).map(checkLink))],
         };
         const ready = checkFiles(listOf(files, 'The files', 1000));
         opening.files = ready.map((f) => f.entry);
@@ -392,6 +432,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
         run(`INSERT INTO projects (n, id, client_id, key, title, request, language, opening_json, spec_json, created, updated)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, n, id, owner.id, key, titleFrom(said), said, lang, JSON.stringify(opening), JSON.stringify(emptySpec(lang)), at, at);
         for (const stage of FIRST_STAGES) run('INSERT INTO stages (project_id, stage, status, started) VALUES (?, ?, ?, ?)', id, stage, stage === 'S0' ? 'active' : 'todo', stage === 'S0' ? at : null);
+        for (const link of opening.links) newReference(id, link, 'client');
         const place = paths(id);
         fs.mkdirSync(path.dirname(place.root), { recursive: true, mode: 0o700 });
         // Not recursive: a folder that is already there is not this project's, so nothing is mixed.
@@ -459,6 +500,63 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
     return done(id);
   });
 
+  // Something the summary rests on has changed: the summary is no longer the agreed one, and the
+  // project goes back to understanding. Only before G1.
+  function reopen(p, why) {
+    const { id } = p;
+    // An approval asked for on the strength of the old words is taken back, not left to be given.
+    // Questions about stuck work stay: they are answered whatever the specification says.
+    run("UPDATE gates SET status = 'withdrawn' WHERE project_id = ? AND status = 'open'", id);
+    const last = lastPlayback(id);
+    if (last && last.status !== 'corrected') run("UPDATE playbacks SET status = 'corrected', correction = ?, answered = ? WHERE project_id = ? AND n = ?", why, now(), id, last.n);
+    if (!openThing(id)) stopWaiting(p);
+    if (last && p.stage !== 'S1') {
+      run("UPDATE stages SET status = 'todo', started = NULL, ended = NULL WHERE project_id = ? AND stage IN ('S2', 'S3')", id);
+      run("UPDATE stages SET status = 'active', started = COALESCE(started, ?), ended = NULL WHERE project_id = ? AND stage = 'S1'", now(), id);
+      run("UPDATE projects SET stage = 'S1', step = NULL WHERE id = ?", id);
+    }
+    touch(id);
+  }
+  const afterG1 = (he) => (he ? 'הדרישות כבר אושרו, ולכן זה יירשם כבקשת שינוי. נבדוק מה היא משפיעה ונחזור אליך.'
+    : 'The requirements are already approved, so this becomes a change request. We will check what it affects and come back to you.');
+  // A run at work read the old words and would write them back over the new ones.
+  const notBusy = (id) => { if (runningOf(id)) no('busy', 'The team is working on this right now. Change it when this step ends.'); };
+
+  const addLink = ({ project: id, url } = {}) => write(() => {
+    openProjectOr(id);
+    const link = checkLink(url);
+    if (passed(id, 'G2')) no('too-late', 'The scope is already approved. Ask for a change and put the link in it.');
+    const theirs = referencesOf(id).filter((r) => r.origin === 'client');
+    const same = theirs.find((r) => r.url === link);
+    if (same) return { silent: true, value: { ok: true, reference: same.id, created: false } };
+    if (theirs.length >= MAX_LINKS) no('links', `At most ${MAX_LINKS} links can be added to a project.`);
+    const reference = newReference(id, link, 'client');
+    touch(id);
+    return done(id, { ok: true, reference, created: true });
+  });
+  // The person's word on one point of a site that was read. His words are kept beside the point.
+  const correctReference = ({ project: id, reference, point, decision, text } = {}) => write(() => {
+    const p = openProjectOr(id);
+    const r = referenceOf(id, reference) || no('no-reference', 'There is no such site in this project.');
+    const points = parse(r.points_json);
+    const at = points.find((x) => x.id === point) || no('no-reference', 'There is no such point.');
+    if (!POINT_DECISIONS.includes(decision)) no('decision', 'A point is taken, changed or dropped.');
+    const said = textOf(text, 'What to correct', { max: 4000 });
+    const he = p.language !== 'en';
+    if (passed(id, 'G1')) {
+      const word = { take: ['לקחת', 'take'], change: ['לשנות', 'change'], drop: ['לא לקחת', 'leave out'] }[decision][he ? 0 : 1];
+      run('INSERT INTO changes (project_id, text, created) VALUES (?, ?, ?)', id, `${r.url}: ${at.text} (${word}). ${said}`, now());
+      touch(id);
+      return done(id, { ok: true, effect: { fields: [], reopens: 'change', text: afterG1(he) }, changed: true });
+    }
+    notBusy(id);
+    Object.assign(at, { decision, correction: said });
+    run('UPDATE refs SET points_json = ? WHERE project_id = ? AND n = ?', JSON.stringify(points), id, r.n);
+    reopen(p, he ? `תיקון לדוגמה ${r.url}, "${at.text}": ${said}` : `A correction to the example ${r.url}, "${at.text}": ${said}`);
+    addLog(id, 'answer-changed', `A point of ${reference} was corrected.`);
+    return done(id, { ok: true, effect: { fields: [], reopens: 'playback', text: he ? 'רשמנו את התיקון. נחזור אליך לאישור שהבנו נכון.' : 'We noted the correction. We will come back to you to confirm that we understood.' }, changed: true });
+  });
+
   // Changing an answer that was given. Before G1 the fields that rest on it are emptied and the
   // summary is no longer the agreed one; after G1 the agreed work changes only by a change request.
   const changeAnswer = ({ project: id, round, id: itemId, preview = false, ...given } = {}) => write(() => {
@@ -475,7 +573,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
     const effect = {
       fields: touched.map((f) => f.id), reopens: agreed ? 'change' : 'playback',
       text: agreed
-        ? (he ? 'הדרישות כבר אושרו, ולכן זה יירשם כבקשת שינוי. נבדוק מה היא משפיעה ונחזור אליך.' : 'The requirements are already approved, so this becomes a change request. We will check what it affects and come back to you.')
+        ? afterG1(he)
         : (he ? `${names ? `נעדכן באפיון: ${names}. ` : ''}אחר כך נחזור אליך לאישור שהבנו נכון.` : `${names ? `We will update in the specification: ${names}. ` : ''}Then we will come back to you to confirm that we understood.`),
     };
     if (preview !== false) return { silent: true, value: { ok: true, effect, changed: false } };
@@ -485,27 +583,13 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
       touch(id);
       return done(id, { ok: true, effect, changed: true });
     }
-    // A run at work read the old answer and would write it back over the new one.
-    if (runningOf(id)) no('busy', 'The team is working on this right now. Change the answer when this step ends.');
+    notBusy(id);
     item.answer = { ...answer, answered: iso(now()) };
     run('UPDATE rounds SET items_json = ? WHERE project_id = ? AND n = ?', JSON.stringify(items), id, round);
     for (const f of touched) Object.assign(f, { status: 'empty', text: '', from: null });
     spec.version += 1;
     saveSpec(id, spec);
-    // An approval asked for on the strength of the old answer is taken back, not left to be given.
-    // Questions about stuck work stay: they are answered whatever the specification says.
-    run("UPDATE gates SET status = 'withdrawn' WHERE project_id = ? AND status = 'open'", id);
-    const last = lastPlayback(id);
-    if (last && last.status !== 'corrected') {
-      run("UPDATE playbacks SET status = 'corrected', correction = ?, answered = ? WHERE project_id = ? AND n = ?", he ? `התשובה השתנתה: ${item.text}` : `An answer changed: ${item.text}`, now(), id, last.n);
-    }
-    if (!openThing(id)) stopWaiting(p);
-    if (last && p.stage !== 'S1') {
-      const at = now();
-      run("UPDATE stages SET status = 'todo', started = NULL, ended = NULL WHERE project_id = ? AND stage IN ('S2', 'S3')", id);
-      run("UPDATE stages SET status = 'active', started = COALESCE(started, ?), ended = NULL WHERE project_id = ? AND stage = 'S1'", at, id);
-      run("UPDATE projects SET stage = 'S1', step = NULL WHERE id = ?", id);
-    }
+    reopen(p, he ? `התשובה השתנתה: ${item.text}` : `An answer changed: ${item.text}`);
     addLog(id, 'answer-changed', `An answer of round ${round} was changed.`);
     return done(id, { ok: true, effect, changed: true });
   });
@@ -647,6 +731,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
       interview: { rounds: all('SELECT * FROM rounds WHERE project_id = ? ORDER BY n', id).map((r) => ({ ...roundView(r), asked: r.asked, answered: r.answered })) },
       playback: said && { ...playbackView(said), asked: said.asked, answered: said.answered },
       spec,
+      references: referencesOf(id),
     };
   }
   const activeProjects = () => all("SELECT p.*, c.name AS client_name FROM projects p JOIN clients c ON c.id = p.client_id WHERE p.state = 'active' ORDER BY p.n")
@@ -832,7 +917,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   });
   const askRound = (id, { intro, items } = {}) => write(() => {
     const p = mayAsk(id);
-    const asked = checkItems(items, 5, true).map((i) => ({ ...i, answer: null }));
+    const asked = checkItems(items, 5, true).map((i) => ({ ...i, ref: referenceOf(id, i.ref) ? i.ref : null, answer: null }));
     const { n } = one('SELECT COUNT(*) + 1 AS n FROM rounds WHERE project_id = ?', id);
     run('INSERT INTO rounds (project_id, n, intro, items_json, asked) VALUES (?, ?, ?, ?, ?)', id, n, textOf(intro, 'The opening words', { max: 2000 }), JSON.stringify(asked), now());
     startWaiting(p);
@@ -878,7 +963,7 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
         const seen = new Set();
         spec.requirements = listOf(value, 'The requirements', 200).map((r) => {
           oneId(r, seen, 'the requirements');
-          return { id: r.id, text: textOf(r.text, 'A requirement', { max: 4000 }), priority: textOf(r.priority, 'The priority', { max: 40 }), accept: listOf(r.accept === undefined ? [] : r.accept, 'The acceptance criteria', 50).map((a) => textOf(a, 'An acceptance criterion', { max: 2000 })) };
+          return { id: r.id, text: textOf(r.text, 'A requirement', { max: 4000 }), priority: textOf(r.priority, 'The priority', { max: 40 }), refs: listOf(r.refs === undefined ? [] : r.refs, 'The references', 40).map((x) => textOf(x, 'A reference', { max: 100 })), accept: listOf(r.accept === undefined ? [] : r.accept, 'The acceptance criteria', 50).map((a) => textOf(a, 'An acceptance criterion', { max: 2000 })) };
         });
       } else if (key === 'assumptions') {
         // Only the person confirms an assumption, and only in the words he was shown.
@@ -891,6 +976,58 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
     saveSpec(id, spec);
     return done(id, { ok: true, version: spec.version });
   });
+
+  // What the engine learned of a site. With an id it updates that one, without an id it adds one
+  // (a result of the search). The pages' text goes to a file of evidence and into no view.
+  const saveReference = (id, given) => write(() => {
+    openProjectOr(id);
+    if (!isObject(given)) no('shape', 'There is nothing to save.');
+    if (given.origin !== undefined && !['client', 'search'].includes(given.origin)) no('shape', 'A site comes from the client or from the search.');
+    if (given.status !== undefined && !REF_STATUS.includes(given.status)) no('shape', 'This is not a status of a site.');
+    const ref = given.id === undefined || given.id === null ? newReference(id, checkLink(given.url), given.origin || 'search') : given.id;
+    const old = referenceOf(id, ref) || no('no-reference', 'There is no such site in this project.');
+    const set = (column, value) => run(`UPDATE refs SET ${column} = ? WHERE project_id = ? AND n = ?`, value, id, old.n);
+    if (given.status !== undefined) set('status', given.status);
+    if (given.reason !== undefined) set('reason', given.reason === null ? null : textOf(given.reason, 'The reason', { max: 1000 }));
+    if (given.read_at !== undefined) {
+      const at = typeof given.read_at === 'string' ? Date.parse(given.read_at) : given.read_at;
+      if (at !== null && !Number.isFinite(at)) no('shape', 'The time of reading is not a time.');
+      set('read_at', at);
+    } else if (['read', 'partly', 'failed'].includes(given.status)) set('read_at', now());
+    if (given.look_seen !== undefined) set('look_seen', given.look_seen === true ? 1 : 0);
+    if (given.breakdown !== undefined) set('breakdown_json', jsonOrNull(checkBreakdown(given.breakdown)));
+    if (given.points !== undefined) set('points_json', JSON.stringify(checkPoints(given.points, parse(old.points_json))));
+    if (given.pages !== undefined) {
+      const pages = listOf(given.pages, 'The pages', 10).map((x) => {
+        if (!isObject(x) || typeof x.url !== 'string' || typeof x.ok !== 'boolean') no('shape', 'A page has no address or does not say whether it was read.');
+        return { url: x.url.slice(0, 2000), title: String(x.title ?? '').slice(0, 300), ok: x.ok, reason: x.reason === null || x.reason === undefined ? null : String(x.reason).slice(0, 1000), text: typeof x.text === 'string' ? x.text : null };
+      });
+      set('pages_json', JSON.stringify(pages.map(({ text, ...shown }) => shown)));
+      const read = pages.filter((x) => x.text !== null);
+      if (read.length) {
+        const dir = path.join(paths(id).evidence, 'references');
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        const file = path.join(dir, `${ref}.json`);
+        fs.writeFileSync(`${file}.new`, JSON.stringify(read.map(({ url, title, text }) => ({ url, title, text }))), { mode: 0o600 });
+        fs.renameSync(`${file}.new`, file);
+      }
+    }
+    touch(id);
+    return done(id, { ok: true, id: ref });
+  });
+  // The text of every page that was read for a project: [{ reference, url, title, text }].
+  function pagesOf(id) {
+    const place = paths(id);
+    if (!place) return [];
+    return referencesOf(id).flatMap((r) => {
+      let raw;
+      try { raw = fs.readFileSync(path.join(place.evidence, 'references', `${r.id}.json`), 'utf8'); } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      }
+      return JSON.parse(raw).map((x) => ({ reference: r.id, ...x }));
+    });
+  }
 
   const setChange = (changeId, status) => write(() => {
     const c = Number.isInteger(changeId) ? one('SELECT * FROM changes WHERE id = ?', changeId) : null;
@@ -927,8 +1064,8 @@ function openCompany({ base, now = () => Date.now(), company = null }) {
   }
 
   return {
-    home, project, openProject, say, answerRound, changeAnswer, answerPlayback, answerQuestions, gateSlipFacts, decideGate, requestChange, hold, resume, setSettings, doc,
-    facts, activeProjects, startRun, finishRun, interruptRunning, setProject, setStage, saveUnits, setUnit, openGate, askQuestions, askRound, offerPlayback, updateSpec,
+    home, project, openProject, addLink, correctReference, say, answerRound, changeAnswer, answerPlayback, answerQuestions, gateSlipFacts, decideGate, requestChange, hold, resume, setSettings, doc,
+    facts, activeProjects, startRun, finishRun, interruptRunning, setProject, setStage, saveUnits, setUnit, openGate, askQuestions, askRound, offerPlayback, updateSpec, saveReference, pagesOf,
     setChange, writeDoc, recordUsage, latestUsage, paths, runDir,
     log: (id, kind, text) => write(() => { addLog(id, kind, text); return { silent: true, value: { ok: true } }; }),
     setEngineInfo(info) { engine = { ...engine, ...info }; },
