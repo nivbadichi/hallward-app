@@ -60,9 +60,9 @@ function firstChars(value, most) {
  * The pages, ready to stand inside a brief. Two things keep the text in its place: a fence that is
  * random for every call, so no page can hold it, and a bar in front of every quoted line, so no line
  * of a page can look like a line of the brief. Titles and addresses are the page's words too and
- * stand inside.
+ * stand inside. `design` is what design-read.js returned; its values stand inside as well.
  */
-function quoteForResearch(pages) {
+function quoteForResearch(pages, design = null) {
   const quoted = (Array.isArray(pages) ? pages : [])
     .filter((page) => page && page.ok !== false && typeof page.text === 'string')
     .map((page, i) => [
@@ -72,6 +72,8 @@ function quoteForResearch(pages) {
       '',
       ...firstChars(cleanText(page.text), PAGE_CHARS).split('\n'),
     ].map((line) => `| ${line}`).join('\n'))
+    .concat(design && Array.isArray(design.values) && design.values.length
+      ? [['design values read from the code', ...design.values.map((v) => oneLine(`${v.kind}; ${v.name}; ${v.value}; ${v.from}; ${v.where}; used ${v.count}`))].map((line) => `| ${line}`).join('\n')] : [])
     .join('\n|\n');
   let fence;
   do fence = `QUOTED-${crypto.randomBytes(16).toString('hex')}`; while (quoted.includes(fence));
@@ -89,6 +91,7 @@ function quoteForResearch(pages) {
 
 const BREAKDOWN = { capabilities: 600, content: 600, structure: 600, visual: 600 };
 const POINT = { text: 300, why: 300 };
+const SUMMARY = 600;
 const DECISIONS = ['take', 'change', 'drop'];
 const MOST_POINTS = 12;
 
@@ -114,23 +117,30 @@ function withoutAddressesAndMarkup(value) {
 const plainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
- * The answer of the research step, or a refusal: { ok, breakdown, points, why }. A point may carry the
+ * The answer of the research step, or a refusal: { ok, breakdown, design, points, why }. A point may carry the
  * `id` and `correction` of the stored shape; both are set here and never taken from the answer.
  */
 function cleanRecord(answer) {
-  const refuse = (why) => ({ ok: false, breakdown: null, points: [], why });
+  const refuse = (why) => ({ ok: false, breakdown: null, design: null, points: [], why });
   const text = (value, most) => {
     if (typeof value !== 'string' || value.length > most) return null;
     return withoutAddressesAndMarkup(value) || null;
   };
   try {
-    if (!plainObject(answer) || Object.keys(answer).sort().join() !== 'breakdown,points') return refuse('The answer must hold breakdown and points, and nothing else.');
+    if (!plainObject(answer) || !['breakdown,points', 'breakdown,design,points'].includes(Object.keys(answer).sort().join())) return refuse('The answer must hold breakdown, points and design, and nothing else.');
     if (!plainObject(answer.breakdown) || Object.keys(answer.breakdown).sort().join() !== Object.keys(BREAKDOWN).sort().join()) return refuse('The breakdown must hold capabilities, content, structure and visual, and nothing else.');
     if (!Array.isArray(answer.points) || answer.points.length > MOST_POINTS) return refuse(`The points must be a list of at most ${MOST_POINTS}.`);
     const breakdown = {};
     for (const [key, most] of Object.entries(BREAKDOWN)) {
       breakdown[key] = text(answer.breakdown[key], most);
       if (!breakdown[key]) return refuse(`breakdown.${key} must be words, at most ${most} characters.`);
+    }
+    let design = null;
+    if (answer.design !== undefined && answer.design !== null) {
+      // Only the words: the values are the engine's own reading and never come back from a run.
+      if (!plainObject(answer.design) || Object.keys(answer.design).join() !== 'summary') return refuse('The design must hold a summary, and nothing else.');
+      design = { summary: text(answer.design.summary, SUMMARY) };
+      if (!design.summary) return refuse(`design.summary must be words, at most ${SUMMARY} characters.`);
     }
     const points = [];
     for (const [i, point] of answer.points.entries()) {
@@ -142,7 +152,7 @@ function cleanRecord(answer) {
       if (!said || !why) return refuse(`Point ${i + 1} needs words of at most ${POINT.text} characters and a reason of at most ${POINT.why}.`);
       points.push({ id: `p${i + 1}`, text: said, decision: point.decision, why, correction: null });
     }
-    return { ok: true, breakdown, points, why: null };
+    return { ok: true, breakdown, design, points, why: null };
   } catch {
     return refuse('The answer could not be read.');
   }
