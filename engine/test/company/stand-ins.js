@@ -83,8 +83,8 @@ function standInGit() {
   const copy = (from, to) => { for (const f of files(from)) { fs.mkdirSync(path.dirname(path.join(to, f)), { recursive: true }); fs.copyFileSync(path.join(from, f), path.join(to, f)); } };
   const branchDir = (repo, branch) => path.join(repo, '.git', 'branches', branch.replace(/\//g, '__'));
   return {
-    async initRepo({ repo }) { fs.mkdirSync(path.join(repo, '.git', 'branches'), { recursive: true }); },
-    async addWorktree({ repo, dir, branch }) { fs.mkdirSync(dir, { recursive: true }); copy(repo, dir); fs.writeFileSync(path.join(dir, '.git'), JSON.stringify({ repo, branch })); },
+    async initRepo({ repo }) { fs.mkdirSync(path.join(repo, '.git', 'branches'), { recursive: true }); return { ok: true }; },
+    async addWorktree({ repo, dir, branch }) { fs.mkdirSync(dir, { recursive: true }); copy(repo, dir); fs.writeFileSync(path.join(dir, '.git'), JSON.stringify({ repo, branch })); return { ok: true }; },
     async commitAll({ dir }) {
       const dot = path.join(dir, '.git');
       if (fs.statSync(dot).isFile()) {
@@ -93,11 +93,11 @@ function standInGit() {
         fs.rmSync(to, { recursive: true, force: true });
         copy(dir, to);
       }
-      return { commit: 'a1b2c3d', changed: true };
+      return { ok: true, commit: 'a1b2c3d', changed: 1 };
     },
-    async mergeUnit({ repo, branch }) { const from = branchDir(repo, branch); if (!fs.existsSync(from)) throw new Error(`no branch ${branch}`); copy(from, repo); return { commit: 'd4c3b2a' }; },
-    async diffOf({ dir }) { return files(dir).filter((f) => !f.startsWith('docs')).map((f) => `+++ ${f}`).join('\n'); },
-    async removeWorktree({ dir }) { fs.rmSync(dir, { recursive: true, force: true }); },
+    async mergeUnit({ repo, branch }) { const from = branchDir(repo, branch); if (!fs.existsSync(from)) return { ok: false, why: `no branch ${branch}` }; copy(from, repo); return { ok: true, commit: 'd4c3b2a' }; },
+    async diffOf({ dir }) { return { ok: true, diff: files(dir).filter((f) => !f.startsWith('docs')).map((f) => `+++ ${f}`).join('\n'), truncated: false }; },
+    async removeWorktree({ dir }) { fs.rmSync(dir, { recursive: true, force: true }); return { ok: true }; },
   };
 }
 

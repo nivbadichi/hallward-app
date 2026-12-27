@@ -51,7 +51,7 @@ function normal(facts) {
 function lineOf(lock) {
   const line = [];
   for (const stage of lock.stages) {
-    for (const given of listOf(stage.steps).filter((s) => !s.waits)) {
+    for (const given of listOf(stage.steps).filter((s) => !s.waits && s.id !== 'research')) {
       const step = { ...given, stage: stage.id };
       const loop = line.find((i) => i.kind === 'units');
       if (step.per_unit && loop) loop.steps.push(step);
@@ -329,6 +329,7 @@ function walk(f) {
   const line = lineOf(f.lock);
   if (!line.some((i) => i.kind === 'interview')) return { do: 'wait', why: 'order', stage: f.project.stage, detail: 'the process has no interview' };
   const plainSteps = line.filter((i) => i.kind === 'step').map((i) => i.step);
+  const last = f.lock.stages.some((s) => s.id === 'S11') ? 'S11' : line.at(-1).stage;
   let floor = 0;
   for (let at = 0; at < line.length; at += 1) {
     const item = line[at];
@@ -340,11 +341,11 @@ function walk(f) {
     if (went.action) return went.action;
     floor = went.floor;
     // The yes to go live is carried out at once, before any closing work.
-    if (item.kind === 'gate' && covers(item.gate).includes('G5') && !f.project.result) return { do: 'engine', act: 'release', stage: item.stage };
+    if (item.kind === 'gate' && covers(item.gate).includes('G5') && !f.project.result) return { do: 'engine', act: 'release', stage: last };
   }
   if (!wentThrough(f, 'G5')) return { do: 'wait', why: 'order', stage: line.at(-1)?.stage, detail: 'the end without the go of G5' };
-  if (!f.project.result) return { do: 'engine', act: 'release', stage: line.at(-1).stage };
-  return { do: 'engine', act: 'live', stage: line.at(-1).stage };
+  if (!f.project.result) return { do: 'engine', act: 'release', stage: last };
+  return { do: 'engine', act: 'live', stage: line.at(-1).kind === 'gate' ? last : line.at(-1).stage };
 }
 
 function single(f, line, at, steps, floor) {
