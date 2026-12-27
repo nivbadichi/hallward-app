@@ -41,6 +41,17 @@
     "delegated": false,
     "preview": true
   },
+  "add-link": {
+    "project": "p-1",
+    "url": "https://example.com"
+  },
+  "correct-reference": {
+    "project": "p-1",
+    "reference": "ref-1",
+    "point": "p1",
+    "decision": "drop",
+    "text": "דווקא עדיף כפתור"
+  },
   "playback": {
     "project": "p-2",
     "n": 1,
