@@ -1,8 +1,10 @@
 // The core starts the team and ends it (ADR-0039, decisions 2 and 3).
 //
-// When the app opens, the core starts the door (`node door/bin/door.js ... --token-from-stdin`)
-// with the Node the installed app carries, or else the one on the computer; the engine runs inside the door. The agents are
-// stand-ins: nothing here starts Claude, and no money is spent. A gatekeeper that holds the
+// When the app opens, the core starts the door for the company (`node door/bin/door.js --company ...
+// --token-from-stdin`, ADR-0054) with the Node the installed app carries, or else the one on the computer; the
+// engine runs inside the door and does its work on the person's own Claude plan. No town is made or opened.
+// The ways that open a town (stand-ins, the plan way, the key way below) are reached by the app's own tests
+// alone, which hold what the company still rests on: the token, the group, the signed yes. A gatekeeper that holds the
 // person's key is started only when real runs are switched on, and no build the owner can run has
 // a way to switch them on (gate.rs, ADR-0042); only the app's own tests do.
 //
@@ -18,9 +20,8 @@
 // - The core keeps the door's standard input open for as long as it lives. The door closes
 //   by itself when that input ends, so it has a second reason to end beside the group.
 //
-// What the page may ask goes through the five operations at the end of this file's `Team`:
-// a read from the closed list, the owner's sentence, opening the line of changes, the
-// owner's yes to a question, and the owner's no.
+// What the page may ask goes through `company_read`, `company_send`, `gate_decide`, `open_result` and
+// `open_line` of this file's `Team`. An answer at a gate is signed as the owner's yes below is.
 //
 // The owner's yes (ADR-0039, decision 4). The page hands a question's number and nothing
 // else, and nothing more is asked of the person (his ruling of 2026-12-08). The core asks
@@ -31,6 +32,7 @@
 // it took it.
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use crate::company;
 use crate::gate;
 use crate::key::{self, Public, Signer};
 use crate::kept::{no_window, Kept};
@@ -38,7 +40,7 @@ use crate::keywin;
 use crate::place;
 use crate::plan;
 use crate::safe::Safe;
-use crate::speak::{parse_port_line, read_slip, slip_in, Door, Ended};
+use crate::speak::{parse_port_line, read_slip, slip_in, Door, Ended, BODY_MAX_BYTES};
 use std::collections::VecDeque;
 use std::ffi::OsString;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -63,6 +65,9 @@ pub(crate) const KEY_TAKEN: &str = "HALLWARD_OWNER_KEY=taken";
 const KEY_REFUSED: &str = "HALLWARD_OWNER_KEY=refused";
 const ONE_YES_AT_A_TIME: &str = "Your answer is already on its way. Wait for it.";
 const SLIP_NOT_READ: &str = "The town's slip for this question could not be read. Nothing was signed.";
+const GATE_SLIP_NOT_READ: &str = "The slip for this decision could not be read. Nothing was signed.";
+const NOT_AN_OPERATION: &str = "The app does not have this operation.";
+const NO_RESULT_ADDRESS: &str = "The result's address could not be read. Nothing was opened.";
 const KEY_NOT_TAKEN: &str = "The town did not take the key for your yes. Nothing was signed. Close HallWard and open it again.";
 // A gatekeeper that fails takes the whole team down, stand-ins included (there is no fall-back to a
 // team without real runs yet: ADR-0042, to be decided with piece 8). So the words say that, and do
@@ -76,6 +81,16 @@ const PLAN_NO_ANSWER: &str = "Claude on this computer did not answer. Open HallW
 const PLAN_NOT_SIGNED_IN: &str = "The team did not start, because Claude on this computer is not signed in to a Claude plan. Sign in to Claude, then open HallWard again.";
 const PLAN_NOT_TAKEN: &str = "The team did not start, because the town did not say it runs on your Claude plan. Opening HallWard again may not help if this repeats.";
 const GATE_NOT_TAKEN: &str ="The team did not start, because the town did not take the gatekeeper for real runs. Opening HallWard again may not help if this repeats.";
+
+/// What the door is started for.
+#[derive(Clone, Copy, PartialEq)]
+enum Opens {
+    /// The company, which is what the app opens. The test seat is a debug build's alone (main.rs).
+    Company { test_seat: bool },
+    /// A sample town: the app's own tests only.
+    #[cfg_attr(not(test), allow(dead_code))]
+    Town,
+}
 
 enum State {
     Starting,
@@ -101,6 +116,7 @@ struct Held {
 }
 
 pub struct Team {
+    opens: Opens,
     state: Mutex<State>,
     turned: Condvar,
     line: Mutex<Line>,
@@ -260,15 +276,22 @@ impl Team {
     /// `program` is the app's own file; `base` is the app's data folder on this computer.
     /// `safe` is where the person's key is kept; it is read only when real runs are switched on,
     /// which they never are in any build the owner can run (gate.rs).
-    pub fn start(tell: Tell, program: PathBuf, base: PathBuf, safe: Arc<dyn Safe>) -> Arc<Team> {
-        Team::start_with(tell, program, base, Arc::new(key::Own::new()), safe, gate::switch(), plan::switch())
+    pub fn start(tell: Tell, program: PathBuf, base: PathBuf, safe: Arc<dyn Safe>, test_seat: bool) -> Arc<Team> {
+        Team::launch(Opens::Company { test_seat }, tell, program, base, Arc::new(key::Own::new()), safe, gate::switch(), plan::switch())
     }
 
-    /// As `start`, with what signs the owner's yes and the switches for real runs named. Only the
-    /// app's own tests name others. The plan way wins: with it on, the key way is not used.
+    /// A team on a sample town, with what signs the owner's yes and the switches for real runs named: the
+    /// app's own tests only. The plan way wins: with it on, the key way is not used.
+    #[cfg(test)]
     fn start_with(tell: Tell, program: PathBuf, base: PathBuf, signer: Arc<dyn Signer>, safe: Arc<dyn Safe>, real: Option<gate::Real>, plan: Option<plan::Plan>) -> Arc<Team> {
+        Team::launch(Opens::Town, tell, program, base, signer, safe, real, plan)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn launch(opens: Opens, tell: Tell, program: PathBuf, base: PathBuf, signer: Arc<dyn Signer>, safe: Arc<dyn Safe>, real: Option<gate::Real>, plan: Option<plan::Plan>) -> Arc<Team> {
         let (plan, real) = plan::choose(plan, real);
         let team = Arc::new(Team {
+            opens,
             state: Mutex::new(State::Starting),
             turned: Condvar::new(),
             line: Mutex::new(Line::Down),
@@ -309,8 +332,10 @@ impl Team {
         // something else (or nothing), so the team does not start and the reason is said plainly.
         // It waits longer than the page's own status does (plan::START_LIMIT); this is on the team's own thread.
         // A plan that allows stand-ins (the app's own) starts them instead of saying why not.
+        // The company opens without a sign-in too: what was already made can be read, and the page says
+        // itself that Claude is not signed in (`plan_status`). So nothing is asked of Claude here.
         let mut plan = self.plan.as_ref();
-        if let Some(on) = plan {
+        if let (Some(on), Opens::Town) = (plan, self.opens) {
             let why = match (on.status)(on, &place::real_work_place(base), plan::START_LIMIT) {
                 None => Some(PLAN_NOT_INSTALLED),
                 Some((false, _, _)) => Some(PLAN_NO_ANSWER),
@@ -330,7 +355,10 @@ impl Team {
         // Everything below that fails drops `kept`, and Windows then ends whatever was started.
         let kept = Kept::new().map_err(|_| "Windows could not make the group that ends the team with the app.".to_string())?;
         node_is_new_enough(&kept, &home)?;
-        let town = place::the_town(&home, base, &|words| engine(&kept, &home, words))?;
+        let town = match self.opens {
+            Opens::Town => Some(place::the_town(&home, base, &|words| engine(&kept, &home, words))?),
+            Opens::Company { .. } => None,
+        };
         let token = new_token().map_err(|_| "The computer gave no random bytes for the team's token.".to_string())?;
 
         // Real runs (gate.rs): nothing here when they are switched off, and then the safe is not read.
@@ -340,7 +368,7 @@ impl Team {
         // in the meantime ends it (and if it was removed already, none is kept and the team goes on
         // without real runs).
         let mut real = None;
-        if let Some(on) = &self.real {
+        if let (Some(on), Opens::Town) = (&self.real, self.opens) {
             if let Some(key) = keywin::key_for_the_gatekeeper(&*self.safe)? {
                 let work = place::real_work_folder(base).map_err(|e| format!("The folder for real runs could not be made ({e})."))?;
                 let secret = launch_secret().map_err(|_| "The computer gave no random bytes for the launch secret.".to_string())?;
@@ -357,18 +385,26 @@ impl Team {
         // The plan way (plan.rs): no gatekeeper and no key; the door is told to run on the person's
         // own Claude plan, through the Claude program he signed in to himself. The safe is not read.
         let plan_work = match plan {
-            Some(_) => Some(place::real_work_folder(base).map_err(|e| format!("The folder for real runs could not be made ({e})."))?),
-            None => None,
+            Some(_) if town.is_some() => Some(place::real_work_folder(base).map_err(|e| format!("The folder for real runs could not be made ({e})."))?),
+            _ => None,
         };
 
         let mut command = node(&home);
-        match (plan, &plan_work) {
-            (Some(on), Some(work)) => {
+        match (&town, plan, &plan_work) {
+            (None, _, _) => {
+                // Its work is real, so no key, sign-in or switch to another provider may reach it, signed in or not.
+                plan::strip(&mut command);
+                let folder = place::company_folder(base).map_err(|e| format!("The company's folder could not be made ({e})."))?;
+                let claude = plan.map_or("claude", |on| on.claude.as_str());
+                let test_seat = self.opens == Opens::Company { test_seat: true };
+                command.args(plan::company_words(&home, &folder, &place::old_towns(base), claude, test_seat))
+            }
+            (Some(town), Some(on), Some(work)) => {
                 // No key, sign-in or switch to another provider reaches the door, whatever its case.
                 plan::strip(&mut command);
                 command.args(plan::door_words(&home, &town.town, &town.data, on, work))
             }
-            _ => command.args(gate::door_words(&home, &town.town, &town.data, real.as_ref().map(|(on, work, _, _)| (on, work.as_path())))),
+            (Some(town), _, _) => command.args(gate::door_words(&home, &town.town, &town.data, real.as_ref().map(|(on, work, _, _)| (on, work.as_path())))),
         };
         command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = command.spawn().map_err(|e| not_started(&e))?;
@@ -426,7 +462,7 @@ impl Team {
         };
 
         // In the plan way the team is up only once the door says it runs that way.
-        if plan.is_some() && way_said.recv_timeout(Duration::from_secs(10)).is_err() {
+        if (plan.is_some() || town.is_none()) && way_said.recv_timeout(Duration::from_secs(10)).is_err() {
             return Err(PLAN_NOT_TAKEN.to_string());
         }
         self.on_plan.store(plan.is_some(), Ordering::SeqCst);
@@ -497,6 +533,63 @@ impl Team {
         }
     }
 
+    /// A read of the company: "home", "project:<id>" or "doc:<id>:<path>". Anything else is refused here.
+    pub fn company_read(&self, what: &str) -> Result<(u16, String), String> {
+        let address = company::read_address(what).ok_or(NOT_AN_OPERATION)?;
+        self.door()?.company_get(&address)
+    }
+
+    /// One of the closed list of requests, with a body that is a JSON object (company.rs). One past its
+    /// limit is refused here, before anything is sent.
+    pub fn company_send(&self, what: &str, body: &str) -> Result<(u16, String), String> {
+        let (address, most) = company::send_address(what).ok_or(NOT_AN_OPERATION)?;
+        if body.len() > most {
+            return Ok(company::too_big(most));
+        }
+        self.door()?.company_post(address, body)
+    }
+
+    /// The person's answer at a gate, signed as the owner's yes is: the slip, the app's own key, the
+    /// door's word that it took the key, the signature, the answer. Only a slip that is exactly for this gate,
+    /// this decision and these words is signed. Whatever fails before the last step, nothing was decided.
+    pub fn gate_decide(&self, gate: u64, decision: &str, text: &str) -> Result<(u16, String), String> {
+        let asked = company::gate_body(gate, decision, text, None).ok_or(NOT_AN_OPERATION)?;
+        // Room is left for the slip and the signature, so what was asked for can also be sent.
+        let most = BODY_MAX_BYTES - 4096;
+        if asked.len() > most {
+            return Ok(company::too_big(most));
+        }
+        let door = self.door()?;
+        let Ok(_asking) = self.asking.try_lock() else { return Err(ONE_YES_AT_A_TIME.to_string()) };
+        let (status, said) = door.company_post(company::GATE_SLIP, &asked)?;
+        if status != 201 {
+            return Ok((status, said)); // the door's own refusal, in its own words
+        }
+        let slip = slip_in(&said).ok_or(GATE_SLIP_NOT_READ)?;
+        let bytes = key::from_base64url(slip).ok_or(GATE_SLIP_NOT_READ)?;
+        if !std::str::from_utf8(&bytes).is_ok_and(|said| company::is_the_slip(said, gate, decision, text)) {
+            return Err(GATE_SLIP_NOT_READ.to_string());
+        }
+        let digest = key::sha256(&bytes).ok_or(GATE_SLIP_NOT_READ)?;
+        self.hand_the_key(&self.signer.public()?)?;
+        let signature = key::base64url(&self.signer.sign(&digest)?);
+        let answer = company::gate_body(gate, decision, text, Some((slip, &signature))).ok_or(GATE_SLIP_NOT_READ)?;
+        door.company_post(company::GATE, &answer)
+    }
+
+    /// Opens what was built for a project with `open`, the person's own browser. The page is told only that
+    /// it opened, never the address.
+    pub fn open_result(&self, project: &str, open: impl Fn(&str) -> Result<(), String>) -> Result<(u16, String), String> {
+        let body = company::project_body(project).ok_or(NOT_AN_OPERATION)?;
+        let door = self.door()?;
+        let (status, said) = door.company_post(company::PREVIEW, &body)?;
+        if status != 200 {
+            return Ok((status, said));
+        }
+        open(&company::result_address(&said, door.port()).ok_or(NO_RESULT_ADDRESS)?)?;
+        Ok((200, "{\"opened\":true}".to_string()))
+    }
+
     /// Operation 4 of 6: the owner's yes to one question. Nothing is asked of the person: a
     /// click on Yes in the app is the yes (his ruling of 2026-12-08). The order is fixed: the
     /// slip, the app's own key, the door's word that it took the key, the signature, the
@@ -533,12 +626,14 @@ impl Team {
 
     /// What one run may cost, dollars from 0.5 to 20 in steps of half a dollar. Refused here, before any request, outside that;
     /// otherwise the door's own status and words. Nothing is asked of the person.
+    #[allow(dead_code)] // a town's: no page asks for it since ADR-0054
     pub fn set_run_budget(&self, dollars: f64) -> Result<(u16, String), String> {
         self.door()?.set_run_budget(dollars)
     }
 
     /// Where HallWard pauses new work on the owner's own Claude plan: percent of his Claude limits from 50 to 95 in steps of five.
     /// Refused here, before any request, outside that; otherwise the door's own status and words. Nothing is asked of the person.
+    #[allow(dead_code)] // as above
     pub fn set_usage_guard(&self, pause: u64) -> Result<(u16, String), String> {
         self.door()?.set_usage_guard(pause)
     }
@@ -673,6 +768,7 @@ mod tests {
     fn a_team_with_a_gate(state: State) -> Arc<Team> {
         let tell: Tell = Arc::new(|_, _, _| {});
         let team = Team {
+            opens: Opens::Town,
             state: Mutex::new(state),
             turned: Condvar::new(),
             line: Mutex::new(Line::Down),
@@ -695,6 +791,7 @@ mod tests {
     fn a_team_in(state: State, plan: Option<plan::Plan>) -> Arc<Team> {
         let tell: Tell = Arc::new(|_, _, _| {});
         Arc::new(Team {
+            opens: Opens::Town,
             state: Mutex::new(state),
             turned: Condvar::new(),
             line: Mutex::new(Line::Down),
@@ -789,6 +886,121 @@ mod tests {
         assert!(team.held.lock().unwrap().is_none());
         assert!(!team.gatekeeper_holds_key());
         team.key_removed(); // with nothing held, it does nothing
+    }
+
+    /// A team that is up on the company, with a stand-in for the door that gives these answers in turn and keeps
+    /// what it was sent.
+    #[cfg(windows)]
+    fn a_company_team(answers: Vec<String>) -> (Arc<Team>, u16, mpsc::Receiver<String>) {
+        let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (says, sent) = mpsc::channel();
+        thread::spawn(move || {
+            for answer in answers {
+                let (mut link, _) = listener.accept().unwrap();
+                let (mut got, mut part) = (Vec::new(), [0u8; 4096]);
+                loop {
+                    let n = link.read(&mut part).unwrap();
+                    got.extend_from_slice(&part[..n]);
+                    let text = String::from_utf8_lossy(&got).into_owned();
+                    let whole = text.find("\r\n\r\n").is_some_and(|at| got.len() >= at + 4 + text.lines().find_map(|l| l.strip_prefix("Content-Length: ")).map_or(0, |v| v.parse::<usize>().unwrap()));
+                    if whole || n == 0 {
+                        break;
+                    }
+                }
+                let _ = says.send(String::from_utf8_lossy(&got).into_owned());
+                link.write_all(answer.as_bytes()).unwrap();
+            }
+        });
+        let mut team = Arc::try_unwrap(a_team_in(State::Up(Arc::new(Door::new(port, "t".repeat(64)))), None)).ok().unwrap();
+        team.opens = Opens::Company { test_seat: false };
+        (Arc::new(team), port, sent)
+    }
+    #[cfg(windows)]
+    fn http(status: u16, body: &str) -> String {
+        format!("HTTP/1.1 {status} X\r\nContent-Length: {}\r\n\r\n{body}", body.len())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn what_is_not_on_the_companys_list_is_never_sent() {
+        let (team, _, sent) = a_company_team(vec![http(200, "{}")]);
+        for wrong in ["town", "project:../x", "doc:p-1:../company.db"] {
+            assert_eq!(team.company_read(wrong), Err(NOT_AN_OPERATION.to_string()));
+        }
+        assert_eq!(team.company_send("gate", "{}"), Err(NOT_AN_OPERATION.to_string()));
+        assert_eq!(team.company_send("say", &"x".repeat(32 * 1024 + 1)).unwrap().0, 413);
+        assert_eq!(team.company_send("open", &"x".repeat(8 * 1024 * 1024 + 1)).unwrap().0, 413);
+        assert_eq!(team.gate_decide(7, "yes", ""), Err(NOT_AN_OPERATION.to_string()));
+        assert_eq!(team.gate_decide(7, "go", &"x".repeat(32 * 1024)).unwrap().0, 413);
+        assert_eq!(team.open_result("p\"1", |_| panic!("opened")), Err(NOT_AN_OPERATION.to_string()));
+        assert!(sent.try_recv().is_err(), "something was sent");
+        assert_eq!(team.company_send("hold", "{\"project\":\"p-1\"}").unwrap().0, 200);
+        assert!(sent.recv().unwrap().starts_with("POST /company/hold HTTP/1.1\r\n"));
+    }
+
+    // The core asks for a slip and signs nothing that is not for this very gate, decision and words.
+    #[cfg(windows)]
+    #[test]
+    fn a_slip_for_something_else_is_not_signed_and_no_answer_is_sent() {
+        let words = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; // the sha256 of "abc"
+        let slip = |gate: &str, decision: &str| {
+            let text = format!("HallWard gate slip 1\ngate: {gate}\ndecision: {decision}\nproject: p-1\nseat: client\ntext: {words}\nissued: 2026-12-27T10:00:00.000Z\nexpires: 2026-12-27T10:02:00.000Z\nnonce: {}", "0f".repeat(32));
+            http(201, &format!("{{\"slip\":\"{}\",\"expires\":\"x\"}}", key::base64url(text.as_bytes())))
+        };
+        let (team, _, sent) = a_company_team(vec![slip("8", "go"), slip("7", "kill"), slip("7", "go"), http(201, "{}"), http(409, "{\"refused\":[]}"), slip("7", "go")]);
+        for text in ["abc", "abc", "other words", "abc"] {
+            assert_eq!(team.gate_decide(7, "go", text), Err(GATE_SLIP_NOT_READ.to_string()));
+        }
+        // The door's own refusal comes back as it is.
+        assert_eq!(team.gate_decide(7, "go", "abc").unwrap(), (409, "{\"refused\":[]}".to_string()));
+        // The right slip gets past the reading, and stops where this team has no door to hand its key to.
+        assert_eq!(team.gate_decide(7, "go", "abc"), Err(KEY_NOT_TAKEN.to_string()));
+        let sent: Vec<String> = sent.try_iter().collect();
+        assert_eq!(sent.len(), 6);
+        assert!(sent.iter().all(|s| s.starts_with("POST /company/gate-slip ")), "an answer was sent");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_result_is_opened_only_at_a_plain_address_on_this_computer() {
+        let good = "http://127.0.0.1:9/abc/index.html";
+        let (team, _, _sent) = a_company_team(vec![http(200, &format!("{{\"url\":\"{good}\"}}")), http(200, "{\"url\":\"https://evil.example/\"}"), http(409, "{\"refused\":[]}"), http(200, &format!("{{\"url\":\"{good}\"}}"))]);
+        let opened = Mutex::new(Vec::new());
+        let open = |url: &str| {
+            opened.lock().unwrap().push(url.to_string());
+            Ok(())
+        };
+        assert_eq!(team.open_result("p-1", open).unwrap(), (200, "{\"opened\":true}".to_string()));
+        assert_eq!(team.open_result("p-1", open), Err(NO_RESULT_ADDRESS.to_string()));
+        assert_eq!(team.open_result("p-1", open).unwrap().0, 409);
+        assert_eq!(opened.lock().unwrap().as_slice(), [good]);
+        assert_eq!(team.open_result("p-1", |_| Err("no browser".to_string())), Err("no browser".to_string()));
+    }
+
+    // The real door and the real company, as the app starts them, on a throwaway folder. No project is opened, so
+    // Claude has nothing to do. HALLWARD_PACKED names another folder that holds the team's files.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "starts the door and the engine: only on GitHub's Windows machine"]
+    fn the_app_starts_the_door_for_the_company_makes_no_town_and_ends_it() {
+        let base = std::env::temp_dir().join(format!("hallward-shell-company-{}", std::process::id()));
+        let program = std::env::var_os("HALLWARD_PACKED").map(|packed| PathBuf::from(packed).join("hallward.exe")).unwrap_or_else(|| std::env::current_exe().unwrap());
+        let tripwire = Arc::new(Tripwire::default());
+        let tell: Tell = Arc::new(|_, _, _| {});
+        let team = Team::start(tell, program, base.clone(), tripwire.clone(), false);
+        let (status, home) = team.company_read("home").expect("the door did not come up");
+        assert_eq!(status, 200, "{home}");
+        assert!(home.contains("\"projects\""), "{home}");
+        assert_eq!(team.company_read("project:p-404").unwrap().0, 404);
+        assert_eq!(team.gate_decide(404, "go", "").unwrap().0, 404);
+        assert_eq!(team.read("town").unwrap().0, 404, "a town was opened");
+        assert!(base.join("company").is_dir());
+        assert!(!base.join("towns").exists() && !base.join("real-work").exists());
+        assert_eq!(tripwire.touched(), 0);
+        team.let_go_of_the_group();
+        wait_for("the door to end with the group", || team.company_read("home").is_err());
+        std::fs::remove_dir_all(&base).unwrap();
     }
 
     /// A safe that counts every time it is touched, and holds no key.

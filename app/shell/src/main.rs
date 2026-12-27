@@ -6,22 +6,15 @@
 //   in tauri.conf.json.
 // - The window may not leave for another address: `stays_home` below. It is asked
 //   only when the whole window goes somewhere, not for a frame.
-// - It may open no second window of its own: no handler for new windows is set, and without
-//   one the window library refuses them. Setting one would open that way. The one other
-//   window, the small key window, is opened by the core alone (`key_open`).
+// - It may open no second window: no handler for new windows is set, and without
+//   one the window library refuses them. Setting one would open that way.
 // - It may save no file to the computer: every download is refused below.
-// - It may ask the core for six things and no other: one of the door's reads by
-//   its name, the owner's sentence, the line of changes, the owner's yes to a
-//   question, the owner's no and the town's daily limit (the operations below). For a yes the page hands
-//   the question's number only: the core signs with the app's own key, and the
-//   page never holds a slip or a signature.
-//   Seventh, for the person's own Claude plan (ADR-0045): whether his Claude program shows him
-//   signed in to a plan and when that ends. He signs in inside Claude itself; HallWard opens no
-//   sign-in of its own. Nothing of the sign-in reaches the page or the core (plan.rs).
-//   Eighth, whether real runs are on (the team is up on his plan): a plain true or false, so the
-//   first start says "Your team is on" only when it is.
-//   Beside these it may ask for the state of the person's key (kept or not, and the date) and
-//   for the key window to open: nothing else of the key (below).
+// - It may ask the core for six things and no other (ADR-0054): to read the company, one project
+//   or one document; to send one of a closed list of requests; the person's answer at a gate; to
+//   open a project's result in the person's own browser; the line of changes; and whether his
+//   Claude program shows him signed in to a plan. For a gate the page hands the decision and the
+//   words only: the core signs with the app's own key, and the page never holds a slip or a
+//   signature. For a result it hands the project only and never learns the address.
 //   The list is closed in build.rs, what the page is granted is named in
 //   tauri.conf.json, and build.rs refuses a capabilities folder.
 // - It never holds the door's token and cannot reach the door itself: the page
@@ -33,26 +26,34 @@
 // through without `stays_home` being asked. No such address is known.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The window opens the company and no town (ADR-0054). What only a town or a paid key needed (its reads, the
+// key window, the gatekeeper) is no longer reached by a page or a start; the app's tests still hold it.
+mod company;
+#[cfg_attr(not(test), allow(dead_code))]
 mod gate;
 mod kept;
 mod key;
+#[cfg_attr(not(test), allow(dead_code))]
 mod keywin;
 mod place;
+#[cfg_attr(not(test), allow(dead_code))]
 mod plan;
+#[cfg_attr(not(test), allow(dead_code))]
 mod safe;
+#[cfg_attr(not(test), allow(dead_code))]
 mod speak;
+#[cfg_attr(not(test), allow(dead_code))]
 mod team;
 
-use safe::Safe;
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager, State, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use team::Team;
 
 /// The window's name inside the app, and the name of the event that carries the line of changes.
 const WINDOW: &str = "main";
 const LINE_EVENT: &str = "town-line";
-/// Sent to the town window when the key window has closed; it carries nothing.
-const KEY_CLOSED_EVENT: &str = "key-window-closed";
 const NO_ANSWER: &str = "The app could not answer.";
 
 const TITLE: &str = "HallWard";
@@ -60,6 +61,40 @@ const TITLE: &str = "HallWard";
 const WINDOW_CLASS: &str = "HallWard.Main";
 /// The name of the one-copy lock. `Local\` keeps it inside this person's own session on the computer.
 const ONE_COPY: &str = "Local\\app.hallward.desktop.one-copy";
+
+/// A test build (ADR-0054): a debug build started with HALLWARD_TEST_BASE keeps everything it writes in that
+/// folder, the page viewer's own files too, and runs beside the app without being taken for it.
+#[derive(Debug, PartialEq)]
+struct TestBuild {
+    base: PathBuf,
+    /// HALLWARD_TEST_SEAT=1: the door also takes an unsigned answer at a gate, recorded as a test's.
+    seat: bool,
+}
+const TEST_BASE: &str = "HALLWARD_TEST_BASE";
+const TEST_SEAT: &str = "HALLWARD_TEST_SEAT";
+
+/// Reads the two values, in a debug build only: a release build never looks at them. A folder that is
+/// not an absolute path is an error and never the person's own folder instead; so is a seat with no folder.
+fn test_build(debug: bool, value: impl Fn(&str) -> Option<OsString>) -> Result<Option<TestBuild>, String> {
+    if !debug {
+        return Ok(None);
+    }
+    let seat = value(TEST_SEAT).is_some_and(|said| said == "1");
+    match value(TEST_BASE) {
+        None if seat => Err(format!("{TEST_SEAT} needs {TEST_BASE}.")),
+        None => Ok(None),
+        Some(base) if PathBuf::from(&base).is_absolute() => Ok(Some(TestBuild { base: base.into(), seat })),
+        Some(_) => Err(format!("{TEST_BASE} is not an absolute path.")),
+    }
+}
+
+/// The one-copy name, the window's class and its title: a test build has its own of each.
+fn names(test: Option<&TestBuild>) -> (String, String, String) {
+    match test {
+        None => (ONE_COPY.to_string(), WINDOW_CLASS.to_string(), TITLE.to_string()),
+        Some(_) => (format!("{ONE_COPY}.test"), format!("{WINDOW_CLASS}.Test"), format!("{TITLE} TEST")),
+    }
+}
 
 /// The only places the window may show: the program's own files.
 /// On Windows Tauri serves them as `http://tauri.localhost`; elsewhere as `tauri://localhost`.
@@ -86,18 +121,33 @@ fn first_page(debug: bool, mut args: impl Iterator<Item = String>) -> &'static s
 // Each answers with the door's own status and the door's own answer as text; the page reads it
 // as it reads the door. A failure says only that the town did not answer, or why the team is not up.
 
-/// One of the door's reads: town, agents, jobs, runs, questions, change-log, money, starter, usage. No other name.
+/// A read of the company: "home", "project:<id>" or "doc:<id>:<path>" (company.rs). Nothing else.
 #[tauri::command]
-async fn town_read(team: State<'_, Arc<Team>>, what: String) -> Result<(u16, String), String> {
+async fn company_read(team: State<'_, Arc<Team>>, what: String) -> Result<(u16, String), String> {
     let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.read(&what)).await.map_err(|_| NO_ANSWER.to_string())?
+    tauri::async_runtime::spawn_blocking(move || team.company_read(&what)).await.map_err(|_| NO_ANSWER.to_string())?
 }
 
-/// The owner's sentence for the lead. The key is the page's own name for this one sentence.
+/// One of the closed list of requests: { what, body }, the body a JSON object (company.rs).
 #[tauri::command]
-async fn say_to_lead(team: State<'_, Arc<Team>>, key: String, text: String) -> Result<(u16, String), String> {
+async fn company_send(team: State<'_, Arc<Team>>, request: tauri::ipc::Request<'_>) -> Result<(u16, String), String> {
+    let (what, body) = company::sent_by_the_page(request.body()).ok_or("The app could not read this request.")?;
     let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.say(&key, &text)).await.map_err(|_| NO_ANSWER.to_string())?
+    tauri::async_runtime::spawn_blocking(move || team.company_send(&what, &body)).await.map_err(|_| NO_ANSWER.to_string())?
+}
+
+/// The person's answer at a gate. A press on a decision in the app is the decision: nothing more is asked of him.
+#[tauri::command]
+async fn gate_decide(team: State<'_, Arc<Team>>, gate: u64, decision: String, text: String) -> Result<(u16, String), String> {
+    let team = team.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || team.gate_decide(gate, &decision, &text)).await.map_err(|_| NO_ANSWER.to_string())?
+}
+
+/// Opens what was built for a project in the person's own browser.
+#[tauri::command]
+async fn open_result(team: State<'_, Arc<Team>>, project: String) -> Result<(u16, String), String> {
+    let team = team.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || team.open_result(&project, browser::open)).await.map_err(|_| NO_ANSWER.to_string())?
 }
 
 /// Opens the line of changes. What it carries arrives as "town-line" events: [kind, status, words].
@@ -105,42 +155,6 @@ async fn say_to_lead(team: State<'_, Arc<Team>>, key: String, text: String) -> R
 async fn line_open(team: State<'_, Arc<Team>>) -> Result<(), String> {
     let team = team.inner().clone();
     tauri::async_runtime::spawn_blocking(move || team.open_line()).await.map_err(|_| NO_ANSWER.to_string())
-}
-
-/// The owner's yes to one question that waits for it. A click on Yes in the app is the yes:
-/// nothing more is asked of the person. The page hands the question's number and nothing else.
-#[tauri::command]
-async fn guarded_yes(team: State<'_, Arc<Team>>, question: u64) -> Result<(u16, String), String> {
-    let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.guarded_yes(question)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// The owner's no to one question that waits for a yes.
-#[tauri::command]
-async fn say_no(team: State<'_, Arc<Team>>, question: u64) -> Result<(u16, String), String> {
-    let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.say_no(question)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// The town's daily limit, whole dollars from 1 to 20 (refused in the core outside that, before anything is sent).
-#[tauri::command]
-async fn set_day_budget(team: State<'_, Arc<Team>>, dollars: u64) -> Result<(u16, String), String> {
-    let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.set_day_budget(dollars)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// What one run may cost, in dollars from 0.5 to 20 in steps of half a dollar (refused in the core outside that, before anything is sent).
-#[tauri::command]
-async fn set_run_budget(team: State<'_, Arc<Team>>, dollars: f64) -> Result<(u16, String), String> {
-    let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.set_run_budget(dollars)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// Where HallWard pauses new work on the owner's own Claude plan, in percent of his Claude limits from 50 to 95 in steps of five (refused in the core outside that, before anything is sent).
-#[tauri::command]
-async fn set_usage_guard(team: State<'_, Arc<Team>>, pause: u64) -> Result<(u16, String), String> {
-    let team = team.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || team.set_usage_guard(pause)).await.map_err(|_| NO_ANSWER.to_string())?
 }
 
 // ---------- the person's own Claude plan (plan.rs, ADR-0045) ----------
@@ -157,92 +171,25 @@ async fn plan_status() -> Result<plan::Answer, String> {
     tauri::async_runtime::spawn_blocking(plan::status).await.map_err(|_| NO_ANSWER.to_string())
 }
 
-/// Whether real runs are on: the team is up on the person's own Claude plan (the door said so). The page
-/// says "Your team is on" only when this is true. A plain true or false; nothing else is told.
-#[tauri::command]
-fn runs_are_on(team: State<'_, Arc<Team>>) -> bool {
-    team.real_runs_on()
-}
-
-// ---------- the person's key (safe.rs, keywin.rs) ----------
-// The town page may ask for the state of the key (kept or not, and the date) and for the small
-// key window to open. Only the key window may keep a key, remove it or close itself. Each call is
-// checked by the label of the window that made it, and tauri.conf.json grants each window only its
-// own. No operation hands the key out: the core alone holds it (`keywin::key_for_the_gatekeeper`).
-
-/// Whether a key is kept, and the date. [kept, date or null]
-#[tauri::command]
-async fn key_state(window: WebviewWindow, safe: State<'_, Arc<dyn Safe>>) -> Result<keywin::State, String> {
-    let (safe, label) = (safe.inner().clone(), window.label().to_string());
-    tauri::async_runtime::spawn_blocking(move || keywin::state(&*safe, &label)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// Opens the small key window, or brings it forward when it is open.
-#[tauri::command]
-async fn key_open(window: WebviewWindow, app: AppHandle) -> Result<(), String> {
-    keywin::may_open(window.label())?;
-    if let Some(open) = app.get_webview_window(keywin::KEY_WINDOW) {
-        let _ = open.show();
-        let _ = open.set_focus();
-        return Ok(());
-    }
-    const NOT_OPENED: &str = "The key window could not be opened.";
-    WebviewWindowBuilder::new(&app, keywin::KEY_WINDOW, WebviewUrl::App("key.html".into()))
-        .title("Your key")
-        .inner_size(420.0, 300.0)
-        .resizable(false)
-        .minimizable(false)
-        .maximizable(false)
-        .center()
-        .parent(&window)
-        .map_err(|_| NOT_OPENED.to_string())?
-        .on_navigation(stays_home)
-        .on_download(|_, _| false)
-        .build()
-        .map_err(|_| NOT_OPENED.to_string())?;
-    Ok(())
-}
-
-/// Keeps the typed key in Windows's safe. Only the key window.
-#[tauri::command]
-async fn key_keep(window: WebviewWindow, safe: State<'_, Arc<dyn Safe>>, key: String) -> Result<keywin::State, String> {
-    let (safe, label) = (safe.inner().clone(), window.label().to_string());
-    tauri::async_runtime::spawn_blocking(move || keywin::keep(&*safe, &label, key)).await.map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// Removes the key from Windows's safe. Only the key window.
-#[tauri::command]
-async fn key_remove(window: WebviewWindow, safe: State<'_, Arc<dyn Safe>>, team: State<'_, Arc<Team>>) -> Result<keywin::State, String> {
-    let (safe, team, label) = (safe.inner().clone(), team.inner().clone(), window.label().to_string());
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = keywin::remove(&*safe, &label)?;
-        // A gatekeeper that holds the key (only when real runs are switched on) is ended with it.
-        if !state.0 {
-            team.key_removed();
-        }
-        Ok(state)
-    })
-    .await
-    .map_err(|_| NO_ANSWER.to_string())?
-}
-
-/// Closes the key window. Only the key window.
-#[tauri::command]
-async fn key_close(window: WebviewWindow) -> Result<(), String> {
-    keywin::may_close(window.label())?;
-    window.close().map_err(|_| NO_ANSWER.to_string())
-}
-
 fn main() {
+    // Before anything else, so a test build that is not set up right starts nothing and touches nothing.
+    let test = match test_build(cfg!(debug_assertions), |name| std::env::var_os(name)) {
+        Ok(test) => test,
+        Err(why) => {
+            eprintln!("HallWard did not start: {why}");
+            std::process::exit(2);
+        }
+    };
+    let (one_copy_name, window_class, title) = names(test.as_ref());
     // One copy at a time. A second start shows the first window and ends.
-    let Some(_only) = one_copy::claim(ONE_COPY) else {
-        one_copy::show_the_first(WINDOW_CLASS, TITLE);
+    let Some(_only) = one_copy::claim(&one_copy_name) else {
+        one_copy::show_the_first(&window_class, &title);
         return;
     };
 
     tauri::Builder::default()
         // The closed list of what a page may ask the core.
-        .invoke_handler(tauri::generate_handler![town_read, say_to_lead, line_open, guarded_yes, say_no, set_day_budget, set_run_budget, set_usage_guard, plan_status, runs_are_on, key_state, key_open, key_keep, key_remove, key_close])
+        .invoke_handler(tauri::generate_handler![company_read, company_send, gate_decide, open_result, line_open, plan_status])
         // Closing the window ends the program there and then: the process ends itself and
         // Windows takes the window and the page viewer with it. It does not wait for the
         // window library to take the page viewer down first: on the walk, that way left a
@@ -253,16 +200,11 @@ fn main() {
         // own storage; on the walk a note written there and closed on at once was read back
         // after the next start, three times of three.
         .on_window_event(|window, event| {
-            // only the town window ends the program; the small key window just closes
-            // and when the key window is gone it tells the town page, which then asks the state once
-            if window.label() == keywin::KEY_WINDOW && matches!(event, WindowEvent::Destroyed) {
-                let _ = window.app_handle().emit_to(WINDOW, KEY_CLOSED_EVENT, ());
-            }
             if window.label() == WINDOW && matches!(event, WindowEvent::CloseRequested { .. }) {
                 std::process::exit(0);
             }
         })
-        .setup(|app| {
+        .setup(move |app| {
             // The team starts beside the window, not before it: the window does not wait.
             let window = app.handle().clone();
             let tell: team::Tell = Arc::new(move |kind, status, words| {
@@ -271,22 +213,50 @@ fn main() {
             let program = std::env::current_exe()?;
             // The safe is made first: the team reads it only when real runs are switched on, which
             // they never are in any build the owner can run (gate.rs).
-            let safe = safe::own();
-            app.manage(Team::start(tell, program, app.path().app_local_data_dir()?, safe.clone()));
-            app.manage::<Arc<dyn Safe>>(safe);
+            let base = match &test {
+                Some(test) => test.base.clone(),
+                None => app.path().app_local_data_dir()?,
+            };
+            app.manage(Team::start(tell, program, base, safe::own(), test.as_ref().is_some_and(|test| test.seat)));
 
-            WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(first_page(cfg!(debug_assertions), std::env::args()).into()))
-                .title(TITLE)
-                .window_classname(WINDOW_CLASS)
+            let mut window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App(first_page(cfg!(debug_assertions), std::env::args()).into()))
+                .title(title)
+                .window_classname(window_class)
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(420.0, 640.0)
                 .on_navigation(stays_home)
-                .on_download(|_, _| false)
-                .build()?;
+                .on_download(|_, _| false);
+            if let Some(test) = &test {
+                window = window.data_directory(test.base.join("viewer"));
+            }
+            window.build()?;
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("the window could not be opened");
+}
+
+#[cfg(windows)]
+mod browser {
+    use std::{iter::once, ptr::null};
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+
+    /// Hands one address to Windows, which opens it in the browser the person chose. The address was
+    /// already held to a plain one on this computer (company.rs, result_address).
+    pub fn open(address: &str) -> Result<(), String> {
+        let wide = |s: &str| s.encode_utf16().chain(once(0)).collect::<Vec<u16>>();
+        let (verb, address) = (wide("open"), wide(address));
+        let said = unsafe { ShellExecuteW(std::ptr::null_mut(), verb.as_ptr(), address.as_ptr(), null(), null(), SW_SHOWNORMAL) };
+        // Windows says 32 or less when it opened nothing.
+        if said as usize > 32 { Ok(()) } else { Err("Windows did not open the result in a browser.".to_string()) }
+    }
+}
+
+#[cfg(not(windows))]
+mod browser {
+    pub fn open(_: &str) -> Result<(), String> {
+        Err("The app opens a result on Windows only.".to_string())
+    }
 }
 
 #[cfg(windows)]
@@ -384,6 +354,50 @@ mod tests {
         assert_eq!(first_page(false, given()), "index.html");
         assert_eq!(first_page(true, ["hallward.exe".to_string()].into_iter()), "index.html");
         assert_eq!(first_page(true, ["hallward.exe".to_string(), "--first-start-news".to_string()].into_iter()), "index.html");
+    }
+
+    fn given<'a>(values: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
+        move |name| values.iter().find(|(n, _)| *n == name).map(|(_, v)| OsString::from(v))
+    }
+
+    #[test]
+    fn a_release_build_never_looks_at_the_test_values() {
+        let folder = std::env::temp_dir();
+        let folder = folder.to_str().unwrap();
+        assert_eq!(test_build(false, |name| panic!("a release build looked at {name}")), Ok(None));
+        assert_eq!(test_build(false, given(&[(TEST_BASE, folder), (TEST_SEAT, "1")])), Ok(None));
+        let real = names(None);
+        assert_eq!((real.0.as_str(), real.1.as_str(), real.2.as_str()), (ONE_COPY, WINDOW_CLASS, "HallWard"));
+    }
+
+    #[test]
+    fn a_debug_build_takes_an_absolute_folder_and_never_falls_back_to_the_persons_own() {
+        let folder = std::env::temp_dir();
+        let text = folder.to_str().unwrap();
+        assert_eq!(test_build(true, given(&[])), Ok(None));
+        assert_eq!(test_build(true, given(&[(TEST_BASE, text)])), Ok(Some(TestBuild { base: folder.clone(), seat: false })));
+        for (said, seat) in [("1", true), ("0", false), ("true", false), ("", false)] {
+            assert_eq!(test_build(true, given(&[(TEST_BASE, text), (TEST_SEAT, said)])).unwrap().unwrap().seat, seat);
+        }
+        for wrong in ["", "here", "..\\x"] {
+            assert!(test_build(true, given(&[(TEST_BASE, wrong)])).is_err(), "{wrong:?}");
+        }
+        assert!(test_build(true, given(&[(TEST_SEAT, "1")])).is_err(), "a test seat on the person's own company");
+        let test = names(Some(&TestBuild { base: folder, seat: false }));
+        let real = names(None);
+        assert!(test.0 != real.0 && test.1 != real.1 && test.2.contains("TEST"));
+    }
+
+    // The three lists that say what the page may ask are one list.
+    #[test]
+    fn what_the_page_may_ask_is_the_same_in_the_core_the_build_and_the_grants() {
+        let names = ["company_read", "company_send", "gate_decide", "open_result", "line_open", "plan_status"];
+        let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        assert!(include_str!("../build.rs").contains(&format!("&[{}]", quoted.join(", "))));
+        assert!(include_str!("main.rs").contains(&format!("generate_handler![{}]", names.join(", "))));
+        let grants: Vec<String> = names.iter().map(|n| format!("\"allow-{}\"", n.replace('_', "-"))).collect();
+        assert!(include_str!("../tauri.conf.json").contains(&format!("\"permissions\": [{}, \"core:event:allow-listen\"]", grants.join(", "))));
+        assert_eq!(include_str!("../tauri.conf.json").matches("\"permissions\"").count(), 1);
     }
 
     #[test]
