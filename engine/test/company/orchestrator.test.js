@@ -49,48 +49,71 @@ for (const size of ['S', 'M', 'L']) {
 }
 
 test('a killed program loses at most the run in flight, wherever it is killed', { timeout: 600000 }, async () => {
-  // Every call to the outside is a place to die. After a death nothing more is written: a dead program
-  // cannot. A new orchestrator over the same records must reach the end.
-  const kinds = new Set();
-  for (let at = 1; ; at += 1) {
+  // Every call to the outside is a place to die: before it is made and, for a role, after its files are
+  // written. A dead program writes nothing more; a new orchestrator over the same records goes on. A
+  // project is killed at most once in each step, so that one step is not cut off three times, and
+  // projects are run until one of them meets no place where nobody has died yet.
+  const died = new Set();
+  const QUIET = ['facts', 'paths', 'home', 'activeProjects', 'onChange', 'project', 'latestUsage', 'pagesOf', 'runDir'];
+  let projects = 0;
+  for (let fresh = true; fresh; projects += 1) {
+    fresh = false;
     const e = setUp();
     await e.flow.stop();
-    let calls = 0;
-    let dead = false;
-    let where = null;
-    const deadly = (name, target) => new Proxy(target, {
-      get: (o, key) => (typeof o[key] !== 'function' ? o[key] : (...args) => {
+    const hurt = new Set();
+    let alive = true;
+    let last = null;
+    while (alive) {
+      let dead = false;
+      let at = 'start';
+      let seen = {};
+      const step = (what) => {
         if (dead) throw new Error('dead');
-        if (!['facts', 'paths', 'home', 'activeProjects', 'onChange', 'project', 'latestUsage'].includes(key)) {
-          calls += 1;
-          if (calls === at) { dead = true; where = `${name}.${String(key)}`; throw new Error('killed'); }
-        }
-        return o[key](...args);
-      }),
-    });
-    const { runRole: ask } = deadly('role', { runRole: e.parts.runRole });
-    // Killed in the middle of the work, after files were written, and not only before it.
-    const half = async (call) => { const out = await e.parts.runRole(call); return ask === null ? out : { ...out, ...(await (async () => { if (dead) throw new Error('dead'); calls += 1; if (calls === at) { dead = true; where = `during ${/^Step: (\S+)/.exec(call.brief)[1]}`; throw new Error('killed'); } return {}; })()) }; };
-    let first;
-    try {
-      first = createOrchestrator({ ...e.parts, company: deadly('store', e.company), git: deadly('git', e.parts.git), tests: deadly('tests', e.parts.tests), runRole: half });
-      await runOut({ ...e, flow: first, until: () => dead });
-    } catch (error) { if (!dead) throw error; }
-    if (!dead) { await first.stop(); e.clean(); break; }
-    kinds.add(where);
-    // The dead one is left as it is; its listener is part of the dead program, so it answers nothing.
-    const second = createOrchestrator({ ...e.parts, company: e.company });
-    const v = await runOut({ ...e, flow: second });
-    assert.equal(v.state, 'live', `killed at call ${at} (${where}): ${v.state} ${v.hold_reason} ${JSON.stringify(v.questions)} ${e.said.slice(-3)}`);
-    assert.ok(v.runs.filter((r) => r.status === 'interrupted').length <= 1, `call ${at} (${where}) lost more than one run`);
-    assert.equal(v.interview.rounds.length, 2, `call ${at} (${where}) asked a round twice`);
-    assert.deepEqual(v.gates_done.map((g) => g.gate), ['G0', 'G1', 'G2', 'G3', 'G4', 'G5'], `call ${at} (${where})`);
+        seen[what] = (seen[what] ?? 0) + 1;
+        const place = `${at}: ${what} ${seen[what]}`;
+        if (died.has(place) || hurt.has(at)) return;
+        died.add(place); hurt.add(at); dead = true; last = place;
+        throw new Error('killed');
+      };
+      const deadly = (name, target) => new Proxy(target, {
+        get: (o, key) => (typeof o[key] !== 'function' ? o[key] : (...args) => {
+          if (dead) throw new Error('dead');
+          if (QUIET.includes(key)) return o[key](...args);
+          step(`${name}.${String(key)}`);
+          const out = o[key](...args);
+          if (key === 'startRun') { at = args[0].step; seen = {}; }
+          if (key === 'finishRun') { at = `after ${at}`; seen = {}; }
+          return out;
+        }),
+      });
+      const runRole = async (call) => { step('before the work'); const out = await e.parts.runRole(call); step('after the work'); return out; };
+      let flow = null;
+      try {
+        flow = createOrchestrator({ ...e.parts, company: deadly('store', e.company), git: deadly('git', e.parts.git), tests: deadly('tests', e.parts.tests), runRole });
+        await runOut({ ...e, flow, until: () => dead, say: { question: (q) => assert.fail(`${last}: a question was asked: ${q.text} ${q.why}`) } });
+      } catch (error) { if (!dead) throw error; }
+      if (dead) { fresh = true; continue; }
+      alive = false;
+      await flow.stop();
+    }
+    const v = e.company.project(e.id);
+    assert.equal(v.state, 'live', `${last}: ${v.hold_reason} ${e.said.slice(-3)}`);
+    assert.equal(v.interview.rounds.length, 2, `${last}: a round was asked twice`);
+    assert.deepEqual(v.gates_done.map((g) => g.gate), ['G0', 'G1', 'G2', 'G3', 'G4', 'G5'], last);
     assert.equal(v.units.length, 1);
-    await second.stop();
+    const cut = v.runs.filter((r) => r.status === 'interrupted').map((r) => r.step);
+    assert.ok(v.runs.every((r) => r.status === 'done' || r.status === 'interrupted'), last);
+    for (const id of new Set(cut)) if (id !== 'interview') assert.equal(cut.filter((x) => x === id).length, 1, `${id} was lost more than once`);
+    for (const id of new Set(v.runs.map((r) => r.step))) if (id !== 'interview') assert.equal(v.runs.filter((r) => r.step === id && r.status === 'done').length, 1, `${id} was done twice`);
     e.clean();
   }
-  for (const step of ['intake', 'interview', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check']) assert.ok(kinds.has(`during ${step}`), step);
-  for (const act of ['git.mergeUnit', 'git.addWorktree', 'git.commitAll', 'store.saveUnits', 'store.openGate', 'store.askRound', 'store.offerPlayback', 'store.finishRun', 'store.setUnit', 'tests.runTests']) assert.ok(kinds.has(act), act);
+  for (const id of ['intake', 'interview', 'prd', 'prd-review', 'estimate', 'design', 'architecture', 'tests', 'build', 'code-review', 'qa', 'security', 'manual', 'package-check']) {
+    for (const what of ['before the work', 'after the work', 'store.finishRun']) assert.ok(died.has(`${id}: ${what} 1`), `${id}: ${what}`);
+  }
+  for (const act of ['git.initRepo', 'git.mergeUnit', 'git.addWorktree', 'git.commitAll', 'git.removeWorktree', 'store.saveUnits', 'store.openGate', 'store.decideGate', 'store.askRound', 'store.offerPlayback', 'store.setUnit', 'store.setProject', 'store.writeDoc', 'tests.runTests']) {
+    assert.ok([...died].some((d) => d.includes(`: ${act} `)), act);
+  }
+  assert.ok(died.size > 100 && projects > 1, `${died.size} places`);
 });
 
 test('a review that fails twice goes back twice, and passes the third time', async (t) => {
