@@ -30,7 +30,7 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
   const readUsage = seams.readUsage || runRole.readUsage || (async () => null);
   const orchestrator = createOrchestrator({
     company, roles, processes, runRole, readUsage,
-    git: seams.git || require('./project-git'), tests: seams.tests || require('./project-tests'), now, say,
+    git: seams.git || require('./project-git'), tests: seams.tests || require('./project-tests'), web: seams.web || require('./web-read'), now, say,
   });
   company.onChange((project) => onChange(project));
   return {
