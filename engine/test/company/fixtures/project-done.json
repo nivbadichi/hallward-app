@@ -1,0 +1,239 @@
+{
+  "id": "p-1",
+  "title": "מחשבון טיפים",
+  "client": {
+    "id": "c-1",
+    "name": "לקוח לדוגמה"
+  },
+  "language": "he",
+  "request": "אני צריך עמוד קטן שמחשב כמה טיפ לשלם ומחלק בין סועדים",
+  "size": "XS",
+  "playbook": "websites",
+  "hold_reason": null,
+  "created": "2026-12-27T08:00:00.000Z",
+  "updated": "2026-12-27T08:30:00.000Z",
+  "lock_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "waits_for": null,
+  "now": null,
+  "questions": null,
+  "gate": null,
+  "gates_done": [
+    {
+      "gate": "G1",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:22:00.000Z"
+    },
+    {
+      "gate": "G2",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:22:00.000Z"
+    },
+    {
+      "gate": "G3",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:50:00.000Z"
+    },
+    {
+      "gate": "G4",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:50:00.000Z"
+    },
+    {
+      "gate": "G5",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:50:00.000Z"
+    }
+  ],
+  "units": [
+    {
+      "id": "u-1",
+      "title": "עמוד המחשבון",
+      "status": "passed",
+      "rounds": 1,
+      "commit": "abc1234",
+      "tests": {
+        "ok": true,
+        "passed": 9,
+        "failed": 0
+      },
+      "reviews": [
+        {
+          "kind": "code",
+          "role": "FE-R",
+          "ok": true
+        },
+        {
+          "kind": "qa",
+          "role": "QA",
+          "ok": true
+        },
+        {
+          "kind": "security",
+          "role": "SEC",
+          "ok": true
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "r-1",
+      "role": "AM",
+      "step": "intake",
+      "unit": null,
+      "attempt": 1,
+      "status": "done",
+      "started": "2026-12-27T08:00:00.000Z",
+      "ended": "2026-12-27T08:02:00.000Z"
+    },
+    {
+      "id": "r-2",
+      "role": "DM",
+      "step": "qualification",
+      "unit": null,
+      "attempt": 1,
+      "status": "done",
+      "started": "2026-12-27T08:03:00.000Z",
+      "ended": "2026-12-27T08:05:00.000Z"
+    }
+  ],
+  "documents": [
+    {
+      "path": "docs/hallward/package/manual.md",
+      "title": "מדריך למשתמש",
+      "updated": "2026-12-27T08:18:00.000Z"
+    }
+  ],
+  "messages": [],
+  "changes": [],
+  "usage": {
+    "runs": 0,
+    "session_share_pct": 0,
+    "budget_share_pct": 40,
+    "state": "ok"
+  },
+  "result": {
+    "kind": "site",
+    "entry": "index.html",
+    "version": "1.0.0",
+    "preview": true
+  },
+  "package": {
+    "parts": [
+      {
+        "n": 1,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      },
+      {
+        "n": 2,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      },
+      {
+        "n": 3,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      },
+      {
+        "n": 4,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      },
+      {
+        "n": 5,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      },
+      {
+        "n": 6,
+        "ok": true,
+        "evidence": "docs/hallward/package/"
+      }
+    ]
+  },
+  "state": "live",
+  "stage": "S11",
+  "stages": [
+    {
+      "id": "S0",
+      "status": "done",
+      "started": "2026-12-27T08:00:00.000Z",
+      "ended": "2026-12-27T08:03:00.000Z"
+    },
+    {
+      "id": "S1",
+      "status": "done",
+      "started": "2026-12-27T08:04:00.000Z",
+      "ended": "2026-12-27T08:07:00.000Z"
+    },
+    {
+      "id": "S2",
+      "status": "done",
+      "started": "2026-12-27T08:08:00.000Z",
+      "ended": "2026-12-27T08:11:00.000Z"
+    },
+    {
+      "id": "S3",
+      "status": "done",
+      "started": "2026-12-27T08:12:00.000Z",
+      "ended": "2026-12-27T08:15:00.000Z"
+    },
+    {
+      "id": "S4",
+      "status": "done",
+      "started": "2026-12-27T08:16:00.000Z",
+      "ended": "2026-12-27T08:19:00.000Z"
+    },
+    {
+      "id": "S5",
+      "status": "done",
+      "started": "2026-12-27T08:20:00.000Z",
+      "ended": "2026-12-27T08:23:00.000Z"
+    },
+    {
+      "id": "S6",
+      "status": "done",
+      "started": "2026-12-27T08:24:00.000Z",
+      "ended": "2026-12-27T08:27:00.000Z"
+    },
+    {
+      "id": "S10",
+      "status": "done",
+      "started": "2026-12-27T08:28:00.000Z",
+      "ended": "2026-12-27T08:31:00.000Z"
+    },
+    {
+      "id": "S11",
+      "status": "done",
+      "started": "2026-12-27T08:32:00.000Z",
+      "ended": "2026-12-27T08:35:00.000Z"
+    },
+    {
+      "id": "S14",
+      "status": "todo",
+      "started": "2026-12-27T08:36:00.000Z",
+      "ended": null
+    }
+  ]
+}

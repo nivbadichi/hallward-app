@@ -113,3 +113,33 @@ Pure tests for the machine (every stage, every decision, every refusal); store a
 ## 10. Not today
 
 Dependency installs inside a project (the guard refuses them; projects use what Node and the browser already have), publishing to the internet, items 9 to 11 above.
+
+## 11. Decided after the first review of this plan
+
+- **Frozen shapes.** `engine/test/company/fixtures/*.json` are what the door hands the window and what the window sends. Screens render them, the door is built against a fake company that returns them, and the store has a test that its views have the same keys and types. A change to a shape is made in `build.mjs` and told to every unit.
+- **Builders get no shell at all.** Tools: Read, Grep, Glob, Edit, Write. The engine runs the tests, makes the worktree, commits and merges, and hands failures back. Source endings are an allow-list (`.html .css .js .mjs .svg .md .txt .json .csv`); dot names, `.git` (a file in a worktree), `.gitattributes`, `package.json`, CLAUDE.md, links and names outside the unit's folder stay refused. Reads are held to the project's own folder.
+- **One file starts programs.** Every start goes through `engine/src/body-claude.js` (Claude) or `engine/src/company/programs.js` (git and Node's test runner, exact argument lists built by the engine, never by an agent). ADR-0053 names both; the test that holds the list is widened by exactly that one file.
+- **Git over agent-written files** always runs with hooks, fsmonitor, external diff, filters and the person's own git settings off.
+- **Tests** run as `node --permission --allow-fs-read=<unit> --allow-fs-write=<unit> --test --test-isolation=none <files>`. Tried on Windows on 2026-12-27: a read outside the folder and starting a program were both refused.
+- **Long words go in on standard input.** The agent's definition on the command line stays short; the role page and the brief go in with the task (Windows cuts a command line at about 32,000 characters).
+- **Old towns.** The app copies `towns/` to `company/backups/town-<date>/`, compares every file by hash, records the result, and leaves the original untouched. Nothing of a town is turned into a project. The old town can be opened again by the old version or by the engine's own commands.
+- **A yes at a gate** is signed by the app's own key over a slip that names gate, decision and project. A door opened with `testSeat: true` (never by the released app) also takes an unsigned decision and records `seat_kind: "test"`.
+- **Test build.** A debug build takes its data folder from `HALLWARD_TEST_BASE` and its one-copy name gets a suffix, so it never touches the installed app's data.
+
+### The path of an XS project (13 runs at least)
+
+intake and qualification (AM; G0 recorded by the engine) -> bundled questions to the person -> requirements (PM) -> testability review (QA) -> estimate and plan (DM) -> **G1+G2** -> design (UI) -> architecture and units (ARCH) -> per unit: acceptance tests (QA-P), build (FE), engine tests, code review (FE-R), QA check (QA), security (SEC), engine merge -> manual and support (TW) -> whole-package check (QA) -> **G4+G5 in one message, each recorded** -> engine makes the local release -> live. S adds a separate discovery, FIN, G4 apart from G5 and R1. M and L keep every gate apart.
+
+## 12. How each unit works
+
+- Work only in your own worktree and only in the files you own. The lead alone edits `engine/package.json`, `.github/workflows/ci.yml`, `app/shell/installer.conf.json`, `app/shell/build.rs`, `app/shell/tauri.conf.json` and this file: name what you need added there in your report.
+- Plain Node 24, no packages, CommonJS in the engine and the door, short comments that say why. Tests with `node --test` in `engine/test/company/` or `door/test/`.
+- No names of people, no e-mail, no absolute path of this computer, no client data: the repository is public. Hebrew always right to left.
+- Never weaken a test. Never start a real Claude run unless the brief says so. Never touch the installed app or its data. Never stop a process you did not start.
+- Commit to your branch (do not push). End with a report of at most 25 lines: what works and how it was proven, what is not proven, what the lead must add, the skills really loaded.
+
+## 13. Status
+
+| Unit | Branch | State |
+|---|---|---|
+| contract | `feat/company-app` | done |

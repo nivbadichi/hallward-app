@@ -1,0 +1,39 @@
+{
+  "say": {
+    "key": "one-per-press",
+    "text": "אני צריך עמוד קטן שמחשב טיפ",
+    "project": null
+  },
+  "answers": {
+    "project": "p-1",
+    "questions": 1,
+    "answers": [
+      {
+        "id": "q1",
+        "text": "כן, קודם טלפון"
+      }
+    ]
+  },
+  "gate": {
+    "gate": 7,
+    "decision": "go_with_change",
+    "text": "בלי עיגול",
+    "slip": "<from gate-slip>",
+    "signature": "<by the core>"
+  },
+  "change": {
+    "project": "p-1",
+    "text": "להוסיף מצב כהה"
+  },
+  "hold": {
+    "project": "p-1"
+  },
+  "resume": {
+    "project": "p-1"
+  },
+  "settings": {
+    "language": "en",
+    "client_name": "שם",
+    "pause_pct": 85
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "projects": [
+    {
+      "id": "p-1",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "waiting",
+      "stage": "S1",
+      "waits_for": "questions",
+      "now": null,
+      "updated": "2026-12-27T08:30:00.000Z"
+    },
+    {
+      "id": "p-2",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "waiting",
+      "stage": "S3",
+      "waits_for": "gate",
+      "now": null,
+      "updated": "2026-12-27T08:30:00.000Z"
+    },
+    {
+      "id": "p-3",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "active",
+      "stage": "S6",
+      "waits_for": null,
+      "now": {
+        "role": "FE",
+        "step": "build",
+        "stage": "S6",
+        "unit": "u-1",
+        "since": "2026-12-27T08:28:00.000Z"
+      },
+      "updated": "2026-12-27T08:30:00.000Z"
+    },
+    {
+      "id": "p-4",
+      "title": "מחשבון טיפים",
+      "client": {
+        "id": "c-1",
+        "name": "לקוח לדוגמה"
+      },
+      "size": "XS",
+      "state": "live",
+      "stage": "S11",
+      "waits_for": null,
+      "now": null,
+      "updated": "2026-12-27T08:30:00.000Z"
+    }
+  ],
+  "waiting": [
+    {
+      "project": "p-1",
+      "kind": "questions"
+    },
+    {
+      "project": "p-2",
+      "kind": "gate",
+      "gate": "G1+G2"
+    }
+  ],
+  "roles": [
+    {
+      "code": "AM",
+      "title_he": "מנהל לקוח",
+      "title_en": "Account manager",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": null
+    },
+    {
+      "code": "DM",
+      "title_he": "מנהל משאבים ותפעול",
+      "title_en": "Delivery manager",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": null
+    },
+    {
+      "code": "PM",
+      "title_he": "מנהל מוצר",
+      "title_en": "Product manager",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": null
+    },
+    {
+      "code": "FE",
+      "title_he": "מהנדס פרונטאנד",
+      "title_en": "Frontend engineer",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": {
+        "project": "p-1",
+        "step": "build",
+        "since": "2026-12-27T08:28:00.000Z"
+      }
+    },
+    {
+      "code": "QA",
+      "title_he": "מהנדס QA ובדיקות",
+      "title_en": "QA engineer",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": null
+    },
+    {
+      "code": "SEC",
+      "title_he": "מהנדס אבטחה",
+      "title_en": "Security engineer",
+      "purpose": "תיאור קצר מתוך עמוד התפקיד",
+      "busy": null
+    }
+  ],
+  "messages": [
+    {
+      "id": 1,
+      "project": null,
+      "who": "douglas",
+      "text": "שלום, אני דאגלס. מה תרצה שנבנה?",
+      "created": "2026-12-27T08:00:00.000Z"
+    }
+  ],
+  "usage": {
+    "mode": "plan",
+    "readable": true,
+    "session": {
+      "pct": 25,
+      "resets_at": "2026-12-27T13:00:00.000Z"
+    },
+    "week": {
+      "pct": 9,
+      "resets_at": "2026-12-30T19:20:00.000Z"
+    },
+    "pause_pct": 90,
+    "state": "ok"
+  },
+  "settings": {
+    "language": "he",
+    "client_name": "לקוח לדוגמה",
+    "pause_pct": 90
+  },
+  "engine": {
+    "real": true,
+    "version": "0.4.0",
+    "process_version": "1.0",
+    "old_town": {
+      "found": true,
+      "backup": null
+    }
+  }
+}

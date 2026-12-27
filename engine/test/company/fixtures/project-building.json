@@ -1,0 +1,188 @@
+{
+  "id": "p-1",
+  "title": "מחשבון טיפים",
+  "client": {
+    "id": "c-1",
+    "name": "לקוח לדוגמה"
+  },
+  "language": "he",
+  "request": "אני צריך עמוד קטן שמחשב כמה טיפ לשלם ומחלק בין סועדים",
+  "size": "XS",
+  "playbook": "websites",
+  "hold_reason": null,
+  "created": "2026-12-27T08:00:00.000Z",
+  "updated": "2026-12-27T08:30:00.000Z",
+  "lock_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "waits_for": null,
+  "now": {
+    "role": "FE",
+    "step": "build",
+    "stage": "S6",
+    "unit": "u-1",
+    "since": "2026-12-27T08:28:00.000Z"
+  },
+  "questions": null,
+  "gate": null,
+  "gates_done": [
+    {
+      "gate": "G0",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "company",
+      "seat_kind": "engine",
+      "decided": "2026-12-27T08:05:00.000Z"
+    },
+    {
+      "gate": "G1",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:22:00.000Z"
+    },
+    {
+      "gate": "G2",
+      "n": 1,
+      "decision": "go",
+      "conditions": null,
+      "seat": "client",
+      "seat_kind": "person",
+      "decided": "2026-12-27T08:22:00.000Z"
+    }
+  ],
+  "units": [
+    {
+      "id": "u-1",
+      "title": "עמוד המחשבון",
+      "status": "building",
+      "rounds": 0,
+      "commit": null,
+      "tests": {
+        "ok": true,
+        "passed": 9,
+        "failed": 0
+      },
+      "reviews": []
+    }
+  ],
+  "runs": [
+    {
+      "id": "r-1",
+      "role": "AM",
+      "step": "intake",
+      "unit": null,
+      "attempt": 1,
+      "status": "done",
+      "started": "2026-12-27T08:00:00.000Z",
+      "ended": "2026-12-27T08:02:00.000Z"
+    },
+    {
+      "id": "r-2",
+      "role": "DM",
+      "step": "qualification",
+      "unit": null,
+      "attempt": 1,
+      "status": "done",
+      "started": "2026-12-27T08:03:00.000Z",
+      "ended": "2026-12-27T08:05:00.000Z"
+    },
+    {
+      "id": "r-9",
+      "role": "FE",
+      "step": "build",
+      "unit": "u-1",
+      "attempt": 1,
+      "status": "running",
+      "started": "2026-12-27T08:28:00.000Z",
+      "ended": null
+    }
+  ],
+  "documents": [
+    {
+      "path": "docs/hallward/prd.md",
+      "title": "דרישות",
+      "updated": "2026-12-27T08:18:00.000Z"
+    },
+    {
+      "path": "docs/hallward/design.md",
+      "title": "עיצוב",
+      "updated": "2026-12-27T08:18:00.000Z"
+    }
+  ],
+  "messages": [],
+  "changes": [],
+  "usage": {
+    "runs": 9,
+    "session_share_pct": 12,
+    "budget_share_pct": 40,
+    "state": "ok"
+  },
+  "result": null,
+  "package": null,
+  "state": "active",
+  "stage": "S6",
+  "stages": [
+    {
+      "id": "S0",
+      "status": "done",
+      "started": "2026-12-27T08:00:00.000Z",
+      "ended": "2026-12-27T08:03:00.000Z"
+    },
+    {
+      "id": "S1",
+      "status": "done",
+      "started": "2026-12-27T08:04:00.000Z",
+      "ended": "2026-12-27T08:07:00.000Z"
+    },
+    {
+      "id": "S2",
+      "status": "done",
+      "started": "2026-12-27T08:08:00.000Z",
+      "ended": "2026-12-27T08:11:00.000Z"
+    },
+    {
+      "id": "S3",
+      "status": "done",
+      "started": "2026-12-27T08:12:00.000Z",
+      "ended": "2026-12-27T08:15:00.000Z"
+    },
+    {
+      "id": "S4",
+      "status": "done",
+      "started": "2026-12-27T08:16:00.000Z",
+      "ended": "2026-12-27T08:19:00.000Z"
+    },
+    {
+      "id": "S5",
+      "status": "done",
+      "started": "2026-12-27T08:20:00.000Z",
+      "ended": "2026-12-27T08:23:00.000Z"
+    },
+    {
+      "id": "S6",
+      "status": "active",
+      "started": "2026-12-27T08:24:00.000Z",
+      "ended": null
+    },
+    {
+      "id": "S10",
+      "status": "todo",
+      "started": null,
+      "ended": null
+    },
+    {
+      "id": "S11",
+      "status": "todo",
+      "started": null,
+      "ended": null
+    },
+    {
+      "id": "S14",
+      "status": "todo",
+      "started": null,
+      "ended": null
+    }
+  ]
+}
