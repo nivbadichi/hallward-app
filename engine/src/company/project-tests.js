@@ -4,9 +4,10 @@
 //   await runTests({ cwd, evidenceFile }) -> { ok, passed, failed, output }
 //
 // Tests written by an agent are programs. They run under Node's permission model: they may read the
-// unit's folder and nothing more, write nothing, and start no program, worker, addon or inspector. The
-// network is closed by test-preload.js, which is a rule and not a wall. The engine finds the test files
-// itself. No test at all is not a pass, and neither is a run that ended without its own whole report.
+// unit's folder and nothing more, write nothing, and start no program, worker, addon or inspector.
+// test-preload.js closes what that model leaves open, which is a rule and not a wall, and counts the
+// results itself. The engine finds the test files itself. No test at all is not a pass, and neither is a
+// run that ended without that signed count.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -43,13 +44,6 @@ function findTests(cwd) {
   return wrong ? { wrong } : { tests: tests.sort() };
 }
 
-// The numbers of the report's own last lines, or null when it has none or more than one.
-function countsIn(output) {
-  const read = (word) => { const found = [...output.matchAll(new RegExp(`^# ${word} (\\d+)\\r?$`, 'gm'))]; return found.length === 1 ? Number(found[0][1]) : null; };
-  const counts = { tests: read('tests'), passed: read('pass'), failed: read('fail'), cancelled: read('cancelled') };
-  return Object.values(counts).includes(null) ? null : counts;
-}
-
 async function runTests({ cwd, evidenceFile = null, limitMs = LIMIT_MS }) {
   let result;
   let ran = null;
@@ -63,11 +57,12 @@ async function runTests({ cwd, evidenceFile = null, limitMs = LIMIT_MS }) {
       tests = found.tests;
       ran = await runProgram({
         kind: 'node-test', cwd: real, limitMs, maxBytes: MOST_OUTPUT,
-        args: ['--permission', `--allow-fs-read=${real}`, '--test', '--test-isolation=none', '--test-reporter=tap', ...tests],
+        args: ['--permission', `--allow-fs-read=${real}`, '--no-experimental-sqlite', '--test', '--test-isolation=none', ...tests],
       });
-      const counts = countsIn(ran.out);
-      const whole = counts !== null && !ran.truncated;
-      const output = [ran.out, ran.err, ran.why && !(counts && counts.failed) ? `The test run ${ran.why}.` : '', whole ? '' : 'The test run gave no whole report of its own, so it does not count as passed.'].filter(Boolean).join('\n');
+      // Only the signed count is believed: what the project prints is shown and proves nothing.
+      const counts = ran.report;
+      const whole = counts !== null;
+      const output = [ran.out, ran.err, ran.why && !(counts && counts.failed) ? `The test run ${ran.why}.` : '', whole ? '' : 'The test run ended without the count of the engine, so it does not count as passed.'].filter(Boolean).join('\n');
       result = {
         ok: ran.ok && whole && counts.passed > 0 && counts.failed === 0 && counts.cancelled === 0,
         passed: counts ? counts.passed : 0, failed: counts ? counts.failed + counts.cancelled : 0, output,

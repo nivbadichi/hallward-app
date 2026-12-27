@@ -28,7 +28,8 @@ loose for a company that keeps several clients apart. A run is still the person'
 
    Every other tool stops in every kind: shells, helpers, WebFetch, notebooks, skills, outside tools, and any tool not known.
 2. **Reads are held to the folders the run was given.** No link, junction or file with a second name is followed,
-   even one that stays inside. `.git`, `.claude` and `skills` folders are not opened.
+   even one that stays inside. `.git`, `.claude` and `skills` folders are not opened. A search pattern with a brace,
+   bracket or `?` that may stand for a name beginning with a dot is refused.
 3. **Source endings are a list:** `.html .css .js .mjs .svg .md .txt .json .csv .webmanifest`. Every name ADR-0040
    refuses is still refused, and so are AGENTS.md, dependency lists, `*.config.js` and its kind, `node_modules` and
    `docs/hallward/**`, the engine's own records.
@@ -45,8 +46,23 @@ loose for a company that keeps several clients apart. A run is still the person'
    outside diff programs, signing and the person's own settings are off in every call. No remote is added. A fault
    rejects; a unit that does not fit main is an answer (`ok: false`) and leaves main as it was.
 10. **Tests are run by the engine** under Node's permission model: they read the unit's folder and nothing else, write
-    nothing, and start no program, worker or addon. Node's network doors are closed by a file loaded first. No tests,
-    only skipped tests, an early exit or a report that is not whole do not count as a pass.
+    nothing, and start no program, worker or addon. That model does not hold everything, so `test-preload.js`, loaded
+    first, closes the rest:
+    - A project may load only the parts of Node on a short list. Not on it: the network, `node:sqlite` (also off by
+      flag), `v8`, `vm`, `os`, `async_hooks`, the inspector, and any part Node adds later.
+    - What is reachable without a load is closed by name: signals to other programs, reports, `fetch`, the pipe behind
+      standard output.
+    - Only a file under `test/`, by `import`, may load `node:test`. The code it judges could otherwise skip or narrow it.
+
+    **What is printed is never believed.** The preload counts the results itself and signs the count with a random
+    secret of that run, which it reads from standard input and forgets before any file of the project loads. The count
+    comes on a pipe of its own. No signed count, no passed test, a failure (also one marked "todo") or an exit code
+    other than 0 is not a pass. `assert`, `node:test` and Node's streams are locked against change meanwhile, so a test
+    cannot mock a method of Node's own streams or event emitters (its own classes it can).
+
+    **What remains:** the tests and the code they judge share one process, so this makes a false pass hard, not
+    impossible. The code can still notice that it is being tested and behave, or change a built-in function that the
+    test itself uses (`Array.prototype.includes`). A pass is evidence, not proof; review and QA read the code.
 11. **Dependency installs are refused in this version.** Projects use what Node and the browser already have.
 
 ## Threat model
@@ -58,9 +74,9 @@ loose for a company that keeps several clients apart. A run is still the person'
 | A role writes something that runs by itself | endings, refused names, no shell | a file some program reads that is not on the list; a page runs its scripts when a person opens it |
 | A role changes its own rules | decision 4 | another program of the same user could change file and command together |
 | The hook dies or takes too long, and Claude goes on with the act | decision 5, decision 6 | the finer rules then do not hold for that act: a refused name inside the unit's folder could be written |
-| A builder changes the tests that judge it | `test/` is closed to it | its source runs in the same process as the tests, so it could print a false report; a separate review and QA read the code |
-| A test harms the computer | Node's permission model; no run at all if the folder holds a link | a fault in Node itself. Node says its model is no guard against hostile code |
-| A test speaks to the network | Node's doors are closed before it loads | **a rule and not a wall:** Node 24 cannot switch the network off, and code that looks for another door may find one |
+| A builder changes the tests that judge it | `test/` is closed to it; the result is a signed count, not what was printed | its source runs in the same process as the tests. The signed count and the locks of decision 10 stop every forgery we know of, not every one there may be; the code can also behave differently under test. A separate review and QA read the code |
+| A test harms the computer | Node's permission model; a short list of Node's parts; signals, reports and V8's flags closed; no run at all if the folder holds a link | **a rule and not a wall** where the permission model is silent (signals, V8's flags): the list and the closing are JavaScript in the same process. It can also use up memory and processor until its time is over. A fault in Node itself. Node says its model is no guard against hostile code |
+| A test speaks to the network | Node's network parts are not on the list, and their doors are closed too | **a rule and not a wall:** Node 24 cannot switch the network off, and code that looks for another door may find one |
 | A repository makes git start a program | decision 9, `.git` and `.gitattributes` refused | a fault in git itself |
 | A search carries the client's details | the look and the rule of ADR-0055, three searches | words that say who the client is without naming him |
 | A fault in Claude Code | nothing here | these rules lean on Claude Code calling the hook and keeping to its own rules |

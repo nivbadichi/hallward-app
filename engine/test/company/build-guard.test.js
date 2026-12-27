@@ -27,7 +27,7 @@ test('a builder writes source files of the allowed endings, in its own folder, a
     assert.equal(s.ask('build', 'Write', { file_path: name, content: '' }).verdict, 'pass', name);
     assert.equal(s.ask('build', 'Edit', { file_path: name, old_string: 'a', new_string: 'b' }).verdict, 'pass', name);
   }
-  for (const [tool, input] of [['Read', { file_path: 'src/app.js' }], ['Read', { file_path: path.join(s.repo, 'docs', 'hallward', 'prd.md') }], ['Grep', { pattern: '../|https?://|C:\\\\', path: 'src', glob: '*.{js,css}' }], ['Glob', { pattern: '**/*.html' }], ['Glob', { pattern: '*', path: s.repo }], ['LS', { path: s.cwd }], ['TodoWrite', { todos: [] }]]) {
+  for (const [tool, input] of [['Read', { file_path: 'src/app.js' }], ['Read', { file_path: path.join(s.repo, 'docs', 'hallward', 'prd.md') }], ['Grep', { pattern: '../|https?://|C:\\\\', path: 'src', glob: '*.{js,css}' }], ['Glob', { pattern: '**/*.html' }], ['Glob', { pattern: '*', path: s.repo }], ...['**/*.{js,css}', '{src,test}/**/*.mjs', 'src/app?.js', 'src/page[0-9].html', '*', '**', '*.test.mjs', '!dist/**', 'src/**/index.*'].map((pattern) => ['Glob', { pattern }]), ['LS', { path: s.cwd }], ['TodoWrite', { todos: [] }]]) {
     for (const mode of ['build', 'tests', 'review', 'write']) assert.equal(s.ask(mode, tool, input).verdict, 'pass', `${mode} ${tool} ${JSON.stringify(input)}`);
   }
 });

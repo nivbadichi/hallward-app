@@ -10,8 +10,11 @@
 // - GET and HEAD only. No listing of a folder. Only the kinds of file a site is made of.
 // - The file is looked for by its real place on the disk, and that place must be exactly the one
 //   asked for: a link, a short Windows name or another spelling of the same name is not served.
-//   Names that begin with a dot and the company's own papers (docs/hallward) never are.
-// - The page policy lets a page it serves speak to nothing but this folder, and send no form.
+//   Nor is a file with a second name on the disk (a hard link), whose other name may lie anywhere.
+//   Names that begin with a dot, the tests (test/) and the papers (docs/) at the top never are.
+// - The page policy lets a page load only from this folder, make no request from a script and send no
+//   form. It does not hold the page here: a script or a link can still take the browser to any address,
+//   and put what the page knows into that address.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -46,6 +49,8 @@ const refusal = (rule, message) => ({ ok: false, refused: [{ rule, message }] })
 const realPlace = (where) => { try { return fs.realpathSync.native(where); } catch { return null; } };
 const isFolder = (where) => { try { return fs.statSync(where).isDirectory(); } catch { return false; } };
 
+const isPlain = (stat) => stat.isFile() && stat.nlink === 1;
+
 // The real file under `root` for a path written with "/", or null. `root` is already a real place.
 function fileUnder(root, asked) {
   if (typeof asked !== 'string' || !asked || asked.length > PATH_MAX || /[\\:*?"<>|\u0000-\u001f\u007f]/.test(asked)) return null;
@@ -53,11 +58,11 @@ function fileUnder(root, asked) {
   // A trailing dot or space is dropped by Windows, so such a name is another spelling of a file.
   if (parts.some((part) => !part || part.startsWith('.') || /[. ]$/.test(part))) return null;
   const lower = parts.map((part) => part.toLowerCase());
-  if (lower[0] === 'docs' && lower[1] === 'hallward') return null;
+  if (lower[0] === 'docs' || lower[0] === 'test') return null;
   if (!Object.hasOwn(KINDS, path.extname(lower.at(-1)))) return null;
   const real = realPlace(path.join(root, ...parts));
   if (real === null || path.relative(root, real) !== parts.join(path.sep)) return null;
-  try { return fs.statSync(real).isFile() ? real : null; } catch { return null; }
+  try { return isPlain(fs.statSync(real)) ? real : null; } catch { return null; }
 }
 
 function createPreviews({ base, say = () => {} }) {
@@ -105,7 +110,12 @@ function createPreviews({ base, say = () => {} }) {
     if (file === null) { no(404, 'Not found.'); return; }
     let handle;
     let size;
-    try { handle = fs.openSync(file, 'r'); size = fs.fstatSync(handle).size; } catch { if (handle !== undefined) fs.closeSync(handle); no(404, 'Not found.'); return; }
+    try {
+      handle = fs.openSync(file, 'r');
+      const stat = fs.fstatSync(handle);
+      if (!isPlain(stat)) throw new Error('not a plain file');
+      size = stat.size;
+    } catch { if (handle !== undefined) fs.closeSync(handle); no(404, 'Not found.'); return; }
     res.writeHead(200, { ...head, 'content-type': KINDS[path.extname(file).toLowerCase()], 'content-length': size });
     if (req.method === 'HEAD' || size === 0) { fs.closeSync(handle); res.end(); return; }
     // No more than the length that was said, also when the file grows meanwhile.
