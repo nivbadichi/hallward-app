@@ -9,6 +9,7 @@
 //   GET  /company/doc?project=&path=    one document of a project: { path, title, text }
 //   POST /company/open                  a new project, from the opening form (8 MB at most, for its files)
 //   POST /company/round|change-answer|playback|answers|say|change|hold|resume|settings
+//   POST /company/add-link|correct-reference   an example the person likes; the door only hands the address on, it never opens it
 //   POST /company/gate-slip             { gate, decision, text } -> { slip, expires }
 //   POST /company/gate                  { gate, decision, text, slip, signature }
 //   POST /company/preview               { project } -> { url }  (src/preview.js)
@@ -154,6 +155,8 @@ function createCompanyRoutes({ opened, setting, now, say, send, readBody, announ
     say: { shape: '{ "key", "text", "project" }', is: (v) => isText(v.key) && isText(v.text) && isId(v.project), call: (v) => company.say({ key: v.key, text: v.text, project: v.project, who: 'person' }) },
     answers: { shape: '{ "project", "questions", "answers": [...] }', is: (v) => isId(v.project) && isNumber(v.questions) && list(v.answers), call: (v) => company.answerQuestions(picked(v, ['project', 'questions', 'answers'])) },
     change: { shape: '{ "project", "text" }', is: (v) => isId(v.project) && isText(v.text), call: (v) => company.requestChange(picked(v, ['project', 'text'])) },
+    'add-link': { shape: '{ "project", "url" }', is: (v) => isId(v.project) && isText(v.url), call: (v) => company.addLink(picked(v, ['project', 'url'])) },
+    'correct-reference': { shape: '{ "project", "reference", "point", "decision", "text" }', is: (v) => isId(v.project) && isId(v.reference) && isId(v.point) && isText(v.decision) && optional(v.text, isText), call: (v) => company.correctReference(picked(v, ['project', 'reference', 'point', 'decision', 'text'])) },
     hold: { shape: '{ "project" }', is: (v) => isId(v.project), call: (v) => company.hold(picked(v, ['project'])) },
     resume: { shape: '{ "project" }', is: (v) => isId(v.project), call: (v) => company.resume(picked(v, ['project'])) },
     settings: { shape: '{ "language", "client_name", "pause_pct" }', is: (v) => optional(v.language, isText) && optional(v.client_name, isText) && optional(v.pause_pct, Number.isFinite), call: (v) => company.setSettings(picked(v, ['language', 'client_name', 'pause_pct'])) },

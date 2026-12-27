@@ -45,6 +45,8 @@ function standInCompany() {
     say: said('say', { ok: true }),
     answerQuestions: said('answerQuestions', { ok: true }),
     requestChange: said('requestChange', { ok: true }),
+    addLink: said('addLink', { ok: true }),
+    correctReference: said('correctReference', { ok: true }),
     hold: said('hold', { ok: true }),
     resume: said('resume', { ok: false, refused: [{ rule: 'not-on-hold', message: 'This project is not on hold.' }] }),
     setSettings: said('setSettings', { ok: true }),
@@ -90,7 +92,7 @@ test('the reads are the store\'s own shapes, and what is not there is 404', asyn
 test('every address of the company asks for the token, this computer and no foreign page', async (t) => {
   const { door, company } = await companyDoor(t);
   const all = [['GET', '/company'], ['GET', '/company/project?id=p-1'], ['GET', '/company/doc?project=p-1&path=x.md'],
-    ...['open', 'round', 'change-answer', 'playback', 'say', 'answers', 'change', 'hold', 'resume', 'settings', 'gate-slip', 'gate', 'preview'].map((name) => ['POST', `/company/${name}`])];
+    ...['open', 'round', 'change-answer', 'playback', 'say', 'answers', 'change', 'add-link', 'correct-reference', 'hold', 'resume', 'settings', 'gate-slip', 'gate', 'preview'].map((name) => ['POST', `/company/${name}`])];
   for (const [method, where] of all) {
     const body = method === 'POST' ? {} : undefined;
     refusedAs(await ask(door, { method, path: where, body }), 401, 'no-token');
@@ -107,7 +109,7 @@ test('what the window sends reaches the store as it is, is told on the line, and
   const line = await openLine(door, TOKEN);
   t.after(() => line.close());
   await settle();
-  const names = { round: 'answerRound', playback: 'answerPlayback', answers: 'answerQuestions', change: 'requestChange', hold: 'hold', settings: 'setSettings' };
+  const names = { round: 'answerRound', playback: 'answerPlayback', answers: 'answerQuestions', change: 'requestChange', 'add-link': 'addLink', 'correct-reference': 'correctReference', hold: 'hold', settings: 'setSettings' };
   for (const [where, method] of Object.entries(names)) {
     company.calls.length = 0;
     const before = opened.wakes;
