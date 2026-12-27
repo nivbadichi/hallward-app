@@ -2,30 +2,35 @@
 // One run of one role of the company, on the person's own Claude plan (docs/adr/0053).
 //
 //   const runRole = createRunRole({ claude, env, limits })
-//   await runRole({ role, mode, brief, cwd, readable, model, maxTurns, maxMinutes, signal, runDir, definition })
+//   await runRole({ role, mode, brief, cwd, readable, model, maxTurns, maxMinutes, signal, runDir, definition, person, allowLook })
 //     -> { ok, text, session, usage, stopped, why, limit }
 //
 // It never rejects: what went wrong is in `why`. `definition` ({ description, prompt }) is short, since it
 // goes on the command line, which Windows cuts at about 32,000 characters; `brief` goes in on standard
 // input and may be long. `stopped` is what the look stopped. `limit` ({ window, resetsAt }, window
 // 'session' or 'week', either null when Claude did not say) means the person's plan ran out, which is
-// not a failure of the role. Claude is started by ../body-claude.js and by nothing here.
+// not a failure of the role. `mode` says which tools there are (build-guard.js TOOLS): 'search' needs
+// `person`, what the engine knows of the client, so that none of it goes out; 'look' starts only with
+// `allowLook: true` and reads the pictures of the one folder in `readable`, and nothing of `cwd`. Claude is started by ../body-claude.js and by nothing here.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { startClaude, lookAnswers } = require('../body-claude');
-const { denyRules, rulePath } = require('../act-guard');
+const { denyRules, rulePath, touchesSignIn, claudePlaces } = require('../act-guard');
 const { resolveClaude } = require('../real-run');
 const { probeUsage } = require('../usage-probe');
 const { parseEvents, limitHitIn } = require('../usage');
-const { MODES } = require('./build-guard');
+const { TOOLS, MODES } = require('./build-guard');
 
 const HOOK = path.join(__dirname, 'build-hook.js');
 const POLICY_FILE = 'policy.json';
 const STOPPED_FILE = 'stopped-acts.jsonl';
+const SEARCH_FILE = 'search';
+// What Claude is offered in each kind of run, and every tool it might otherwise have, for the deny list.
 const READ_TOOLS = ['Read', 'Grep', 'Glob'];
-const WRITE_TOOLS = ['Edit', 'Write'];
+const OFFERED = { build: [...READ_TOOLS, 'Edit', 'Write'], tests: [...READ_TOOLS, 'Edit', 'Write'], review: READ_TOOLS, write: READ_TOOLS, none: [], search: ['WebSearch'], look: ['Read'] };
+const EVERY_TOOL = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'Agent', 'NotebookEdit', 'Skill', 'Read', 'Grep', 'Glob', 'Edit', 'Write'];
 const DEFAULT_LIMITS = Object.freeze({ maxTurns: 60, maxMinutes: 30 });
 const MOST_DEFINITION = 6000;
 const MOST_STOPS = 50;
@@ -41,10 +46,10 @@ const quote = (text) => {
 // Nothing is allowed but reading the run's folders and, for a builder, writing its own.
 function rulesFor({ mode, cwd, roots, env }) {
   const found = Object.keys(env).find((name) => name.toUpperCase() === 'CLAUDE_CONFIG_DIR');
-  const allow = roots.map((root) => `Read(${rulePath(root)}/**)`);
+  const allow = mode === 'search' ? ['WebSearch'] : mode === 'none' ? [] : roots.map((root) => `Read(${rulePath(root)}/**${mode === 'look' ? '/*.png' : ''})`);
   if (mode === 'build' || mode === 'tests') allow.push(`Edit(${rulePath(cwd)}/**)`);
   // The old list names every command one by one; here the shells are closed whole.
-  const deny = ['Bash', 'PowerShell', 'WebFetch', 'WebSearch', 'Task', 'Agent', 'NotebookEdit', 'Read(**/.git)', 'Read(**/.git/**)', 'Edit(**/.git)', 'Edit(**/.git/**)',
+  const deny = [...EVERY_TOOL.filter((tool) => !OFFERED[mode].includes(tool)), 'Read(**/.git)', 'Read(**/.git/**)', 'Read(**/.claude/**)', 'Edit(**/.git)', 'Edit(**/.git/**)',
     ...denyRules({ configDir: found ? env[found] : null }).filter((rule) => !/^(Bash|PowerShell)\(|^Web/.test(rule))];
   return { allow, deny: [...new Set(deny)] };
 }
@@ -100,13 +105,17 @@ function findClaude(claude, folders, env, platform) {
   return folders.some((folder) => within(folder, found.bin)) ? { ok: false, reason: 'the command that starts Claude lies inside a folder of the project' } : found;
 }
 
-function createRunRole({ claude = 'claude', env = process.env, limits = {}, platform = process.platform } = {}) {
+// `work` is a folder of the engine's own, from which Claude is asked for the person's limits.
+function createRunRole({ claude = 'claude', env = process.env, limits = {}, work = null, platform = process.platform } = {}) {
   const most = { ...DEFAULT_LIMITS, ...limits };
 
-  async function one({ role, mode, brief, cwd, readable = [], model = null, maxTurns = most.maxTurns, maxMinutes = most.maxMinutes, signal = null, runDir, definition }) {
+  async function one({ role, mode, brief, cwd, readable = [], model = null, maxTurns = most.maxTurns, maxMinutes = most.maxMinutes, signal = null, runDir, definition, person = null, allowLook = false }) {
     const no = (why) => ({ ok: false, text: '', session: null, usage: null, stopped: [], why: `not started: ${why}`, limit: null });
     if (typeof role !== 'string' || !/^[A-Za-z][A-Za-z0-9-]{0,40}$/.test(role)) return no('a role is a short plain name');
     if (!MODES.includes(mode)) return no(`a run is one of: ${MODES.join(', ')}`);
+    if (mode === 'look' && allowLook !== true) return no('looking at pictures is not open in this version');
+    if (mode === 'look' && readable.length !== 1) return no('a look at pictures is held to one folder');
+    if (mode === 'search' && (person === null || typeof person !== 'object')) return no('a search needs to know whose words may not go out');
     if (typeof brief !== 'string' || !brief.trim()) return no('a run needs a brief');
     if (!definition || typeof definition.description !== 'string' || typeof definition.prompt !== 'string' || !definition.prompt.trim()) return no('a run needs a short definition of the role');
     if (definition.description.length + definition.prompt.length > MOST_DEFINITION) return no('the definition of the role is too long for a command line: the long words go in the brief');
@@ -120,25 +129,27 @@ function createRunRole({ claude = 'claude', env = process.env, limits = {}, plat
     let dir;
     try {
       own = real(cwd);
-      roots = [...new Set([own, ...readable.map(real)])];
+      roots = mode === 'look' ? [real(readable[0])] : [...new Set([own, ...readable.map(real)])];
       if (!roots.every((r) => fs.statSync(r).isDirectory())) return no('a folder of the run is not a folder');
       fs.mkdirSync(runDir, { recursive: true });
       dir = real(runDir);
     } catch { return no('a folder of the run is not there'); }
-    if (roots.some((root) => within(root, dir))) return no('the rules of a run may not lie in a folder the run can reach');
+    if (roots.some((root) => /[\\/]\.claude([\\/]|$)/i.test(root) || touchesSignIn(root, own, claudePlaces()))) return no('a folder of Claude\'s own, or one above it, is never given to a run');
+    if ([own, ...roots].some((root) => within(root, dir))) return no('the rules of a run may not lie in a folder the run can reach');
     // A folder name with one of these would be read as a pattern in Claude's own rules.
     if (roots.some((root) => /[*?[\]{}!]/.test(root))) return no('a folder with a sign of a pattern in its name');
-    const found = findClaude(claude, roots, env, platform);
+    const found = findClaude(claude, [...new Set([own, ...roots])], env, platform);
     if (!found.ok) return no(found.reason);
 
     const policyFile = path.join(dir, POLICY_FILE);
     const stoppedFile = path.join(dir, STOPPED_FILE);
-    const policy = Buffer.from(JSON.stringify({ mode, cwd: own, roots, stopped: stoppedFile }));
+    const policy = Buffer.from(JSON.stringify({ mode, cwd: own, roots, stopped: stoppedFile, ...(mode === 'search' ? { person, searches: path.join(dir, SEARCH_FILE) } : {}) }));
     const sha = crypto.createHash('sha256').update(policy).digest('hex');
     let command;
     try {
       command = `${quote(process.execPath)} ${quote(HOOK)} ${quote(policyFile)} ${sha}`;
       fs.rmSync(stoppedFile, { force: true });
+      for (const name of fs.readdirSync(dir)) if (/^search-\d+$/.test(name)) fs.rmSync(path.join(dir, name), { force: true });
       fs.writeFileSync(policyFile, policy);
       fs.writeFileSync(path.join(dir, 'brief.md'), brief);
     } catch (error) { return no(error.message); }
@@ -147,13 +158,14 @@ function createRunRole({ claude = 'claude', env = process.env, limits = {}, plat
     // run's own folder be (a look that stops everything would only waste the person's plan).
     const deletes = lookAnswers(command, own);
     const outside = lookAnswers(command, own, { tool_name: 'Read', tool_input: { file_path: policyFile } });
-    const harmless = lookAnswers(command, own, { tool_name: 'Glob', tool_input: { pattern: '**/*' } });
+    const mild = TOOLS[mode].includes('Glob') ? { tool_name: 'Glob', tool_input: { pattern: '**/*' } } : mode === 'look' ? { tool_name: 'Read', tool_input: { file_path: path.join(roots[0], 'page.png') } } : null;
+    const harmless = mild !== null && lookAnswers(command, own, mild);
     fs.rmSync(stoppedFile, { force: true });
     if (!deletes || !outside) return no('the look before an act did not stop a delete and a read outside that it was shown');
-    if (harmless) return no('the look before an act stopped a search of the run\'s own folder');
+    if (harmless) return no('the look before an act stopped a harmless look at the run\'s own folder');
 
     const agent = role.toLowerCase();
-    const tools = mode === 'build' || mode === 'tests' ? [...READ_TOOLS, ...WRITE_TOOLS] : READ_TOOLS;
+    const tools = OFFERED[mode];
     const settings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command, timeout: 30 }] }] }, permissions: rulesFor({ mode, cwd: own, roots, env }) };
     const args = [
       '-p', '--agent', agent, '--agents', JSON.stringify({ [agent]: { description: definition.description, prompt: definition.prompt, tools, ...(model === null ? {} : { model }), maxTurns: turns } }),
@@ -192,7 +204,12 @@ function createRunRole({ claude = 'claude', env = process.env, limits = {}, plat
     return next;
   };
   // Where the person's two limits stand, asked of Claude itself with no model turn; null when it cannot be had.
-  runRole.readUsage = ({ cwd }) => readUsage({ claude, cwd, env, platform });
+  runRole.readUsage = async ({ cwd = work } = {}) => {
+    if (cwd === null) return null;
+    try { fs.mkdirSync(cwd, { recursive: true }); return await readUsage({ claude, cwd, env, platform }); } catch { return null; }
+  };
+  // For a caller that takes the two apart.
+  runRole.runRole = runRole;
   return runRole;
 }
 

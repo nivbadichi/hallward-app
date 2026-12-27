@@ -8,6 +8,7 @@
 //
 //   judge({ mode, tool, input, cwd, roots, places }) -> { verdict: 'pass' | 'stop', category, why }
 //     mode    'build' (source, never the tests), 'tests' (the tests and nothing else), 'review' or 'write' (reads only)
+//             'none' (no tool at all), 'search' (WebSearch alone, docs/adr/0055), 'look' (Read alone, of .png files)
 //     cwd     the unit's own folder; roots: every folder that may be read, cwd among them. Real, full paths.
 //     places  the places of the person's Claude sign-in (act-guard.js claudePlaces), worked out when not given
 
@@ -15,9 +16,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isInside, DEVICE_NAME, NETWORK, SIGN_IN_WHY, really, touchesSignIn, noLinksOnTheWay, claudePlaces } = require('../act-guard');
 
-const MODES = Object.freeze(['build', 'tests', 'review', 'write']);
 const READING = Object.freeze(['Read', 'Grep', 'Glob', 'LS', 'TodoWrite']);
 const WRITING = Object.freeze(['Write', 'Edit', 'MultiEdit']);
+// What each kind of run may use at all. Whatever is not named here stops, in every one of them.
+const TOOLS = Object.freeze({
+  build: Object.freeze([...READING, ...WRITING]), tests: Object.freeze([...READING, ...WRITING]),
+  review: READING, write: READING, none: Object.freeze([]), search: Object.freeze(['WebSearch']), look: Object.freeze(['Read']),
+});
+const MODES = Object.freeze(Object.keys(TOOLS));
 // Every key under which a tool may name a place. All that are there are judged, whichever the tool reads.
 const PLACE_KEYS = Object.freeze(['file_path', 'path', 'notebook_path', 'filePath', 'directory', 'dir', 'cwd']);
 
@@ -65,6 +71,8 @@ function placeOf(text, { cwd, roots, places }) {
     if (!name || part.includes(':') || /[. ]$/.test(part) || /~\d/.test(part)) return no('a name that may be read as another file');
     if (DEVICE_NAME.test(name.split('.')[0].trim())) return no('the name of a device');
     if (name === '.git' || name === '.claude') return no('a folder that holds settings');
+    // The roles' skills reach a run in its brief, chosen by the engine; no run opens a folder of skills itself.
+    if (name === 'skills') return no('a folder of skills, which no run opens');
   }
   if (touchesSignIn(full, cwd, places())) return no(SIGN_IN_WHY);
   // No link of any kind on the way, and the real place still lies in the real folder.
@@ -103,18 +111,46 @@ function writeProblem(mode, place) {
   return test ? null : 'a file that is not a test: this run writes only test/**/*.test.mjs and test/fixtures/*';
 }
 
-function judge({ mode, tool, input, cwd, roots, places } = {}) {
+// A search leaves this computer, so its words are looked at twice: here for what is plainly the person's
+// (what the engine knows of him, an address of mail or the web, a long number), and by
+// references.js, which owns the rule (docs/adr/0055). Without that file no search passes.
+function rulesOfReferences(query, person) {
+  let allowed;
+  try { ({ searchTermsAllowed: allowed } = require('./references')); } catch { return false; }
+  const answer = typeof allowed === 'function' ? allowed(query, person) : false;
+  return answer === true || (isObject(answer) && answer.ok === true);
+}
+const textsIn = (value, depth = 0) => (typeof value === 'string' ? [value] : value !== null && typeof value === 'object' && depth < 4 ? Object.values(value).flatMap((v) => textsIn(v, depth + 1)) : []);
+const flat = (text) => text.normalize('NFKC').replace(/\p{Cf}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function searchProblem(input, person, termsAllowed) {
+  if (!isObject(person)) return 'a search by a run that was not told whose words may not go out';
+  // Nothing but the words themselves: a list of sites could carry as much as a sentence.
+  const extra = Object.keys(input).filter((key) => key !== 'query' && !(Array.isArray(input[key]) && input[key].length === 0));
+  if (extra.length) return 'a search with more in it than its words';
+  const query = input.query;
+  if (typeof query !== 'string' || !query.trim() || query.length > 200) return 'a search whose words could not be read, or are too many';
+  const plain = query.normalize('NFKC');
+  if (/[\p{Cc}\p{Cf}]/u.test(query) || /@|:\/\/|www\./i.test(plain) || /\p{N}(?:[\s().+/_-]*\p{N}){5,}/u.test(plain)) return 'a search with an address or a long number in it';
+  const words = ` ${flat(query)} `;
+  const own = textsIn(person).flatMap((text) => { try { return [text, new URL(text).hostname.replace(/^www\./, '')]; } catch { return [text]; } }).map(flat).filter((text) => text.length > 1);
+  if (own.some((text) => words.includes(` ${text} `) || (text.length > 3 && words.replace(/ /g, '').includes(text.replace(/ /g, ''))))) return 'a search with the person\'s own details in it';
+  let fine = false;
+  try { fine = termsAllowed(query, person) === true; } catch { /* a rule that fails lets nothing through */ }
+  return fine ? null : 'a search with words that may not go out';
+}
+
+// `person` is what the engine knows of the client, for a search. How many searches a run has made is
+// counted by the hook, which is what sees them all.
+function judge({ mode, tool, input, cwd, roots, places, person = null, termsAllowed = rulesOfReferences } = {}) {
   if (!MODES.includes(mode)) return stop('a run with no known mode');
   if (typeof tool !== 'string' || !tool) return stop('an act with no name');
   if (typeof cwd !== 'string' || !path.isAbsolute(cwd) || !Array.isArray(roots) || !roots.length || !roots.every((r) => typeof r === 'string' && path.isAbsolute(r))) return stop('an act with no known folder to hold it to');
   if (!isObject(input)) return stop('an act whose input could not be read');
-  const writing = WRITING.includes(tool);
-  if (!writing && !READING.includes(tool)) {
-    const kind = /^Web/.test(tool) ? 'send' : 'unsorted';
-    return stop(`${tool.slice(0, 60)} is not a tool this run has`, kind);
-  }
+  if (!TOOLS[mode].includes(tool)) return stop(`${tool.slice(0, 60)} is not a tool this run has`, /^Web/.test(tool) ? 'send' : 'unsorted');
   if (tool === 'TodoWrite') return pass();
-  if (writing && mode !== 'build' && mode !== 'tests') return stop('a write by a run that only reads');
+  if (tool === 'WebSearch') { const wrong = searchProblem(input, person, termsAllowed); return wrong ? stop(wrong, 'send') : pass(); }
+  const writing = WRITING.includes(tool);
+  if (mode === 'look' && roots.length !== 1) return stop('a look at pictures is held to one folder');
 
   let known = places || null;
   const at = { cwd, roots: writing ? [cwd] : roots, places: () => { if (known === null) known = claudePlaces(); return known; } };
@@ -124,6 +160,7 @@ function judge({ mode, tool, input, cwd, roots, places } = {}) {
   for (const key of named) {
     const place = placeOf(input[key], at);
     if (!place.ok) return stop(place.why);
+    if (mode === 'look' && !/\.png$/i.test(place.rel)) return stop('a look at pictures reads .png files and nothing else');
     const wrong = writing ? writeProblem(mode, place) : null;
     if (wrong) return stop(wrong);
   }
@@ -138,4 +175,4 @@ function judge({ mode, tool, input, cwd, roots, places } = {}) {
   return pass();
 }
 
-module.exports = { judge, MODES, SOURCE_END };
+module.exports = { judge, MODES, TOOLS, SOURCE_END };

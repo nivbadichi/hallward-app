@@ -5,7 +5,7 @@
 //
 // The same bargain as act-hook.js: 0 and nothing said lets the act go on to Claude's own rules, 2 stops
 // it, and every way this program can go wrong is 2. What it holds the run to (its mode, its folder, the
-// folders it may read, where to write what was stopped) is in a file the engine wrote outside every
+// folders it may read, where to write what was stopped, and for a search what is the client's own) is in a file the engine wrote outside every
 // folder the run can write to. The file is read once and its sha256 compared with the one on the
 // command line: a file that changed stops everything.
 
@@ -40,6 +40,17 @@ function readPolicy(file, sha) {
   return policy && typeof policy === 'object' && typeof policy.cwd === 'string' && Array.isArray(policy.roots) && typeof policy.stopped === 'string' ? policy : null;
 }
 
+// A run makes at most three searches. Each takes one of three places, made as a new file that cannot be
+// made twice, so that searches asked for at the same moment are counted too.
+const MOST_SEARCHES = 3;
+function takeSearch(place) {
+  if (typeof place !== 'string' || !path.isAbsolute(place)) return false;
+  for (let n = 1; n <= MOST_SEARCHES; n += 1) {
+    try { fs.writeFileSync(`${place}-${n}`, '', { flag: 'wx' }); return true; } catch (e) { if (!e || e.code !== 'EEXIST') return false; }
+  }
+  return false;
+}
+
 function main(argv, text) {
   const policy = readPolicy(argv[0], argv[1]);
   if (policy === null) fail('the rules of this run are missing or were changed, so nothing is done');
@@ -56,8 +67,9 @@ function main(argv, text) {
     try { same = typeof call.cwd === 'string' && real(call.cwd) === real(policy.cwd); } catch { /* not the same */ }
     // A name with no root is read from the folder the run stands in: one that moved is not followed.
     verdict = same
-      ? guard.judge({ mode: policy.mode, tool, input: call.tool_input, cwd: policy.cwd, roots: policy.roots })
+      ? guard.judge({ mode: policy.mode, tool, input: call.tool_input, cwd: policy.cwd, roots: policy.roots, person: policy.person || null })
       : { verdict: 'stop', category: 'unsorted', why: 'the run no longer stands in its own folder' };
+    if (verdict.verdict === 'pass' && tool === 'WebSearch' && !takeSearch(policy.searches)) verdict = { verdict: 'stop', category: 'send', why: `a run makes at most ${MOST_SEARCHES} searches` };
   } else verdict = { verdict: 'stop', category: 'unsorted', why: 'what the run was about to do could not be read' };
   if (verdict.verdict === 'pass') return;
   try { fs.appendFileSync(policy.stopped, `${JSON.stringify({ category: verdict.category, why: verdict.why, what, tool })}\n`); } catch { /* the stop still holds */ }
