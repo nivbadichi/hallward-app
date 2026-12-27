@@ -29,7 +29,7 @@ then Run anyway.
 4. It builds one part at a time. Another role writes the tests, and others review the code, the use and the security.
 5. You accept the result and it is released to a folder on your computer. Nothing is published to the internet.
 
-Small web projects come first. Larger ones follow the same steps but have only been tried with stand-ins.
+It is made first for small web projects. Larger ones follow the same steps.
 
 ## What is here
 

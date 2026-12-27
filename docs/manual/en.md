@@ -42,8 +42,7 @@ Press **Start a new project** and fill in what you know:
 What you type is kept on this computer until you press **Start the project**. The company then decides whether it can take
 the project. If it cannot, the project says "Not accepted".
 
-Small web pages are the best fit today. Larger projects follow the same steps, but that part has only been tried with
-stand-ins, not with real work.
+HallWard is made first for small web projects. Larger ones follow the same steps.
 
 ## The question rounds
 
