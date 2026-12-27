@@ -60,6 +60,8 @@ function isSqlite(file) {
   const fd = fs.openSync(file, 'r');
   try { return fs.readSync(fd, head) === head.length && head.equals(SQLITE); } finally { fs.closeSync(fd); }
 }
+// A file that cannot be read now is met again when it is copied, and said there.
+const maybeSqlite = (file) => { try { return isSqlite(file); } catch { return false; } };
 // A data file and the two files SQLite keeps beside it while it is in use are one thing.
 const SIDES = ['', '-wal', '-shm'];
 // -shm is only an index of -wal; SQLite makes it again, and a program at work changes it at will.
@@ -140,7 +142,7 @@ function backUpOldTowns({ townsDir, base, now = () => Date.now() }) {
   const seen = listing(from);
   if (!seen.files.length && !seen.folders.length && !seen.skipped.length) return none;
   const set = new Set(seen.files);
-  const shm = new Set(seen.files.filter((f) => isShm(f, set) && isSqlite(at(from, f.slice(0, -4)))));
+  const shm = new Set(seen.files.filter((f) => isShm(f, set) && maybeSqlite(at(from, f.slice(0, -4)))));
 
   // The same content was already kept: that backup is used again, after it is compared once more.
   try {
