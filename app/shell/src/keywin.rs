@@ -294,19 +294,16 @@ mod tests {
         list.split(',').map(|p| p.trim().trim_matches('"').to_string()).filter(|p| !p.is_empty()).collect()
     }
 
+    // Since ADR-0054 the page has nothing to do with the key, and the key window is not opened at all.
     #[test]
-    fn the_town_page_is_granted_the_state_and_the_opening_and_nothing_else_of_the_key() {
-        let page = granted("main");
-        let of_the_key: Vec<&str> = page.iter().map(String::as_str).filter(|p| p.contains("key")).collect();
-        assert_eq!(of_the_key, ["allow-key-state", "allow-key-open"]);
-        assert!(!page.iter().any(|p| p.contains("take") || p.contains("keep") || p.contains("remove") || p.contains("close")));
-    }
-
-    #[test]
-    fn the_key_window_is_granted_its_own_four_and_no_window_is_granted_a_take() {
-        assert_eq!(granted("key"), ["allow-key-state", "allow-key-keep", "allow-key-remove", "allow-key-close"]);
-        assert!(!CONFIG.contains("take"), "a take is granted to a window");
-        assert!(!BUILD.contains("key_take") && !MAIN.contains("fn key_take") && !MAIN.contains("key_take,"), "a take is on the list");
+    fn no_window_is_granted_anything_of_the_key_and_there_is_no_key_window() {
+        assert!(!granted("main").iter().any(|p| p.contains("key") || p.contains("take")));
+        assert_eq!(CONFIG.matches("\"windows\": [\"").count(), 1, "a second window has grants");
+        assert!(!CONFIG.contains("allow-key") && !CONFIG.contains("take"), "an operation of the key is granted");
+        for name in ["key_state", "key_open", "key_keep", "key_remove", "key_close", "key_take"] {
+            assert!(!BUILD.contains(name) && !MAIN.contains(&format!("fn {name}")), "{name} is on the list");
+        }
+        assert!(!MAIN.contains("key.html"), "the key window is opened");
     }
 
     #[test]
@@ -321,13 +318,12 @@ mod tests {
         let built = listed(BUILD, ".commands(&[", "]");
         let answered = listed(MAIN, "tauri::generate_handler![", "]");
         assert_eq!(built, answered);
-        assert_eq!(built.len(), 15);
+        assert_eq!(built.len(), 6);
     }
 
     #[test]
-    fn the_plan_status_is_asked_by_the_town_page_only_and_there_is_no_sign_in_of_hallwards_own() {
+    fn the_plan_status_is_asked_by_the_page_and_there_is_no_sign_in_of_hallwards_own() {
         assert!(granted("main").iter().any(|p| p == "allow-plan-status"));
-        assert!(!granted("key").iter().any(|p| p.contains("plan")));
         // The page is told [answer, signed_in, ends]: 0 not installed, 1 no answer, 2 answered, 3 real work is off (ADR-0045).
         assert!(MAIN.contains("async fn plan_status() -> Result<plan::Answer, String>"), "plan_status answers with the plan::Answer shape: [answer, signed_in, ends]");
         // The person signs in inside Claude itself (the owner's ruling of 2026-12-13): no operation opens a sign-in.
@@ -336,29 +332,12 @@ mod tests {
         }
     }
 
+    // A town's operations and its money: none is left on the page's list (ADR-0054).
     #[test]
-    fn whether_real_runs_are_on_is_asked_by_the_town_page_only_and_answers_a_plain_bool() {
-        assert!(granted("main").iter().any(|p| p == "allow-runs-are-on"));
-        assert!(!granted("key").iter().any(|p| p.contains("runs")), "the key window may ask whether runs are on");
-        assert!(BUILD.contains("\"runs_are_on\"") && MAIN.contains("fn runs_are_on(team: State<'_, Arc<Team>>) -> bool"), "the operation is not on the closed list as a plain bool");
-    }
-
-    #[test]
-    fn the_daily_limit_is_asked_by_the_town_page_only() {
-        assert!(granted("main").iter().any(|p| p == "allow-set-day-budget"));
-        assert!(!granted("key").iter().any(|p| p.contains("budget")));
-    }
-
-    #[test]
-    fn where_hallward_pauses_is_asked_by_the_town_page_only() {
-        assert!(granted("main").iter().any(|p| p == "allow-set-usage-guard"));
-        assert!(!granted("key").iter().any(|p| p.contains("usage")));
-        assert!(BUILD.contains("\"set_usage_guard\"") && MAIN.contains("async fn set_usage_guard("), "the operation is not on the closed list");
-    }
-
-    #[test]
-    fn what_one_run_may_cost_is_asked_by_the_town_page_only() {
-        assert!(granted("main").iter().any(|p| p == "allow-set-run-budget"));
-        assert!(BUILD.contains("\"set_run_budget\"") && MAIN.contains("async fn set_run_budget("), "the operation is not on the closed list");
+    fn nothing_of_a_town_is_granted_or_listed_any_more() {
+        for name in ["town_read", "say_to_lead", "guarded_yes", "say_no", "set_day_budget", "set_run_budget", "set_usage_guard", "runs_are_on"] {
+            assert!(!CONFIG.contains(&format!("allow-{}", name.replace('_', "-"))), "{name} is granted");
+            assert!(!BUILD.contains(name) && !MAIN.contains(name), "{name} is listed");
+        }
     }
 }

@@ -39,7 +39,10 @@ const OPTIONAL = new Set(['scope']);
 // other agents, the network) is left out: the engine runs the tests, git and every program itself.
 const ENGINE_TOOLS = { Read: ['Read', 'קריאה'], Grep: ['Grep', 'חיפוש'], Glob: ['Glob'], Edit: ['Edit'], Write: ['Write'] };
 const READ_ONLY = ['Read', 'Grep', 'Glob'];
-const MINUTES = { write: 12, review: 12, plan: 12, build: 25, none: 12, search: 12 };
+const MINUTES = { write: 12, review: 12, plan: 12, build: 25, none: 12, search: 12, look: 12 };
+// Design knowledge written by us, carried whole so an installed copy needs nothing else (plan, section 15, 6d).
+const ROLE_SKILLS = { UXR: ['hw-reference-design'], UI: ['hw-interface-design', 'hw-motion'] };
+const MAX_SKILL = 6000;
 const BUILDERS = new Set(['FE', 'BE', 'MOB', 'DATA', 'OPS']);
 
 const sections = (text) => new Map(text.split(/\n(?=## )/).slice(1).map((s) => {
@@ -101,10 +104,14 @@ function rolePage(text, file, agentsOf) {
   const agents = agentsOf(code);
   const modes = agents.length ? modesFromAgents(code, agents) : modesFromPage(code, parts);
   // The handbook has finance check the cost model before G2; a check reads and never writes.
-  if (code === 'FIN' && !modes.review) modes.review = mode('review', modes.write.tools, modes.write.model, modes.write.maxTurns);
+  // The page gives stage S3 its own model, and the page wins over the agent file.
+  if (code === 'FIN' && !modes.review) {
+    const model = need(row(parts.get('שדות קובץ הסוכן') ?? '', '(model)')?.match(/S3[^;]*\((\w+)\)/)?.[1], 'FIN has no model for stage S3');
+    modes.review = mode('review', modes.write.tools, model, modes.write.maxTurns);
+  }
   // Reading references (plan, section 15): the researcher that gets the text of other people's pages has no
-  // tool at all, and the one that searches can do nothing else.
-  if (code === 'UXR') for (const [name, tools] of [['none', []], ['search', ['WebSearch']]]) modes[name] = mode(name, tools, modes.write.model, modes.write.maxTurns);
+  // tool at all, the one that searches can do nothing else, and the one that looks only opens the pictures.
+  if (code === 'UXR') for (const [name, tools] of [['none', []], ['search', ['WebSearch']], ['look', ['Read']]]) modes[name] = mode(name, tools, modes.write.model, modes.write.maxTurns);
   return { code, title_he: titleHe, title_en: titleEn, purpose, page: file, instructions, modes };
 }
 
@@ -157,12 +164,22 @@ export function build(root) {
   const listed = [...overview.matchAll(/^\| .+? \| קוד ([A-Z]+) \|/gm)].map((m) => m[1]).sort();
   need(listed.join() === Object.keys(roles).sort().join(), 'the overview page and the role pages do not name the same roles');
   for (const a of agents) need(roles[a.code], `${a.name} names the role ${a.code}, which has no page`);
-  const from = [...pages, ...agentPaths, LIFECYCLE, TAILORING];
+  // A skill that is not written yet is left out; once its file is there, --check asks for it.
+  const skillPaths = Object.values(ROLE_SKILLS).flat().sort().map((name) => `skills/${name}/SKILL.md`).filter((f) => fs.existsSync(path.join(root, f)));
+  const skills = {};
+  for (const file of skillPaths) {
+    const text = read(file).replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+    need(text && text.length <= MAX_SKILL, `${file} has ${text.length} characters; it needs 1 to ${MAX_SKILL}`);
+    skills[file.split('/')[1]] = text;
+  }
+  const from = [...pages, ...agentPaths, ...skillPaths, LIFECYCLE, TAILORING];
   return {
     version: versionOf(overview, 'overview.md'),
     built_from: from.map((file) => ({ path: file, sha256: createHash('sha256').update(read(file)).digest('hex') })),
     process: processOf(read(LIFECYCLE), read(TAILORING)),
     roles,
+    skills,
+    role_skills: ROLE_SKILLS,
   };
 }
 

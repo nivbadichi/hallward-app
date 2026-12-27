@@ -3,7 +3,8 @@
 // - Only to 127.0.0.1, and only to the port the core's own door reported. A program that
 //   already held some other port is never sent the token.
 // - Every request carries the door's token in the Authorization header and no Origin.
-// - Only what is on the closed list below is ever asked: the door's eight reads, the
+// - Only what is on a closed list is ever asked. For the company (ADR-0054) that list is in company.rs.
+//   The one below is a town's, which no start of the app opens any more: the door's reads, the
 //   owner's sentence, the line of changes, a slip for a yes, an answer to a question, and the
 //   town's daily limit.
 // The token lives in this struct, in the core's memory, and nowhere else: it is never
@@ -51,6 +52,8 @@ const SLIP_HEAD: &str = "HallWard slip 1";
 pub const BODY_MAX_BYTES: usize = 32 * 1024;
 /// More than the door ever answers; an answer past it is cut and counts as no answer.
 const ANSWER_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// How long a body past BODY_MAX_BYTES may take to be sent, and then to be answered.
+const LARGE_WAIT: Duration = Duration::from_secs(120);
 const HEAD_MAX_BYTES: usize = 64 * 1024;
 
 pub const OUT_OF_REACH: &str = "The town did not answer.";
@@ -196,9 +199,29 @@ impl Door {
         text
     }
 
+    /// The port the door reported, to know its own address from a result's.
+    pub fn port(&self) -> u16 {
+        self.port
+    }
+
+    /// A read of the company, by an address company.rs made.
+    pub fn company_get(&self, address: &str) -> Result<(u16, String), String> {
+        self.ask("GET", address, None).map_err(|_| OUT_OF_REACH.to_string())
+    }
+
+    /// A request about the company, to an address of company.rs's list.
+    pub fn company_post(&self, address: &str, body: &str) -> Result<(u16, String), String> {
+        self.ask("POST", address, Some(body)).map_err(|_| OUT_OF_REACH.to_string())
+    }
+
     /// One request, the answer read to its end: the status and the answer's text.
     fn ask(&self, method: &str, path: &str, body: Option<&str>) -> io::Result<(u16, String)> {
         let mut stream = self.connect()?;
+        // The opening form with the person's files: more to send, to check and to put on the disk.
+        if body.is_some_and(|body| body.len() > BODY_MAX_BYTES) {
+            stream.set_write_timeout(Some(LARGE_WAIT))?;
+            stream.set_read_timeout(Some(LARGE_WAIT))?;
+        }
         stream.write_all(self.request(method, path, "application/json", body).as_bytes())?;
         stream.flush()?;
         let mut reader = BufReader::new(stream);
@@ -560,6 +583,20 @@ mod tests {
         let said = Door::new(free, TOKEN.into()).read("town").unwrap().unwrap_err();
         assert_eq!(said, OUT_OF_REACH);
         assert!(!said.contains(TOKEN));
+    }
+
+    #[test]
+    fn the_company_is_asked_and_told_with_the_token_and_no_origin_also_with_a_large_body() {
+        let (port, heard) = stand_in(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+        assert_eq!(Door::new(port, TOKEN.into()).company_get("/company/project?id=p-1").unwrap(), (200, "{}".to_string()));
+        let sent = heard.recv().unwrap();
+        assert!(sent.starts_with("GET /company/project?id=p-1 HTTP/1.1\r\n") && sent.contains(&format!("\r\nAuthorization: Bearer {TOKEN}\r\n")));
+        assert!(!sent.to_ascii_lowercase().contains("origin"));
+
+        let (port, heard) = stand_in(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}");
+        let body = format!("{{\"need\":\"{}\"}}", "x".repeat(200 * 1024));
+        assert_eq!(Door::new(port, TOKEN.into()).company_post("/company/open", &body).unwrap().0, 201);
+        assert_eq!(heard.recv().unwrap().split("\r\n\r\n").nth(1).unwrap(), body);
     }
 
     #[test]
