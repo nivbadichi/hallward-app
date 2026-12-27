@@ -4,6 +4,14 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
 
 ## Unreleased
 
+### Changed: the documents speak of the company
+
+- The README, PRODUCT.md, DESIGN.md, both quick starts, the tour and the door's guide now describe the company app
+  ([ADR-0052](docs/adr/0052-the-app-is-a-company-with-projects.md)). The town's design is DESIGN.md at the tag v0.3.1.
+- New: a user manual in English and in Hebrew (`docs/manual/`).
+- The handbook's runtime page says for each of its eleven required changes whether it is done, partial or open.
+- The old pictures of the tour, which showed the town, were removed.
+
 ### Fixed: the usage reading no longer goes missing on a cold start
 
 - Claude fills the structured limits of `/usage` only when it already has a fresh answer, so a cold start sometimes gave no reading and the pause line had nothing to act on. The two percents are now also read from the words of the same answer ("Current session: 8% used"); the reset times, which the words give in the local clock, stay unknown rather than guessed. An unknown reading still never stops work.

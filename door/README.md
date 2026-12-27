@@ -56,7 +56,7 @@ It does not keep out a program run by the same Windows user: that is a rule, not
 | `POST /company/settings` | Language, name and the line where work pauses |
 | `POST /company/gate-slip`, `gate` | An answer at an approval, in two steps (below) |
 | `POST /company/preview` | The address of a project's result (below) |
-| `GET /line` | One open line of changes, as server-sent events. A `company` event names the project that changed |
+| `GET /line` | One open line of changes, as server-sent events: `changed`, with `"what": "company"` and the project |
 
 Everything but `open` is held to 32 KB. A refusal is `{ "refused": [{ "rule", "message" }] }`. Its status says the kind:
 400 not understood, 404 not found, 409 not now, 413 too big, 503 busy.
