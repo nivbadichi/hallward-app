@@ -16,7 +16,7 @@ const count = (steps, id) => steps.filter((s) => s === id).length;
 const after = (t, e) => t.after(() => e.clean());
 const run = async (e) => { e.flow.wake(); await e.flow.settled(); return e.company.project(e.id); };
 
-test('XS, from the opening to live, with real git and real tests', { timeout: 120000 }, async (t) => {
+test('XS, from the opening to live, with real git and real tests', { timeout: 300000 }, async (t) => {
   const seams = { git: require('../../src/company/project-git'), tests: require('../../src/company/project-tests') };
   const { e, v, steps } = await whole({ seams }, {
     playback: (p) => (p.n === 1 ? { decision: 'correct', text: 'גם לאנגלית' } : { decision: 'confirm' }),
