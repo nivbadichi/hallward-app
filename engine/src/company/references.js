@@ -54,6 +54,9 @@ function firstChars(value, most) {
   return value.slice(0, last >= 0xD800 && last <= 0xDBFF ? most - 1 : most);
 }
 
+/** Claude may read "@path" in a prompt as a file to attach. With a space after it, an @ is only an @. */
+const withoutMentions = (value) => String(value).replace(/@(?![ \n]|$)/g, '@ ');
+
 // ---- the quoted material ------------------------------------------------------------------------
 
 /**
@@ -63,7 +66,7 @@ function firstChars(value, most) {
  * stand inside. `design` is what design-read.js returned; its values stand inside as well.
  */
 function quoteForResearch(pages, design = null) {
-  const quoted = (Array.isArray(pages) ? pages : [])
+  let quoted = (Array.isArray(pages) ? pages : [])
     .filter((page) => page && page.ok !== false && typeof page.text === 'string')
     .map((page, i) => [
       `page ${i + 1}`,
@@ -75,6 +78,7 @@ function quoteForResearch(pages, design = null) {
     .concat(design && Array.isArray(design.values) && design.values.length
       ? [['design values read from the code', ...design.values.map((v) => oneLine(`${v.kind}; ${v.name}; ${v.value}; ${v.from}; ${v.where}; used ${v.count}`))].map((line) => `| ${line}`).join('\n')] : [])
     .join('\n|\n');
+  quoted = withoutMentions(quoted);
   let fence;
   do fence = `QUOTED-${crypto.randomBytes(16).toString('hex')}`; while (quoted.includes(fence));
   return [
@@ -170,6 +174,7 @@ const WHY = {
   address: { he: 'בחיפוש יש כתובת של אתר', en: 'The search holds the address of a site' },
   link: { he: 'בחיפוש יש כתובת של הלקוח', en: 'The search holds an address of the client' },
   name: { he: 'בחיפוש יש שם של הלקוח', en: 'The search holds the name of the client' },
+  street: { he: 'בחיפוש יש מה שנראה ככתובת של בית', en: 'The search holds what looks like a street address' },
 };
 
 const PERSON_KEYS = { name: 'names', names: 'names', client: 'names', company: 'names', email: 'emails', emails: 'emails', phone: 'phones', phones: 'phones', link: 'links', links: 'links', host: 'links', hosts: 'links' };
@@ -177,6 +182,37 @@ const PERSON_KEYS = { name: 'names', names: 'names', client: 'names', company: '
 const COMMON = new Set(['the', 'and', 'ltd', 'inc', 'llc', 'company', 'studio', 'cafe', 'shop', 'store', 'group', 'restaurant', 'בעמ', 'של', 'חברת', 'סטודיו', 'קפה', 'מסעדת', 'חנות', 'קבוצת', 'בית', 'את']);
 // Places where the address says who through its first folder, not through its host.
 const SHARED = new Set(['facebook', 'instagram', 'linkedin', 'tiktok', 'twitter', 'x', 'youtube', 'linktr', 'github']);
+
+// Hosts of other people's mail, which say nothing about whose the address is, and the name kept for examples.
+const SHARED_MAIL = new Set(['example', 'gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'msn', 'yahoo', 'ymail', 'icloud', 'me', 'mac', 'aol', 'proton', 'protonmail', 'pm', 'gmx', 'zoho', 'fastmail', 'mail', 'yandex', 'walla', 'bezeqint', 'netvision', 'zahav', 'nana10', '012', '013']);
+const ENDINGS = new Set(['co', 'com', 'org', 'net', 'ac', 'gov', 'edu', 'muni', 'k12', 'idf']);
+const FRONTS = new Set(['www', 'mail', 'email', 'shop', 'store', 'app', 'blog', 'info', 'my', 'web', 'en', 'he']);
+
+/** The parts of a host that somebody chose: cafe-levi in mail.cafe-levi.co.il. */
+function chosenLabels(host) {
+  const labels = host.replace(/:\d+$/, '').split('.').filter(Boolean).slice(0, -1).filter((label, i, all) => !(i > 0 && i === all.length - 1 && ENDINGS.has(label)));
+  const own = labels.filter((label) => !FRONTS.has(label));
+  return own.length ? own : labels;
+}
+
+// A word with a number after it looks like a street and a house. These are the ordinary words that take one.
+const BEFORE_NUMBER = new Set(['top', 'best', 'first', 'last', 'the', 'in', 'for', 'with', 'of', 'over', 'under', 'than', 'and', 'or', 'about', 'version', 'level', 'step', 'html', 'css', 'es', 'web', 'windows', 'ios', 'android', 'wcag', 'vue', 'angular', 'bootstrap', 'tailwind', 'mp',
+  'טופ', 'עם', 'של', 'מעל', 'עד', 'או', 'גרסה', 'רמה', 'שלב', 'הטובים', 'הטובות']);
+const STREET = /^(?:st|street|rd|road|ave|avenue|blvd|boulevard|ln|lane|dr|drive|sq|square|רח|רחוב|שד|שדרות|שדרת|סמטת|סמטה|כיכר|ככר)$/;
+const houseNumber = (word) => /^\d{1,6}[a-zא-ת]?$/.test(word) && !/^(?:19|20)\d\d$/.test(word) && !/^(?:[2-4]d|[2-8]k|[2-6]g)$/.test(word);
+
+/** Whether the words may hold a house. Unsure is yes: a search less costs little, an address told cannot be taken back. */
+function looksLikeStreet(words) {
+  return words.some((word, i) => {
+    const glued = /^(\p{L}{2,})\d{1,4}$/u.exec(word);
+    if (glued) return !BEFORE_NUMBER.has(glued[1]);
+    if (!houseNumber(word)) return false;
+    // "12 Herzl Street": the word for a street is near the number, on either side of it.
+    if (words.slice(Math.max(0, i - 3), i + 4).some((near, at) => STREET.test(near) && !(near === 'רחוב' && words[Math.max(0, i - 3) + at - 1] === 'אוכל'))) return true;
+    const before = words[i - 1];
+    return before !== undefined && !BEFORE_NUMBER.has(before) && !(/^\d/.test(before) && BEFORE_NUMBER.has(words[i - 2]));
+  });
+}
 
 const plain = (value) => cleanText(value).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/(?<=\p{L})['"\u05F3\u05F4\u2018\u2019\u201C\u201D](?=\p{L})/gu, '').replace(/[^\P{Nd}0-9]/gu, '0');
@@ -217,7 +253,14 @@ function searchTermsAllowed(query, person) {
     if (/:\/\/|www\./.test(asked)) return refuse('address');
     const tight = words.join('');
     const holds = (value) => (value.length >= 5 ? tight.includes(value) : value.length >= 2 && words.some((word) => sameWord(word, value)));
-    for (const email of known.emails) if (holds(squeezed(email.split('@')[0]))) return refuse('email');
+    // A chosen name, whole or by one of its own words: cafe-levi, "cafe levi", levi.
+    const names = (label) => holds(squeezed(label)) || (/[-_]/.test(label) && wordsOf(label).some((part) => part.length >= 3 && !COMMON.has(part) && words.some((word) => sameWord(word, part))));
+    for (const email of known.emails) {
+      const [before, host = ''] = email.split('@');
+      if (holds(squeezed(before))) return refuse('email');
+      const labels = chosenLabels(host);
+      if (!SHARED_MAIL.has(labels.at(-1)) && labels.some(names)) return refuse('email');
+    }
     for (const link of known.links) {
       const [host, folder = ''] = link.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^[^/@]*@/, '').replace(/^www\./, '').split(/[/?#]/);
       const labels = host.replace(/:\d+$/, '').split('.').filter(Boolean);
@@ -232,6 +275,7 @@ function searchTermsAllowed(query, person) {
       if (holds(squeezed(name))) return refuse('name');
       if (wordsOf(name).some((part) => part.length >= 3 && !COMMON.has(part) && words.some((word) => sameWord(word, part)))) return refuse('name');
     }
+    if (looksLikeStreet(words)) return refuse('street');
     return { ok: true, why: null };
   } catch {
     return refuse('person');
@@ -287,4 +331,4 @@ function copiedFrom(text, pages) {
   return [...found.values()];
 }
 
-module.exports = { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom, cleanText, oneLine, decodeEntities, firstChars, PAGE_CHARS };
+module.exports = { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom, withoutMentions, cleanText, oneLine, decodeEntities, firstChars, PAGE_CHARS };

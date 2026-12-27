@@ -3,6 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom } = require('../../src/company/references');
 
+// Time of this process, not of the clock on the wall: a busy computer must not decide the result.
+const spent = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+
 const breakdown = { capabilities: 'חישוב מיידי', content: 'one page', structure: 'three parts', visual: 'not seen' };
 const point = (more) => ({ text: 'updates at once', decision: 'take', why: 'saves a step', ...more });
 
@@ -79,6 +82,30 @@ test('a search says nothing about the client', () => {
   assert.equal(searchTermsAllowed('tips', {}).ok, true);
 });
 
+test('the domain of an e-mail address says who the client is, unless it is a shared mail host', () => {
+  const at = (emails) => ({ emails });
+  for (const [email, query] of [['info@cafelevi.co.il', 'cafelevi menu'], ['info@cafe-levi.co.il', 'cafe levi menu'], ['info@cafe-levi.co.il', 'levi pastry'], ['hello@mail.sweetroom.com', 'sweetroom cakes'], ['a@bakerydana.example', 'bakery dana sites']]) {
+    assert.equal(searchTermsAllowed(query, at(email)).ok, false, `${email} ${query}`);
+  }
+  for (const email of ['x@gmail.com', 'x@walla.co.il', 'x@outlook.com', 'x@mail.example.com']) assert.equal(searchTermsAllowed('gmail outlook walla mail app design', at(email)).ok, true, email);
+});
+
+test('a street with a house number is refused, and ordinary terms are not', () => {
+  for (const query of ['Herzl 12 Tel Aviv', 'cafe Herzl, 12', 'herzl 12a', 'Herzl St 12', 'Herzl no. 12', '12 Herzl Street', '7 king george st', '221b Baker Street', 'הרצל 12 תל אביב', 'מאפייה ברחוב הרצל 12', "הרצל מס' 12", 'הרצל 12א', 'הרצל12', 'דיזנגוף 200', 'herzl 12/3', 'bakery israel 65784', 'top Herzl 12']) {
+    const result = searchTermsAllowed(query, {});
+    assert.deepEqual([result.ok, result.why && result.why.code], [false, 'street'], query);
+  }
+  for (const query of ['top 10 bakery sites', '10 best bakery sites', 'best 5 tip calculators', 'bakery website design 2026', 'html5 css3 examples', 'html 5 games', 'wcag 2.2 contrast', '3d product page', 'product page 3d', 'street food menu design', 'recipes in 5 steps', 'טופ 10 אתרי מאפיות', '10 אתרי מאפיות מומלצים', 'אתר אוכל רחוב', 'עיצוב אתרים 2026', 'windows 11 apps', 'web 3 landing page']) {
+    assert.deepEqual(searchTermsAllowed(query, {}), { ok: true, why: null }, query);
+  }
+});
+
+test('no @ of a page can be read as a mention of a file', () => {
+  const quoted = quoteForResearch([{ url: 'https://example.com/@me', title: '@C:/secret.txt', text: '@./a.txt x@y\n@"b c.txt"\n@\u200b/etc/passwd', ok: true }], { values: [{ kind: 'k', name: '@x', value: '@y', from: 'code', where: '@z', count: 1 }] });
+  assert.equal(quoted.split('@').length, 10);
+  assert.doesNotMatch(quoted, /@\S/);
+});
+
 const english = 'We bake every loaf by hand in the old stone oven behind the market square each morning';
 const hebrew = 'אנחנו אופים כל כיכר לחם ביד בתנור האבן הישן מאחורי כיכר השוק בכל בוקר מחדש';
 const pages = [{ url: 'https://a.example/', text: `Hello. ${english}. Bye.` }, { url: 'https://b.example/', text: hebrew }];
@@ -106,8 +133,8 @@ test('less than that, or only numbers, is not a copy', () => {
 
 test('a megabyte is compared quickly', () => {
   for (const text of ['word other '.repeat(95000), '<'.repeat(1048576), '<a '.repeat(350000), `${english} `.repeat(12000), "a'".repeat(520000), '&#'.repeat(520000)]) {
-    const start = performance.now();
+    const start = spent();
     copiedFrom(text, [...pages, { url: 'u', text: 'word other '.repeat(1800) }]);
-    assert.ok(performance.now() - start < 5000, text.slice(0, 20));
+    assert.ok(spent() - start < 5000, text.slice(0, 20));
   }
 });

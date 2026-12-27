@@ -9,6 +9,9 @@ const net = require('node:net');
 const zlib = require('node:zlib');
 const { readSite, readHtml, linksToFollow, robotsAllow, importsOf, LIMITS } = require('../../src/company/web-read');
 
+// Time of this process, not of the clock on the wall: a busy computer must not decide the result.
+const spent = () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000; };
+
 const PUBLIC = '93.184.216.34';
 
 async function site(t, routes) {
@@ -138,9 +141,9 @@ test('html to text: what is seen stays, what is hidden or run goes', () => {
 test('html to text stays quick on a million characters of anything', () => {
   for (const piece of ['<', '<a ', '<!--', '<!', '&', '<a b="', '<a b=', '<div>', '<div hidden>', '</p>', '<title>', '<script>', '</script', '<a href=x>', '<p hidden><b>', '&#', '=', '<style>@import "', '\u0130<b>']) {
     const html = piece.repeat(Math.ceil(LIMITS.bytes / piece.length));
-    const start = performance.now();
+    const start = spent();
     readHtml(html);
-    assert.ok(performance.now() - start < 3000, JSON.stringify(piece));
+    assert.ok(spent() - start < 3000, JSON.stringify(piece));
   }
 });
 
@@ -170,7 +173,7 @@ test('robots.txt: groups, longest rule, wildcards', () => {
 
 test('imports are found at the start of a sheet', () => {
   assert.deepEqual(importsOf('@import "a.css";@import url(b.css) screen;@import url( \'c.css\' );'), ['a.css', 'b.css', 'c.css']);
-  const start = performance.now();
+  const start = spent();
   importsOf('/*'.repeat(500000)); importsOf('@import '.repeat(100000)); importsOf('/***'.repeat(200000));
-  assert.ok(performance.now() - start < 2000);
+  assert.ok(spent() - start < 2000);
 });

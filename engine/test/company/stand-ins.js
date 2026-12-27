@@ -120,14 +120,14 @@ const standInTests = () => ({
 });
 
 // A company in a folder of its own, with a project opened in it.
-function setUp({ size = 'XS', script = {}, before, seams = {}, language = 'he', links = [], ...rest } = {}) {
+function setUp({ size = 'XS', script = {}, before, seams = {}, language = 'he', links = [], client = null, ...rest } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hallward-flow-'));
   const roles = loadCompany();
   const company = openCompany({ base, company: roles });
   const runner = standInRunRole({ size, script, before });
   const said = [];
   const parts = { roles, processes, runRole: runner.runRole, git: standInGit(), tests: standInTests(), readUsage: async () => null, say: (t) => said.push(t), ...seams };
-  const opened = company.openProject({ key: 'k1', kind: 'website', need: 'אני צריך עמוד קטן שמחשב טיפ', who_for: 'סועדים', have: '', deadline: '', links, files: [], language });
+  const opened = company.openProject({ key: 'k1', kind: 'website', need: 'אני צריך עמוד קטן שמחשב טיפ', who_for: 'סועדים', have: '', deadline: '', links, files: [], language, client });
   const flow = createOrchestrator({ company, ...parts, ...rest });
   return { base, company, runner, said, parts, id: opened.project, flow, clean() { company.close(); fs.rmSync(base, { recursive: true, force: true }); } };
 }

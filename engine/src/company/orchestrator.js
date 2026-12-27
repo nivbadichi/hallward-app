@@ -195,6 +195,8 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     }));
     return good ? { design, quoted: quoteForResearch(site.pages.filter((p) => p.ok), design) } : null;
   }
+  // Without the client's real name nothing can keep it out of a search, so then no search is made.
+  const nameIsKnown = (f) => !['', 'הלקוח', 'לקוח', 'client', 'the client'].includes(String(f.project.client_name ?? f.project.client?.name ?? '').trim().toLowerCase());
   // What the engine knows of the client, so that none of it goes out with a search.
   function personOf(f) {
     const said = JSON.stringify([f.opening, f.project.request]);
@@ -227,6 +229,11 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     }
     let person = null;
     if (a.step === 'search') {
+      if (!nameIsKnown(f)) {
+        // Written down as done, so that the machine goes on to the questions and does not ask again.
+        write(() => c.finishRun(c.startRun({ project: id, unit: null, stage: a.stage, step: a.step, role: a.role, mode: a.mode }), { status: 'done', result: { found: 0, not_made: 'the name of the client is not known' } }));
+        return undefined;
+      }
       person = personOf(f);
       work.terms = a.terms.filter((t) => searchTermsAllowed(t, person).ok).slice(0, 5);
     }

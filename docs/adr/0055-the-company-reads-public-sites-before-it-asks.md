@@ -18,7 +18,7 @@
 4. `robots.txt` is respected. A missing file (404) means no wishes; one the site refuses to show (401, 403, 429) or cannot show (5xx) is taken as a no. This is stricter than RFC 9309 asks for 401 and 403. 401, 403 and 429 on a page end the attempt.
 5. A failure is a status with a reason in Hebrew and English. It never stops the project.
 6. Page text goes to one run that has no tools, behind a fence that is new each time and with a mark on every line. Only its checked record goes further.
-7. `design-read.js` reads the design from the code. Only numbers, colours, words of CSS and names of typefaces leave it, so a style sheet cannot pass on a sentence.
+7. `design-read.js` reads the design from the code. Only numbers, colours, words of CSS and names of known typefaces leave it (any other typeface is told as "other typeface"), so a style sheet cannot pass on a sentence.
 8. A unit that holds 12 or more words in a row from a page that was read is not merged.
 
 ## Threats
@@ -32,8 +32,9 @@
 | A false site | The certificate is always verified; no environment value switches that off | Certificates this computer was told to trust, for example by an office filter |
 | A link that does something | GET only; links with a question mark, a file ending or a word of action are left alone | A site that acts on an ordinary-looking address |
 | Instructions in a page | The text is quoted data for a run with no tools; hidden characters and hidden elements are dropped; the record has a fixed shape | A run may still be swayed in what it writes. The record holds words only, is quoted again, and the person sees and can correct it |
-| Instructions in a style sheet | Strict patterns; unknown names are replaced by ours | An unknown typeface name of one short word |
-| Client details in a search | `searchTermsAllowed` refuses names, e-mail, phone, long numbers, their addresses, more than 12 words | Details described in other words, or a misspelt name |
+| Instructions in a style sheet | Strict patterns; unknown names, of typefaces too, are replaced by ours | None known |
+| Words like `@path` that would attach a file to a run | A space after every @ in quoted and client text. One real run of our own arguments on 2026-12-27 did not attach a file even without the space | A later version of Claude may behave differently; the space stays |
+| Client details in a search | No search at all until the client's real name is known. `searchTermsAllowed` refuses that name, e-mail and its domain, phone, long numbers, their addresses, what looks like a street and a house, more than 12 words | A second person's name written in the opening, a street with no number, a number before a street with no word for street, details in other words, a misspelt name |
 | Copying another site | Briefs, review, and the check of 12 words | Close rewording, and a copied look |
 
 ## Privacy, in the words the person sees
