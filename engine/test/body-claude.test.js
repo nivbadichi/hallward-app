@@ -337,9 +337,10 @@ test('what counts as an answer that blames the connection', () => {
 test('only the real body may start a program, and the only thing it starts is the command it was given', () => {
   const engine = path.join(__dirname, '..');
   const starters = ['child' + '_process', 'node:' + 'worker_threads', 'node:' + 'cluster'];
-  for (const folder of ['src', 'bin', 'test', 'scripts']) {
-    for (const name of fs.readdirSync(path.join(engine, folder)).filter((n) => n.endsWith('.js'))) {
+  for (const folder of ['src', 'src/company', 'bin', 'test', 'scripts']) {
+    for (const name of fs.readdirSync(path.join(engine, folder)).filter((n) => /\.[cm]?js$/.test(n))) {
       if (folder === 'src' && name === 'body-claude.js') continue;
+      if (folder === 'src/company' && name === 'programs.js') continue; // git and Node's test runner: docs/adr/0053
       // The tests of the person's own computer (docs/adr/0040) start the look before an act and the
       // gatekeeper as programs, through this one file of the tests, which says so itself.
       if (folder === 'test' && name === 'programs.js') continue;

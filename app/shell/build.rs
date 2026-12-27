@@ -1,6 +1,6 @@
-// Before the program is built: the approved page is copied from app/design into
+// Before the program is built: the company page is copied from app/company into
 // dist/ beside this file, and Tauri packs that folder into the program. It reads
-// one file and writes one file. It starts nothing and reaches no network.
+// one file and writes one file, and takes away what an older build left there. It starts nothing and reaches no network.
 use std::{fs, path::Path};
 
 fn main() {
@@ -13,18 +13,17 @@ fn main() {
         panic!("app/shell/capabilities exists: Tauri would grant what is in it to the page. Remove it; name what the page may ask in tauri.conf.json instead.");
     }
 
-    let page = Path::new("../design/first-page.html");
+    let page = Path::new("../company/company.html");
     println!("cargo:rerun-if-changed={}", page.display());
     fs::create_dir_all("dist").expect("the dist folder could not be made");
-    fs::copy(page, "dist/index.html").expect("the page was not built: run  node app/design/build-arena.mjs  from the repository root first");
-    // The small window for the person's key has its own tiny local page, beside this file.
+    fs::copy(page, "dist/index.html").expect("the page was not built: run  node app/company/build.mjs  from the repository root first");
+    // No window for a key is opened any more (ADR-0054): its page is not carried.
     for file in ["key.html", "key.js"] {
-        println!("cargo:rerun-if-changed=ui/{file}");
-        fs::copy(Path::new("ui").join(file), Path::new("dist").join(file)).expect("a file of the key window was not found in app/shell/ui");
+        let _ = fs::remove_file(Path::new("dist").join(file));
     }
     // The closed list of what a page may ask the core. Each name here gets a permission of its
     // own, and a page is granted it only where tauri.conf.json names it. A core operation that
     // is not on this list cannot be granted to any page at all.
-    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["town_read", "say_to_lead", "line_open", "guarded_yes", "say_no", "set_day_budget", "set_run_budget", "set_usage_guard", "plan_status", "runs_are_on", "key_state", "key_open", "key_keep", "key_remove", "key_close"])))
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["company_read", "company_send", "gate_decide", "open_result", "line_open", "plan_status"])))
         .expect("the app could not be prepared for building");
 }

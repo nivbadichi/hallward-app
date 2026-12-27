@@ -13,6 +13,7 @@
       "../../door/package.json": "door/package.json",
       "../../engine/bin/": "engine/bin/",
       "../../engine/src/": "engine/src/",
+      "../../engine/company/": "engine/company/",
       "../../engine/gatekeeper/": "engine/gatekeeper/",
       "../../engine/sample-town/": "engine/sample-town/",
       "../../engine/package.json": "engine/package.json",

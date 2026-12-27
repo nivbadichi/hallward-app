@@ -152,6 +152,26 @@ pub fn door_words(home: &Path, town: &Path, data: &Path, plan: &Plan, work: &Pat
     words
 }
 
+/// The words the door is started with to open the company (ADR-0054, door/bin/door.js). `towns` is only
+/// named, never made. The test seat is a debug build's alone (main.rs).
+pub fn company_words(home: &Path, company: &Path, towns: &Path, claude: &str, test_seat: bool) -> Vec<OsString> {
+    let mut words: Vec<OsString> = vec![
+        home.join("door").join("bin").join("door.js").into_os_string(),
+        "--company".into(),
+        company.as_os_str().to_owned(),
+        "--towns".into(),
+        towns.as_os_str().to_owned(),
+        "--claude".into(),
+        claude.into(),
+        PLAN_FLAG.into(),
+        "--token-from-stdin".into(),
+    ];
+    if test_seat {
+        words.push("--test-seat".into());
+    }
+    words
+}
+
 /// Takes every name of TAKEN_OFF off what `command` is started with. Rust's own removal is without
 /// regard to case on Windows; the names of the app's own surroundings are also matched in upper
 /// case here, so `Anthropic_Api_Key` goes as `ANTHROPIC_API_KEY` does, on every system.
@@ -385,6 +405,15 @@ mod tests {
         assert_eq!(choose::<u8>(None, None), (None, None));
         // As the app is built today, the plan way alone.
         assert_eq!(choose(switch(), crate::gate::switch()), (switch(), None));
+    }
+
+    #[test]
+    fn the_company_is_opened_with_these_words_and_the_test_seat_only_when_asked() {
+        let at = |name: &str| PathBuf::from(name);
+        let words = |seat| plain(&company_words(&at("H"), &at("C"), &at("T"), "claude", seat));
+        assert_eq!(words(false)[1..], ["--company", "C", "--towns", "T", "--claude", "claude", "--plan", "--token-from-stdin"]);
+        assert_eq!(words(true)[..9], words(false)[..]);
+        assert_eq!(words(true)[9..], ["--test-seat"]);
     }
 
     #[test]

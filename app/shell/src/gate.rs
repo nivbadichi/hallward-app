@@ -433,14 +433,13 @@ mod tests {
     #[test]
     fn nothing_on_the_pages_list_turns_real_runs_on() {
         // No operation of the closed list switches real runs on, or names the gatekeeper, the secret or a switch.
-        // The one stated exception is `runs_are_on`: it is about real runs but only reads whether they are on, so
-        // it is allowed by name and its shape is held to `(State<Arc<Team>>) -> bool` (it takes nothing from the
-        // page and answers a plain true or false).
+        // The one stated exception is `gate_decide`: its gate is a project's gate, where a person approves, and not
+        // the gatekeeper. It is allowed by name and its shape is held: a number, a decision and words.
         let main = include_str!("main.rs");
-        assert!(main.contains("fn runs_are_on(team: State<'_, Arc<Team>>) -> bool {\r\n    team.real_runs_on()\r\n}") || main.contains("fn runs_are_on(team: State<'_, Arc<Team>>) -> bool {\n    team.real_runs_on()\n}"), "runs_are_on is not a read-only plain bool");
+        assert!(main.contains("async fn gate_decide(team: State<'_, Arc<Team>>, gate: u64, decision: String, text: String) -> Result<(u16, String), String> {"), "gate_decide takes something else");
         let from = main.find("tauri::generate_handler![").unwrap();
         let list = &main[from..from + main[from..].find(']').unwrap()];
-        let list = list.replace("runs_are_on", "");
+        let list = list.replace("gate_decide", "");
         for word in ["real", "gate", "secret", "switch", "claude"] {
             assert!(!list.contains(word), "the page's list names {word}");
         }

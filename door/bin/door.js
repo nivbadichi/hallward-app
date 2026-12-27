@@ -31,6 +31,15 @@
 // through the gatekeeper named on a later line).
 // Without --token-from-stdin there is no way to hand the door a key.
 //
+//
+//   node door/bin/door.js --company <folder> [--towns <folder>] --claude <command> --plan [--test-seat] --token-from-stdin
+//
+// The third form opens the company and not a town (docs/adr/0054): its folder, the folder of the old
+// towns (copied, never written to), and the person's own Claude program. The lines on standard output
+// are the same: the port first, then the way of its real runs, which is always plan. With --test-seat,
+// never given by the released app, an answer at a gate is also taken without a signature and is
+// recorded as a test's.
+//
 // It prints the address and where the token file is, never the token itself. It ends with 0
 // when it was closed, 1 when it refused to open, 2 when it was misused.
 
@@ -42,6 +51,8 @@ const { dataFolderFrom, ENV_NAME } = require('../../engine/src/data-folder');
 const STDIN_FLAG = '--token-from-stdin';
 const OWN_FLAG = '--own-computer';
 const PLAN_FLAG = '--plan';
+const COMPANY_FLAG = '--company';
+const TEST_SEAT_FLAG = '--test-seat';
 const WAY_LINE = 'HALLWARD_REAL_RUNS=';
 const GATE_LINE = 'HALLWARD_GATEKEEPER=';
 const GATE_WORD = 'gatekeeper';
@@ -71,6 +82,9 @@ const USAGE = [
   '                  that holds a key; --work is the folder each real run works in',
   `  ${PLAN_FLAG}          with ${OWN_FLAG}: real runs go on the person's own Claude plan, through the Claude program he`,
   '                  signed in to himself; no gatekeeper line is taken',
+  `       node door/bin/door.js ${COMPANY_FLAG} <folder> [--towns <folder>] --claude <command> ${PLAN_FLAG} [${TEST_SEAT_FLAG}] ${STDIN_FLAG}`,
+  `  ${COMPANY_FLAG}       for the app: opens the company in this folder and no town; --towns is the folder of the old towns, copied and left as it is`,
+  `  ${TEST_SEAT_FLAG}     for tests: an answer at a gate is also taken unsigned, and is recorded as a test's`,
   `                  With ${OWN_FLAG} the line after the port says the way: ${WAY_LINE}plan or ${WAY_LINE}key`,
 ].join('\n');
 
@@ -84,9 +98,10 @@ function parse(words) {
     if (word === STDIN_FLAG) { flags.handed = true; continue; }
     if (word === OWN_FLAG) { flags.own = true; continue; }
     if (word === PLAN_FLAG) { flags.plan = true; continue; }
+    if (word === TEST_SEAT_FLAG) { flags.testSeat = true; continue; }
     const name = word.slice(2);
     const value = words[i + 1];
-    if (!['data', 'host', 'port', 'allow-origin', 'work', 'claude'].includes(name)) return { error: `"${word}" is not known.` };
+    if (!['data', 'host', 'port', 'allow-origin', 'work', 'claude', 'company', 'towns'].includes(name)) return { error: `"${word}" is not known.` };
     if (value === undefined || value.startsWith('--')) return { error: `"${word}" needs a value.` };
     i += 1;
     if (name === 'allow-origin') { flags.origins.push(value); continue; }
@@ -173,6 +188,15 @@ function handleLine(line, { door, out, err }) {
   err(`The owner key was refused: ${keyed.reason}.`);
 }
 
+// Why the words of the company's door do not fit together, or null.
+function companyMisuse(plain, flags) {
+  if (flags.company === undefined) return flags.towns !== undefined || flags.testSeat ? `--towns and ${TEST_SEAT_FLAG} go with ${COMPANY_FLAG}.` : null;
+  if (plain.length || flags.data !== undefined || flags.own || flags.work !== undefined) return `${COMPANY_FLAG} opens the company and no town: it takes no town folder, --data, ${OWN_FLAG} or --work.`;
+  if (!flags.plan || flags.claude === undefined) return `${COMPANY_FLAG} needs --claude <command> and ${PLAN_FLAG}.`;
+  if (!flags.handed) return `${COMPANY_FLAG} goes with ${STDIN_FLAG}: it is for the app on this computer.`;
+  return null;
+}
+
 // Opens the door. Returns { code } when it did not open, or { code: 0, door } when it did;
 // the door stays open until it is closed. With the token handed in, the answer also carries
 // ended: settled once the input has ended.
@@ -181,10 +205,13 @@ async function main(argv, { out = (line) => console.log(line), err = (line) => c
   const parsed = parse(argv);
   if (parsed.error) return misuse(parsed.error);
   const { plain, flags } = parsed;
-  if (plain.length !== 1) return misuse();
-  const data = dataFolderFrom({ flag: flags.data, env });
-  if (data === null) return misuse(`The door needs the town's data folder: --data <folder>, or the setting ${ENV_NAME}.`);
-  if ((flags.work !== undefined || flags.claude !== undefined || flags.plan) && !flags.own) return misuse(`--work, --claude and ${PLAN_FLAG} go with ${OWN_FLAG}.`);
+  const forCompany = flags.company !== undefined;
+  const wrongCompany = companyMisuse(plain, flags);
+  if (wrongCompany) return misuse(wrongCompany);
+  if (!forCompany && plain.length !== 1) return misuse();
+  const data = forCompany ? null : dataFolderFrom({ flag: flags.data, env });
+  if (!forCompany && data === null) return misuse(`The door needs the town's data folder: --data <folder>, or the setting ${ENV_NAME}.`);
+  if ((flags.work !== undefined || flags.claude !== undefined || flags.plan) && !flags.own && !forCompany) return misuse(`--work, --claude and ${PLAN_FLAG} go with ${OWN_FLAG}.`);
   if (flags.own && !flags.handed) return misuse(`${OWN_FLAG} goes with ${STDIN_FLAG}: it is for the app on this computer.`);
   if (flags.own && flags.work === undefined) return misuse(`${OWN_FLAG} needs --work <folder>, the folder each real run works in.`);
   if (flags.handed) {
@@ -198,7 +225,11 @@ async function main(argv, { out = (line) => console.log(line), err = (line) => c
       out(`The door was not opened: ${handed.message}.`);
       return { code: 1 };
     }
-    const opened = await openDoor({ townDir: plain[0], dataDir: data, host: DEFAULT_HOST, port: 0, origins: [], token: handed.token, say: out, ...(flags.own ? { ownComputer: { work: flags.work, claude: flags.claude, ...(flags.plan ? { plan: true } : {}) } } : {}) });
+    // The company speaks of itself on standard error: the first line of standard output is the port's.
+    const opens = forCompany
+      ? { say: err, company: { base: flags.company, townsDir: flags.towns === undefined ? null : flags.towns, claude: flags.claude, plan: true, testSeat: flags.testSeat === true } }
+      : { say: out, townDir: plain[0], dataDir: data };
+    const opened = await openDoor({ ...opens, host: DEFAULT_HOST, port: 0, origins: [], token: handed.token, ...(flags.own ? { ownComputer: { work: flags.work, claude: flags.claude, ...(flags.plan ? { plan: true } : {}) } } : {}) });
     if (!opened.ok) {
       for (const r of opened.refused) out(`The door was not opened: ${r.message}.`);
       return { code: 1 };
@@ -251,4 +282,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, USAGE, STDIN_FLAG, OWN_FLAG, PLAN_FLAG, PORT_LINE, KEY_LINE, GATE_LINE, WAY_LINE };
+module.exports = { main, USAGE, COMPANY_FLAG, TEST_SEAT_FLAG, STDIN_FLAG, OWN_FLAG, PLAN_FLAG, PORT_LINE, KEY_LINE, GATE_LINE, WAY_LINE };
