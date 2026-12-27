@@ -8,7 +8,7 @@
     "hallward-door": "bin/door.js"
   },
   "scripts": {
-    "check": "node --check bin/door.js && node --check src/door.js && node --check src/reach.js && node --check src/proof.js && node --check src/reads.js && node --check src/sentence.js && node --check src/slip.js && node --check src/owner-key.js && node --check src/stand-in-lead.js && node --check test/helpers.js",
+    "check": "node --check bin/door.js && node --check src/door.js && node --check src/reach.js && node --check src/proof.js && node --check src/reads.js && node --check src/sentence.js && node --check src/company.js && node --check src/preview.js && node --check src/slip.js && node --check src/owner-key.js && node --check src/stand-in-lead.js && node --check test/helpers.js",
     "test": "node --test --test-timeout=60000 test/*.test.js"
   },
   "engines": {
