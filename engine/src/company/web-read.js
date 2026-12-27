@@ -1,11 +1,14 @@
 'use strict';
 // Reads the public pages of a site a client points at (docs/plan/company-app.md, section 15; ADR-0055).
 //
-//   readSite(url, { limits }) -> { status: 'read'|'partly'|'failed', reason, pages: [{ url, title, text, ok, reason, lang, dir }] }
+//   readSite(url, { limits }) -> { status: 'read'|'partly'|'failed', reason, pages: [{ url, title, text, ok, reason, lang, dir, traits }],
+//     sheets: [{ url, page, kind: 'linked'|'import'|'inline'|'attribute', text, ok, reason }] }
 //
 // It never throws. A reason is null or { code, he, en }. An address and a page are a stranger's words:
 // every address is checked before a connection and after it, on every redirect, and nothing on a page
-// is run, submitted or followed except up to four plain links of the same site.
+// is run, submitted or followed except up to four plain links of the same site and its style sheets. Style
+// sheets may stand on another public host; each goes through the very same checks. No script, font or
+// picture is ever fetched. A style sheet that fails is said in `sheets` and does not fail the reading.
 //
 // THE TEST SEAM. `lookup` and `connect` stand in for the name service and for the bare TCP connection.
 // They are functions handed over in code, so nothing written as JSON (settings, a request to the door)
@@ -21,7 +24,7 @@ const zlib = require('node:zlib');
 const dns = require('node:dns');
 const { cleanText, oneLine, decodeEntities, firstChars, PAGE_CHARS } = require('./references');
 
-const LIMITS = Object.freeze({ pages: 5, bytes: 1024 * 1024, redirects: 5, pageMs: 10000, siteMs: 40000, chars: PAGE_CHARS });
+const LIMITS = Object.freeze({ pages: 5, bytes: 1024 * 1024, redirects: 5, pageMs: 10000, siteMs: 40000, chars: PAGE_CHARS, sheets: 12, sheetBytes: 512 * 1024, allSheetBytes: 2 * 1024 * 1024 });
 const HEADER_BYTES = 32 * 1024;
 const ADDRESS_CHARS = 2048;
 const AGENT_TOKEN = 'hallwardreader';
@@ -87,15 +90,16 @@ function canonical(address) {
 
 /** This computer's own networks. A public IPv6 address may still be this computer or the one beside it. */
 function ownNetworks(interfaces) {
-  const list = new net.BlockList();
+  // A list for each family: one list for both answers wrongly (a rule for ::1/128 also catches IPv4).
+  const lists = { ipv4: new net.BlockList(), ipv6: new net.BlockList() };
   for (const { address, family, cidr } of Object.values(interfaces).flat()) {
     const type = family === 'IPv4' || family === 4 ? 'ipv4' : 'ipv6';
     const plainAddress = address.split('%')[0];
-    list.addAddress(plainAddress, type);
+    lists[type].addAddress(plainAddress, type);
     const bits = Number(String(cidr || '').split('/')[1]);
-    if (bits >= (type === 'ipv4' ? 8 : 32)) list.addSubnet(plainAddress, type === 'ipv6' ? Math.min(bits, 64) : bits, type);
+    if (bits >= (type === 'ipv4' ? 8 : 32)) lists[type].addSubnet(plainAddress, type === 'ipv6' ? Math.min(bits, 64) : bits, type);
   }
-  return list;
+  return { check: (address, type) => lists[type].check(address, type) };
 }
 
 function isPublic(address, own = null) {
@@ -354,7 +358,10 @@ const BLOCK = set('address article aside blockquote body br button caption dd de
 const INSIDE_P = set('br button label select option');
 const HOLDERS = set('ul ol menu dl table select');
 const OPEN_ENDED = { li: set('li'), dt: set('dt dd'), dd: set('dt dd'), tr: set('tr tbody tfoot'), td: set('td th tr tbody tfoot'), th: set('td th tr tbody tfoot'), option: set('option optgroup') };
-const KEPT = set('href alt title style hidden aria-hidden aria-label type value placeholder lang dir rel download media');
+const KEPT = set('href alt title style hidden aria-hidden aria-label type value placeholder lang dir rel download media content name role for id');
+
+const LANDMARKS = set('main nav header footer');
+const LANDMARK_ROLES = { main: 'main', navigation: 'nav', banner: 'header', contentinfo: 'footer' };
 
 const isSpace = (code) => code === 32 || (code >= 9 && code <= 13);
 const isLetter = (code) => (code >= 97 && code <= 122);
@@ -408,6 +415,11 @@ function readHtml(html) {
   const lower = html.replace(/[A-Z]+/g, (part) => part.toLowerCase());
   const out = [];
   const links = [];
+  const styles = []; // { href, media } or { text, media }, in the order of the page
+  const attributeStyles = [];
+  const traits = { images: 0, described: 0, svg: 0, canvas: 0, video: 0, webgl: 0, fields: 0, named_fields: 0, headings: 0, first_headings: 0, buttons: 0, landmarks: [], zoom_blocked: false };
+  const landmarks = new Set();
+  let base = null;
   let title = null;
   let lang = '';
   let dir = '';
@@ -444,6 +456,9 @@ function readHtml(html) {
       const inside = html.slice(i, close < 0 ? html.length : close);
       i = close < 0 ? html.length : readTag(html, lower, close).end;
       if (name === 'title' && title === null && !skip) title = firstChars(oneLine(decodeEntities(inside)), 300);
+      if (name === 'style' && !(skip && skip.name === 'template')) styles.push({ text: inside, media: attributes.media || '' });
+      if (name === 'script' && /["']webgl2?["']/.test(inside)) traits.webgl += 1;
+      if (name === 'textarea' && !skip) { traits.fields += 1; if (attributes['aria-label'] || attributes.id) traits.named_fields += 1; }
       continue;
     }
 
@@ -472,6 +487,13 @@ function readHtml(html) {
       if (BLOCK.has(name)) say('\n');
       continue;
     }
+    if (name === 'base' && base === null && attributes.href) base = attributes.href;
+    if (name === 'link' && attributes.href && /(?:^|\s)stylesheet(?:\s|$)/i.test(attributes.rel || '') && !/alternate/i.test(attributes.rel)) styles.push({ href: attributes.href, media: attributes.media || '' });
+    if (name === 'meta' && (attributes.name || '').toLowerCase() === 'viewport' && /user-scalable\s{0,5}=\s{0,5}(?:no|0)|maximum-scale\s{0,5}=\s{0,5}1(?:\.0)?(?![\d.])/i.test(attributes.content || '')) traits.zoom_blocked = true;
+    if (attributes.style && attributeStyles.length < 2000) attributeStyles.push(attributes.style.replace(/[{}]/g, ''));
+    if (name === 'svg' || name === 'canvas' || name === 'video') traits[name] += 1;
+    if (LANDMARKS.has(name)) landmarks.add(name);
+    else if (Object.hasOwn(LANDMARK_ROLES, attributes.role || '')) landmarks.add(LANDMARK_ROLES[attributes.role]);
     if (name === 'html') { lang = attributes.lang || lang; dir = attributes.dir || dir; }
     if (name === 'body') dir = dir || attributes.dir || '';
     if (isHidden(tag) || DROPPED.has(name)) {
@@ -479,6 +501,10 @@ function readHtml(html) {
       continue;
     }
     if (BLOCK.has(name)) say('\n');
+    if (name === 'img') { traits.images += 1; if (attributes.alt !== undefined) traits.described += 1; }
+    if (name === 'button') traits.buttons += 1;
+    if ((name === 'input' && !/^(?:hidden|submit|button|image|reset)$/i.test(attributes.type || '')) || name === 'select') { traits.fields += 1; if (attributes['aria-label'] || attributes.id) traits.named_fields += 1; }
+    if (/^h[1-6]$/.test(name)) { traits.headings += 1; if (name === 'h1') traits.first_headings += 1; }
     if (/^h[1-6]$/.test(name)) say(`${'#'.repeat(Number(name[1]))} `);
     else if (name === 'li') say('- ');
     else if (name === 'button') say('[button] ');
@@ -501,7 +527,7 @@ function readHtml(html) {
   // Line ends inside the source are only spaces; the ones that count were written as pieces of their own.
   const text = cleanText(out.map((part) => (part === '\n' || part.startsWith('\n[') ? part : part.replace(/[\r\n\u2028\u2029\u0085\v\f]+/g, ' '))).join(''))
     .split('\n').filter((line) => line && !/^(?:-|#{1,6}|\[button\]|\[field\])$/.test(line)).join('\n');
-  return { title: title || '', lang: /^[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}$/i.test(lang.trim()) ? lang.trim().toLowerCase() : null, dir: dir.trim().toLowerCase(), text, links };
+  return { title: title || '', lang: /^[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}$/i.test(lang.trim()) ? lang.trim().toLowerCase() : null, dir: dir.trim().toLowerCase(), text, links, base, styles, attributeStyles, traits: { ...traits, landmarks: [...landmarks] } };
 }
 
 function directionOf(said, text) {
@@ -544,12 +570,12 @@ function decoded(value) {
   return now.toLowerCase();
 }
 
-function linksToFollow(links, home, most) {
+function linksToFollow(links, home, most, base = home) {
   const seen = new Set([home.pathname.replace(/\/+$/, '')]);
   const good = [];
   for (const { href, words } of links) {
     let url;
-    try { url = checkAddress(href.trim(), home); } catch { continue; }
+    try { url = checkAddress(href.trim(), base); } catch { continue; }
     // A question mark in an address is where actions live, so those links are left alone.
     if (url.origin !== home.origin || url.search || url.href.length > 500) continue;
     const path = decoded(url.pathname).replace(/[_+]/g, '-');
@@ -587,15 +613,82 @@ async function readPage(url, { ms, origin = null, robots, seams, limits }) {
     const type = contentType.split(';')[0].trim().toLowerCase();
     if (!['text/html', 'text/plain', 'application/xhtml+xml'].includes(type) || /^\s*attachment/i.test(answer.headers['content-disposition'] || '')) throw new Refusal('wrong_type');
     const source = decodeBody(await answer.body(), contentType);
-    const page = type === 'text/plain' ? { title: '', lang: null, dir: '', text: cleanText(source), links: [] } : readHtml(source);
+    const page = type === 'text/plain' ? { title: '', lang: null, dir: '', text: cleanText(source), links: [], base: null, styles: [], attributeStyles: [], traits: null } : readHtml(source);
     const text = firstChars(page.text, limits.chars);
     const reason = text ? null : reasonOf('no_text');
-    return { final: answer.url, links: page.links, page: { url: answer.url.href, title: page.title, text, ok: !reason, reason, lang: page.lang, dir: directionOf(page.dir, text) } };
+    // The page may move its own starting point; it is only ever the start of an address that is checked.
+    let base = answer.url;
+    if (page.base) try { base = checkAddress(page.base.trim(), answer.url); } catch { /* the address of the page stays */ }
+    return { final: answer.url, base, links: page.links, styles: page.styles, attributeStyles: page.attributeStyles, page: { url: answer.url.href, title: page.title, text, ok: !reason, reason, lang: page.lang, dir: directionOf(page.dir, text), traits: page.traits } };
   } catch (error) {
-    return { final: url, links: [], page: { url: url.href, title: '', text: '', ok: false, reason: reasonOf(error instanceof Refusal ? error.code : 'internal'), lang: null, dir: null } };
+    return { final: url, base: url, links: [], styles: [], attributeStyles: [], page: { url: url.href, title: '', text: '', ok: false, reason: reasonOf(error instanceof Refusal ? error.code : 'internal'), lang: null, dir: null, traits: null } };
   } finally {
     life.end();
   }
+}
+
+// ---- style sheets -------------------------------------------------------------------------------
+
+/** The addresses a sheet brings in. They can only stand at its start, so only its start is looked at. */
+function importsOf(css) {
+  const found = [];
+  const start = css.slice(0, 65536).replace(/\/\*(?:[^*]|\*(?!\/))*(?:\*\/|$)/g, ' ');
+  for (const match of start.matchAll(/@import\s{0,20}(?:url\(\s{0,20})?(?:"([^"\n]{1,2048})"|'([^'\n]{1,2048})'|([^\s"'();]{1,2048}))/gi)) found.push(match[1] || match[2] || match[3]);
+  return found;
+}
+
+const forScreens = (media) => !/^\s*(?:only\s+)?(?:print|speech)\b[^,]*$/i.test(media);
+
+/** The style sheets of the pages that were read: at most `limits.sheets` of them, and so many bytes in all. */
+async function readSheets(read, { ends, robots, seams, limits }) {
+  const sheets = [];
+  const seen = new Set();
+  let left = limits.allSheetBytes;
+  let fetched = 0;
+  const waiting = [];
+  const own = (item, kind, text) => {
+    const cut = firstChars(text, Math.min(limits.sheetBytes, left)); // characters, never more than the bytes they came from
+    if (!cut.trim() || seen.has(cut)) return;
+    seen.add(cut);
+    left -= cut.length;
+    sheets.push({ url: item.page.url, page: item.page.url, kind, text: cut, ok: true, reason: null });
+    if (kind === 'inline') for (const href of importsOf(cut)) waiting.push({ href, base: item.base, page: item.page.url, kind: 'import' });
+  };
+  for (const item of read) {
+    if (!item.page.ok) continue;
+    for (const style of item.styles) {
+      if (!forScreens(style.media)) continue;
+      if (style.href) waiting.push({ href: style.href, base: item.base, page: item.page.url, kind: 'linked' });
+      else own(item, 'inline', style.text);
+    }
+    if (item.attributeStyles.length) own(item, 'attribute', item.attributeStyles.map((style) => `*{${style}}`).join('\n'));
+  }
+  while (waiting.length && fetched < limits.sheets && left > 0 && ends - performance.now() >= 1) {
+    const { href, base, page, kind } = waiting.shift();
+    let url = null;
+    const life = lifetime(Math.min(limits.pageMs, ends - performance.now()));
+    try {
+      url = checkAddress(href.trim(), base);
+      if (seen.has(url.href)) continue;
+      seen.add(url.href);
+      fetched += 1;
+      if (base.protocol === 'https:' && url.protocol === 'http:') throw new Refusal('downgrade');
+      const answer = await fetchChecked(url, { life, seams, limits, before: (step) => robots(step, life), most: Math.min(limits.sheetBytes, left) });
+      if (answer.status !== 200) throw new Refusal(STATUS_CODES[answer.status] || (answer.status >= 500 ? 'site_error' : 'bad_answer'));
+      const contentType = String(answer.headers['content-type'] || '');
+      if (contentType.split(';')[0].trim().toLowerCase() !== 'text/css') throw new Refusal('wrong_type');
+      const bytes = await answer.body();
+      left -= bytes.length;
+      const text = decodeBody(bytes, contentType || 'charset=utf-8');
+      sheets.push({ url: answer.url.href, page, kind, text, ok: true, reason: null });
+      // What a sheet brings in comes before the next page's sheets: it belongs to this one.
+      waiting.unshift(...importsOf(text).map((next) => ({ href: next, base: answer.url, page, kind: 'import' })));
+    } catch (error) {
+      if (url === null) fetched += 1;
+      sheets.push({ url: url ? url.href : '', page, kind, text: '', ok: false, reason: reasonOf(error instanceof Refusal ? error.code : 'internal') });
+    } finally { life.end(); }
+  }
+  return sheets;
 }
 
 function tightened(wanted) {
@@ -618,20 +711,25 @@ async function readSite(address, options) {
 
     const home = await read(checkAddress(typeof address === 'string' ? address.trim() : address), null);
     const pages = [home.page];
-    if (!home.page.ok) return { status: 'failed', reason: home.page.reason, pages };
-    for (const url of linksToFollow(home.links, home.final, limits.pages - 1)) {
+    const items = [home];
+    if (!home.page.ok) return { status: 'failed', reason: home.page.reason, pages, sheets: [] };
+    for (const url of linksToFollow(home.links, home.final, limits.pages - 1, home.base)) {
       if (ends - performance.now() < 1) break;
-      const { page } = await read(url, home.final.origin);
+      const item = await read(url, home.final.origin);
+      const { page } = item;
       if (pages.some((earlier) => earlier.url === page.url)) continue;
       pages.push(page);
+      items.push(item);
       // Asked to stop: the rest of the site is left alone too.
       if (page.reason && page.reason.code === 'too_many_requests') break;
     }
+    const stopped = pages.some((page) => page.reason && page.reason.code === 'too_many_requests');
+    const sheets = await readSheets(items, { ends, robots, seams, limits: stopped ? { ...limits, sheets: 0 } : limits });
     const whole = pages.every((page) => page.ok);
-    return { status: whole ? 'read' : 'partly', reason: whole ? null : reasonOf('some_pages'), pages };
+    return { status: whole ? 'read' : 'partly', reason: whole ? null : reasonOf('some_pages'), pages, sheets };
   } catch (error) {
-    return { status: 'failed', reason: reasonOf(error instanceof Refusal ? error.code : 'internal'), pages: [] };
+    return { status: 'failed', reason: reasonOf(error instanceof Refusal ? error.code : 'internal'), pages: [], sheets: [] };
   }
 }
 
-module.exports = { readSite, isPublic, ownNetworks, checkAddress, robotsAllow, readHtml, linksToFollow, LIMITS, REASONS };
+module.exports = { readSite, isPublic, ownNetworks, checkAddress, robotsAllow, readHtml, linksToFollow, importsOf, LIMITS, REASONS };
