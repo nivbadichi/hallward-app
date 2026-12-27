@@ -137,11 +137,20 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
   }
 
   // ---- The plan's usage
+  // The free reading can lag behind what a run itself reported a moment ago. Within one window use only
+  // grows, so the higher of the two holds; otherwise the next run would be charged for the difference
+  // and the pause line could be missed.
+  function notBehind(reading, last) {
+    if (!reading) return reading;
+    const higher = (fresh, old) => (old?.resetsAt > now() && (!fresh || (old.pct > fresh.pct && (!fresh.resetsAt || Math.abs(fresh.resetsAt - old.resetsAt) < 60000))) ? old : fresh);
+    return { ...reading, session: higher(reading.session, last?.session), week: higher(reading.week, last?.week) };
+  }
   async function usage(id) {
     if (now() < pausedUntil) return { paused: true, until: pausedUntil };
     let reading = null;
     // The reader gets a folder of the engine's own, never a project's.
     try { reading = await readUsage({ cwd: path.resolve(c.paths(id).root, '..', '..', '..', 'runs') }); } catch (error) { say(`The usage could not be read: ${error.message}`); }
+    reading = notBehind(reading, c.latestUsage());
     if (reading?.session || reading?.week) write(() => c.recordUsage(reading));
     const seen = c.home().usage;
     if (seen.state !== 'paused') return { paused: false, session: reading?.session ?? null };
