@@ -142,9 +142,9 @@ intake and qualification (AM; G0 recorded by the engine) -> bundled questions to
 
 All units, the documents and the installer's contents are joined. A project with real Claude, driven through the window as a test client, went from the opening through two rounds of questions, one correction, the requirements and their separate review, to the approval of the scope. No product has been built with real Claude yet.
 
-An independent security review found holes in the way project tests are run. They are fixed by the author of that part and wait for an independent recheck; until it passes, nothing is built for a client.
+An independent security review found holes in the way project tests are run. The author fixed them, and on 2026-12-27 a checker who did not write the fix attacked the result with real targets (files outside, servers and a pipe on this computer, a program to stop, red tests to turn green). Nothing got out and no red test became a pass. About fifteen of those attacks turned out to prove nothing, since they also failed with no protection, so a second set of 54 was run both ways: 49 work without the protection, and none works through the engine's runner. The five others prove nothing either way. What remains is what ADR-0053 names: the tests share a process with the code they judge, and the block on the network is a rule and not a wall.
 
-Left: that recheck; the full proof run with a restart in the middle; a real installer, which has not been made; green CI on the joined result.
+Left: the full proof run with a restart in the middle; a real installer, which has not been made.
 
 ## 14. The way in: a guided process, not a sentence (the owner's correction, 2026-12-27)
 

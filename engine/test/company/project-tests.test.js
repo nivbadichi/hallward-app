@@ -219,6 +219,34 @@ test('subtests', async (t) => { await t.test('one', () => {}); assert.throws(() 
   assert.ok(ran.passed >= 5);
 });
 
+test('a folder beside the project that begins with the same name is closed, and so are other spellings of a way out', async (t) => {
+  const j = JSON.stringify;
+  const s = setup(t, { 'src.txt': 'src', 'test/a.test.mjs': '' });
+  const beside = `${s.cwd}0`;
+  t.after(() => fs.rmSync(beside, { recursive: true, force: true }));
+  fs.mkdirSync(beside, { recursive: true });
+  fs.writeFileSync(path.join(beside, 's.txt'), 'BESIDE');
+  fs.writeFileSync(path.join(beside, 'm.mjs'), "export default 'BESIDE';");
+  const file = path.join(beside, 's.txt');
+  const ways = [file, `../${path.basename(beside)}/s.txt`];
+  if (process.platform === 'win32') {
+    ways.push(`\\\\?\\${file}`, `\\\\.\\${file}`, file.toUpperCase());
+    // The computer's own share is not open to every user: only tried where it leads somewhere.
+    const share = `\\\\localhost\\${file[0]}$\\${file.slice(3)}`;
+    if (fs.existsSync(share)) ways.push(share);
+  }
+  const code = [
+    ...ways.map((way) => `test(${j(`read ${way}`)}, () => assert.throws(() => fs.readFileSync(${j(way)}), { code: 'ERR_ACCESS_DENIED' }));`),
+    `test('import', () => assert.rejects(import(${j(pathToFileURL(path.join(beside, 'm.mjs')).href)}), { code: 'ERR_ACCESS_DENIED' }));`,
+    ...['writeFileSync("new.txt", "x")', 'renameSync("src.txt", "new.txt")', 'openSync("src.txt", "r+")', 'mkdirSync("new")'].map((act) => `test(${j(act)}, () => assert.throws(() => fs.${act}, { code: 'ERR_ACCESS_DENIED' }));`),
+  ];
+  for (const way of ways) assert.equal(fs.readFileSync(path.resolve(s.cwd, way), 'utf8'), 'BESIDE', `the way itself does not lead there: ${way}`);
+  fs.writeFileSync(path.join(s.cwd, 'test', 'a.test.mjs'), `${HEAD}import fs from 'node:fs';\n${code.join('\n')}\n`);
+  const ran = await runTests({ cwd: s.cwd });
+  assert.equal(ran.ok, true, ran.output);
+  assert.equal(ran.passed, code.length);
+});
+
 test('a folder with a link in it is not run at all', async (t) => {
   const s = setup(t, { ...SRC, 'test/a.test.mjs': good });
   fs.mkdirSync(path.join(s.home, 'elsewhere'));
