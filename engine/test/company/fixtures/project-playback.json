@@ -43,6 +43,7 @@
           {
             "topic": "content",
             "allow_delegate": true,
+            "ref": "ref-1",
             "id": "q1",
             "text": "האם העמוד צריך לעבוד גם בטלפון?",
             "why": "זה קובע איך בונים את המסך.",
@@ -62,6 +63,7 @@
           {
             "topic": "users",
             "allow_delegate": true,
+            "ref": null,
             "id": "q2",
             "text": "אילו אחוזי טיפ להציע?",
             "why": "אלה הכפתורים הראשיים.",
@@ -91,6 +93,7 @@
           {
             "topic": "content",
             "allow_delegate": true,
+            "ref": "ref-1",
             "id": "q1",
             "text": "האם העמוד צריך לעבוד גם בטלפון?",
             "why": "זה קובע איך בונים את המסך.",
@@ -110,6 +113,7 @@
           {
             "topic": "users",
             "allow_delegate": true,
+            "ref": null,
             "id": "q2",
             "text": "אילו אחוזי טיפ להציע?",
             "why": "אלה הכפתורים הראשיים.",
@@ -314,6 +318,59 @@
     ],
     "complete": false
   },
+  "references": [
+    {
+      "id": "ref-1",
+      "url": "https://example.com",
+      "origin": "client",
+      "status": "read",
+      "reason": null,
+      "read_at": "2026-12-27T08:05:00.000Z",
+      "pages": [
+        {
+          "url": "https://example.com/",
+          "title": "דף הבית",
+          "ok": true,
+          "reason": null
+        }
+      ],
+      "look_seen": false,
+      "breakdown": {
+        "capabilities": "חישוב מיידי בזמן הקלדה",
+        "content": "עמוד אחד, מעט טקסט",
+        "structure": "סכום, אחוז, תוצאה",
+        "visual": "לא נראה, נקרא רק הטקסט"
+      },
+      "points": [
+        {
+          "id": "p1",
+          "text": "התוצאה מתעדכנת בלי כפתור",
+          "decision": "take",
+          "why": "חוסך צעד לסועד",
+          "correction": null
+        },
+        {
+          "id": "p2",
+          "text": "הרשמה לפני שימוש",
+          "decision": "drop",
+          "why": "לא נחוץ לחישוב קצר",
+          "correction": null
+        }
+      ]
+    },
+    {
+      "id": "ref-2",
+      "url": "https://missing.example",
+      "origin": "client",
+      "status": "failed",
+      "reason": "האתר לא ענה",
+      "read_at": "2026-12-27T08:05:00.000Z",
+      "pages": [],
+      "look_seen": false,
+      "breakdown": null,
+      "points": []
+    }
+  ],
   "journey": {
     "step": "playback",
     "steps": [

@@ -93,8 +93,21 @@ A client who turns to a development company opens a process, and the company lea
 5. **Completeness, in code** (`completeness.js`, pure, owned by U2b, used by U2a's view): `missing` lists every empty mandatory field, every unconfirmed assumption that changes the scope, every requirement with no acceptance criterion, and "no requirements". G1 does not open and is not decided while `missing` is not empty. No unit is saved and no build run starts before G2 is a go.
 6. **Changing an answer later.** `change-answer` with `preview: true` says what it would touch. Done, it marks those fields as not confirmed and reopens the playback; after G1 it becomes a change request.
 7. Depth follows size. No size skips the interview and the playback.
-8. Research on the network is not opened in this version: the research before asking reads the person's material and the playbook. Links are kept and shown, not fetched. Said openly as a gap.
+8. Research before asking reads the person's material, the sites they attach and the web: section 15.
 
 `journey` tells the person at every moment: where they are, what is asked now, why, what comes next, what they will get.
 
 New store methods: `openProject({ key, kind, need, who_for, have, deadline, links, files })` (replaces `createProject`; files at most 5, 5 MB together, safe names, endings .png .jpg .jpeg .webp .gif .pdf .txt .md .csv .docx), `answerRound`, `changeAnswer`, `answerPlayback`; internal: `askRound(id, { intro, items })`, `offerPlayback(id, { sections, assumptions })`, `updateSpec(id, patch)`. `facts` also carries `opening`, `interview`, `playback`, `spec`. New routes: `/company/open` (its own limit of 8 MB), `/company/round`, `/company/change-answer`, `/company/playback`. The XS path: intake -> interview, twice or more -> playback until confirmed -> prd -> prd-review -> estimate -> G1+G2 -> the rest as in section 11.
+
+## 15. Reading references and searching before the questions (the owner's decision, 2026-12-27)
+
+Limits: read only, public sites only, only in S0 to S2, never for a role that writes code. ADR-0055.
+
+1. **The engine reads, not an agent.** `web-read.js` fetches pages itself; no agent gets WebFetch. `readSite(url, { limits }) -> { status, reason, pages: [{ url, title, text, ok, reason }] }`. http and https on their usual ports; every address a name resolves to must be public, the connection goes to the checked address, and each redirect is checked again. No cookies, sign-in, forms, scripts or downloads; text and html only. At most 5 pages of the same site, 1 MB a page, 5 redirects, 10 s a page, 40 s a link. `robots.txt` and 401, 403, 429 are respected. A failure is a status with a plain reason, never a stop.
+2. **Search.** One run in mode `search` has only WebSearch, at most 3 searches, and gets the kind of project and general terms, not the person's own words or details. The guard refuses a search that holds the client's name, an e-mail, a phone number, a long number or an address of theirs. The engine then reads at most 3 results.
+3. **The record.** Step `research` (role UX, mode `none`: no tools at all) gets the page text marked as quoted material and returns the fixture's `breakdown` and `points` (take, change or drop, with a reason). The engine checks the shape and lengths, drops anything else, and stores it. Only this record goes on to later runs, again marked as quoted. Raw page text goes to no other run.
+4. **Use.** `research` runs before the first round and again for each new link. A question may carry `ref`; the playback says what is taken from the example and what is done differently; a requirement may carry `refs`. The person can correct each point (`correct-reference`), which reopens an answered playback.
+5. **A reference is inspiration.** Briefs of design and build say: no text, images, code, logo or distinctive design of another site. The code review and QA check it. The engine also refuses to merge a unit that holds a run of 12 or more words from a page it read.
+6. **Not in this version:** the rendered look. `look_seen` is false and the screen says the look was not seen.
+
+Unit W owns `engine/src/company/{web-read,references}.js`, their tests and ADR-0055. `references.js`: `quoteForResearch(pages)`, `cleanRecord(answer)`, `searchTermsAllowed(query, person)`, `copiedFrom(text, pages)`. Store (U2a): `addLink`, `correctReference`; internal `saveReference(id, reference)`, `pagesOf(id)`; `facts.references`. Runner (U3): modes `none` and `search`. Routes: `/company/add-link`, `/company/correct-reference`.
