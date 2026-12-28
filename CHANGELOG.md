@@ -10,6 +10,10 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
   and hands the reviewer what was read. The reviewer may ask once for more, from a closed list of acts. A browser that is missing is
   written as not tested ([ADR-0056](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md)).
 
+### Added: CONTRIBUTING and SECURITY
+
+- How to propose a change and how to report a security problem. CI also runs the browser tests on Windows, where the browsers are.
+
 ### Changed: the documents speak of the company
 
 - The README, PRODUCT.md, DESIGN.md, both quick starts, the tour and the door's guide now describe the company app

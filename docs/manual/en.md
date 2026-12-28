@@ -120,7 +120,8 @@ One part is built at a time. A part that fails a check goes back for a fix. If i
 times, the company stops and asks you or puts the project on hold. It does not go on trying without end.
 
 Projects are built only with what your computer and browser already have. The company does not install packages from the
-internet for them.
+internet for them. A website is tried in the Chrome and Edge of your computer, with no window. A browser that is not there is
+written as not tested.
 
 ## Getting the result
 

@@ -118,7 +118,7 @@ Dependency installs inside a project (the guard refuses them; projects use what 
 
 - **Frozen shapes.** `engine/test/company/fixtures/*.json` are what the door hands the window and what the window sends. Screens render them, the door is built against a fake company that returns them, and the store has a test that its views have the same keys and types. A change to a shape is made in `build.mjs` and told to every unit.
 - **Builders get no shell at all.** Tools: Read, Grep, Glob, Edit, Write. The engine runs the tests, makes the worktree, commits and merges, and hands failures back. Source endings are an allow-list (`.html .css .js .mjs .svg .md .txt .json .csv`); dot names, `.git` (a file in a worktree), `.gitattributes`, `package.json`, CLAUDE.md, links and names outside the unit's folder stay refused. Reads are held to the project's own folder.
-- **One file starts programs.** Every start goes through `engine/src/body-claude.js` (Claude) or `engine/src/company/programs.js` (git and Node's test runner, exact argument lists built by the engine, never by an agent). ADR-0053 names both; the test that holds the list is widened by exactly that one file.
+- **One file starts programs.** Every start goes through `engine/src/body-claude.js` (Claude) or `engine/src/company/programs.js` (git, Node's test runner and a browser, exact argument lists built by the engine, never by an agent). ADR-0053 and ADR-0056 name them; the test that holds the list is widened by exactly that one file.
 - **Git over agent-written files** always runs with hooks, fsmonitor, external diff, filters and the person's own git settings off.
 - **Tests** run as `node --permission --allow-fs-read=<unit> --allow-fs-write=<unit> --test --test-isolation=none <files>`. Tried on Windows on 2026-12-27: a read outside the folder and starting a program were both refused.
 - **Long words go in on standard input.** The agent's definition on the command line stays short; the role page and the brief go in with the task (Windows cuts a command line at about 32,000 characters).
@@ -138,13 +138,18 @@ intake and qualification (AM; G0 recorded by the engine) -> bundled questions to
 - Never weaken a test. Never start a real Claude run unless the brief says so. Never touch the installed app or its data. Never stop a process you did not start.
 - Commit to your branch (do not push). End with a report of at most 25 lines: what works and how it was proven, what is not proven, what the lead must add, the skills really loaded.
 
-## 13. Status (2026-12-27, 13:50)
+## 13. Status (2026-12-28)
+
+A second project with real Claude, a tip calculator, went from the opening to the building of its first unit, and went on after its window ended and after a deliberate stop in the middle of a run. The reviewer then refused the unit three times, since two of its criteria speak of a running page and the engine had only the output of Node's tests to show. The engine now opens the page in a browser for the reviewer (ADR-0056). With that, Chrome and Edge passed and one refusal is left, a fair one: the requirements name Firefox, which was not on that computer. No product of a real project has been finished yet.
+
+Left: that project to its end; an independent review of `page-check.js`; Firefox, which the engine cannot steer; a real installer.
+
+### 2026-12-27, 13:50
 
 All units, the documents and the installer's contents are joined. A project with real Claude, driven through the window as a test client, went from the opening through two rounds of questions, one correction, the requirements and their separate review, to the approval of the scope. No product has been built with real Claude yet.
 
 An independent security review found holes in the way project tests are run. The author fixed them, and on 2026-12-27 a checker who did not write the fix attacked the result with real targets (files outside, servers and a pipe on this computer, a program to stop, red tests to turn green). Nothing got out and no red test became a pass. About fifteen of those attacks turned out to prove nothing, since they also failed with no protection, so a second set of 54 was run both ways: 49 work without the protection, and none works through the engine's runner. The five others prove nothing either way. What remains is what ADR-0053 names: the tests share a process with the code they judge, and the block on the network is a rule and not a wall.
 
-Left: the full proof run with a restart in the middle; a real installer, which has not been made.
 
 ## 14. The way in: a guided process, not a sentence (the owner's correction, 2026-12-27)
 

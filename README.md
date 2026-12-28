@@ -17,6 +17,7 @@ speaks with you; everyone else is a role.
 - Windows.
 - Claude Code, installed and signed in to your own Claude plan. All work runs through it.
 - Git. HallWard does not install it.
+- Chrome or Edge, so that the company can try a page it built. Without them it says that the page was not tested in a browser.
 
 The installer carries its own Node. It is not signed, so Windows may warn about an unknown publisher: choose More info,
 then Run anyway.
@@ -26,7 +27,8 @@ then Run anyway.
 1. You open a project: the need in your own words, with links and files if you have them.
 2. The company asks in rounds, then shows you what it understood. You correct it until it is right.
 3. It writes the requirements and a plan, and waits for your approval.
-4. It builds one part at a time. Another role writes the tests, and others review the code, the use and the security.
+4. It builds one part at a time. Another role writes the tests, and others review the code, the use and the security. A page is
+   opened in a real browser for the one who reviews its use.
 5. You accept the result and it is released to a folder on your computer. Nothing is published to the internet.
 
 It is made first for small web projects. Larger ones follow the same steps.
@@ -56,7 +58,7 @@ You need Rust 1.100 and Node 24. From the repository root, build the page, then 
 ## Run the tests
 
 With Docker running: `sh scripts/test-in-container.sh` for the engine and the door (never run them directly on Windows),
-and `cargo test --locked` in `app/shell` for the app.
+and `cargo test --locked` in `app/shell` for the app. The one exception, and the rules of a change, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy and use of Claude
 
@@ -65,6 +67,10 @@ attach are visited from your computer. One general web search may be made when t
 
 HallWard counts no money. It watches how much of your Claude plan is used and starts nothing new above the line you set.
 The limits on what the company's runs may do are rules in the program, not a wall around it.
+
+## Contributing and security
+
+[How to contribute](CONTRIBUTING.md). [How to report a security problem](SECURITY.md). [What changed](CHANGELOG.md).
 
 ## Licence
 

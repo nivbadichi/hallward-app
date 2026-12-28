@@ -72,6 +72,21 @@ jobs:
       - run: node scripts/gate-check.mjs --check rtl docs/handbook docs/quick-start.he.md docs/manual/he.md docs/tour/README.md
       - run: node scripts/build-company.mjs --check
 
+  browser:
+    name: The page in a browser (Windows)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.22.3
+      # These tests skip themselves where there is no browser, so its presence is checked first.
+      - name: A browser is here
+        run: node -e "if (!require('./engine/src/company/programs').findBrowsers().some((b) => b.driven && b.file)) throw new Error('no browser')"
+      - run: node --test engine/test/company/page-check.test.js
+
   shell:
     name: App shell (Windows)
     runs-on: windows-2025
