@@ -5,23 +5,24 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { lookInBrowsers, problemWith, FIRST, EXAMPLE } = require('../../src/company/page-check');
 const { findBrowsers, startBrowser, browserFlags } = require('../../src/company/programs');
 const { setUp, runOut } = require('./stand-ins');
 
-const here = findBrowsers().filter((b) => b.driven && b.file !== null).slice(0, 1);
+const here = findBrowsers().filter((b) => b.driven && b.file !== null);
 const skip = here.length ? false : 'neither Chrome nor Edge is installed here';
 const temp = (t) => { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hw-page-test-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })); return dir; };
 const page = (body, script = '') => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>t</title></head><body>${body}<script>${script}</script></body></html>`;
-async function see(t, files, looks) {
+async function see(t, files, looks, browser = here[0], whole = true) {
   const dir = temp(t);
   const cwd = path.join(dir, 'product');
   for (const [name, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true }); fs.writeFileSync(path.join(dir, name), text); }
   const evidenceFile = path.join(dir, 'evidence.txt');
-  const saw = await lookInBrowsers({ cwd, looks, folder: path.join(dir, 'pictures'), evidenceFile, browsers: here });
-  assert.equal(saw.browsers[0].tested, true, saw.text);
+  const saw = await lookInBrowsers({ cwd, looks, folder: path.join(dir, 'pictures'), evidenceFile, browsers: [browser] });
+  if (whole) assert.equal(saw.browsers[0].tested, true, saw.text);
   const looksSeen = JSON.parse(saw.text.slice(saw.text.indexOf('[\n')));
   return { saw, looks: looksSeen, dir, evidenceFile };
 }
@@ -51,19 +52,20 @@ test('a browser that is missing or did not start is never told as tested', async
   const saw = await lookInBrowsers({ cwd, folder: cwd, browsers, start: () => { throw new Error('it would not start'); } });
   assert.deepEqual(saw.browsers.map((b) => b.tested), [false, false, false]);
   for (const name of ['Chrome', 'Edge', 'Firefox']) assert.match(saw.text, new RegExp(`${name}: NOT TESTED`));
-  assert.doesNotMatch(saw.text, /opened\. /);
+  assert.doesNotMatch(saw.text, /opened, and/);
 });
 
 test('it types, presses and reads, with scripts on and off, and keeps the evidence', { skip, timeout: 120000 }, async (t) => {
   const body = '<p id="wait">not loaded</p><input id="a"><output id="r"></output><button id="b">b</button><div id="wide" style="width:700px">w</div>';
   const script = 'document.getElementById("wait").remove();const a=document.getElementById("a");a.oninput=()=>{document.getElementById("r").textContent=a.value*2};';
-  const { looks, dir, evidenceFile } = await see(t, { 'product/index.html': page(body, script) }, [
+  for (const browser of here) {
+  const { saw, looks, dir, evidenceFile } = await see(t, { 'product/index.html': page(body, script) }, [
     { name: 'on', width: 390, steps: [{ do: 'type', on: '#a', text: '21' }, { do: 'read', on: '#r' }, { do: 'press', key: 'Tab' }, { do: 'read', on: '#b' }, { do: 'clear', on: '#a' }, { do: 'read', on: '#a' }, { do: 'page' }, { do: 'read', on: '#none' }, { do: 'click', on: '#none' }, { do: 'read', on: '((' }, { do: 'picture' }] },
     { name: 'off', scripts: false, steps: [{ do: 'read', on: '#wait' }] },
     { name: 'zoom', zoom: 2, width: 1000, steps: [{ do: 'page' }] },
-    { name: 'missing', page: 'no.html', steps: [{ do: 'page' }] },
-  ]);
-  const [on, off, zoom, missing] = looks;
+  ], browser);
+  const [on, off, zoom] = looks;
+  assert.match(saw.text, /every look came to its end/);
   assert.equal(on.steps[1].saw.text, '42');
   assert.equal(on.steps[3].saw.has_focus, true);
   assert.equal(on.steps[5].saw.value, '');
@@ -75,10 +77,9 @@ test('it types, presses and reads, with scripts on and off, and keeps the eviden
   assert.equal(on.steps[9].saw.wrong_selector, '((');
   assert.equal(off.steps[0].saw.text, 'not loaded');
   assert.equal(zoom.steps[0].saw.width, 500);
-  assert.match(missing.stopped, /did not open/);
-  assert.equal(missing.steps.length, 0);
   assert.equal(fs.readdirSync(path.join(dir, 'pictures')).length, 1);
   assert.match(fs.readFileSync(evidenceFile, 'utf8'), /Run by the engine/);
+  }
 });
 
 test('a page reaches no network, this computer included, and no file outside the product', { skip, timeout: 120000 }, async (t) => {
@@ -90,13 +91,89 @@ test('a page reaches no network, this computer included, and no file outside the
   const at = `127.0.0.1:${server.address().port}`;
   const script = `fetch("http://${at}/a").catch(()=>{});new Image().src="http://${at}/b";navigator.sendBeacon("http://${at}/c","x");try{new WebSocket("ws://${at}/d")}catch{};window.open("http://${at}/e");`
     + 'const s=document.createElement("script");s.src="../secret.js";s.onload=()=>{document.getElementById("r").textContent="read"};document.head.append(s);';
+  for (const browser of here) {
   const { looks } = await see(t, { 'product/index.html': page(`<p id="r">held</p><iframe src="http://${at}/f"></iframe><iframe src="../secret.html"></iframe>`, script), 'secret.js': '1', 'secret.html': 'secret' }, [
     { name: 'n', steps: [{ do: 'page' }, { do: 'read', on: '#r' }] },
-  ]);
+  ], browser);
   assert.equal(knocks, 0);
   assert.equal(looks[0].steps[1].saw.text, 'held');
   assert.ok(looks[0].refused.includes('a file outside the product'), JSON.stringify(looks[0].refused));
   assert.deepEqual(looks[0].requests, ['index.html']);
+  }
+});
+
+test('a page cannot make this computer call another one through a file address', { skip, timeout: 300000 }, async (t) => {
+  // file://127.0.0.1/pipe/<name> goes the way of file://<another computer>/..., and ends at a pipe of this test,
+  // which counts every knock. Nobody else is called, whatever happens.
+  const knocks = {};
+  const pipe = async (name) => {
+    knocks[name] = 0;
+    const server = net.createServer((socket) => { knocks[name] += 1; socket.on('error', () => {}); socket.destroy(); });
+    await new Promise((done, no) => { server.once('error', no); server.listen(`\\\\.\\pipe\\${name}`, done); });
+    t.after(() => server.close());
+    return `file://127.0.0.1/pipe/${name}`;
+  };
+  const base = `hw-check-${process.pid}`;
+  await pipe(`${base}-control`);
+  try { fs.closeSync(fs.openSync(`\\\\127.0.0.1\\pipe\\${base}-control`, 'r+')); } catch { /* counted all the same, or the next line says so */ }
+  await new Promise((done) => { setTimeout(done, 300); });
+  if (!knocks[`${base}-control`]) { t.skip('this computer has no file sharing of its own to test with'); return; }
+  const ways = {
+    picture: (u) => `<button id="b">b</button><img src="${u}">`,
+    frame: (u) => `<button id="b">b</button><iframe src="${u}"></iframe>`,
+    style: (u) => `<button id="b" style="background:url('${u}')">b</button>`,
+    'closed frame': (u) => `<button id="b">b</button><iframe sandbox="allow-scripts allow-popups" srcdoc="<img src='${u}'><script>window.open('${u}')</script>"></iframe>`,
+    leaves: (u) => `<button id="b" onclick="location='${u}'">b</button>`,
+    window: (u) => `<button id="b" onclick="window.open('${u}')">b</button>`,
+    'window, address later': (u) => `<button id="b" onclick="const w=window.open('');try{w.location='${u}'}catch{};setTimeout(()=>{try{w.location='${u}'}catch{}},0)">b</button>`,
+    'window, written into': (u) => `<button id="b" onclick="const w=window.open('');try{w.document.write('<img src=&quot;${u}&quot;>')}catch{}">b</button>`,
+    'many windows': (u) => `<button id="b" onclick="for(let i=0;i<5;i++)window.open('${u}','n'+i)">b</button>`,
+    link: (u) => `<a id="b" target="_blank" href="${u}">b</a>`,
+    'link without opener': (u) => `<a id="b" target="_blank" rel="noopener" href="${u}">b</a>`,
+    form: (u) => `<form target="_blank" action="${u}"><button id="b">b</button></form>`,
+  };
+  for (const browser of here) {
+    for (const [way, body] of Object.entries(ways)) {
+      const name = `${base}-${browser.id}-${Object.keys(ways).indexOf(way)}`;
+      const { looks } = await see(t, { 'product/index.html': page(body(await pipe(name))) }, [{ name: 'n', steps: [{ do: 'click', on: '#b' }, { do: 'page' }] }], browser, way !== 'leaves');
+      await new Promise((done) => { setTimeout(done, 200); });
+      assert.equal(knocks[name], 0, `${browser.name}: ${way}`);
+      if (way !== 'closed frame') assert.ok(looks[0].refused.length > 0, `${browser.name}: ${way} is told as refused`);
+    }
+  }
+});
+
+test('a look that stopped on the way is told as tested only in part, and what was read before it is kept', { skip, timeout: 120000 }, async (t) => {
+  const dir = temp(t);
+  fs.writeFileSync(path.join(dir, 'index.html'), page('<p id="r">kept</p><button id="b">b</button>', 'document.getElementById("b").onclick=()=>{for(;;){}};'));
+  const read = { name: 'good', steps: [{ do: 'read', on: '#r' }] };
+  const saw = await lookInBrowsers({ cwd: dir, folder: dir, browsers: here.slice(0, 1), limitMs: 12000, looks: [read, { name: 'hangs', steps: [{ do: 'click', on: '#b' }, { do: 'page' }] }, { ...read, name: 'never made' }] });
+  assert.deepEqual([saw.browsers[0].tested, saw.browsers[0].partly], [false, true]);
+  assert.match(saw.text, /TESTED ONLY IN PART/);
+  assert.match(saw.text, /"kept"/);
+  assert.doesNotMatch(saw.text, /every look came to its end/);
+  const missing = await lookInBrowsers({ cwd: dir, folder: dir, browsers: here.slice(0, 1), looks: [{ ...read, page: 'no.html' }] });
+  assert.deepEqual([missing.browsers[0].tested, missing.browsers[0].partly], [false, false]);
+  assert.match(missing.text, /did not open/);
+});
+
+test('a page however long does not hide which browser was not tested', { skip, timeout: 120000 }, async (t) => {
+  const dir = temp(t);
+  fs.writeFileSync(path.join(dir, 'index.html'), page('<p></p>', 'document.title="A".repeat(70000);document.documentElement.lang="B".repeat(70000);for(let i=0;i<60;i++){const b=document.createElement("button");b.id="C".repeat(5000)+i;b.textContent="x";document.body.append(b)}'));
+  const saw = await lookInBrowsers({ cwd: dir, folder: dir, browsers: [here[0], { id: 'firefox', name: 'Firefox', driven: false, file: null }] });
+  assert.match(saw.text, /Firefox: NOT TESTED/);
+  assert.ok(saw.text.length < 70000);
+});
+
+test('a stop ends the look at once', { skip, timeout: 60000 }, async (t) => {
+  const dir = temp(t);
+  fs.writeFileSync(path.join(dir, 'index.html'), page('', 'for(;;){}'));
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 3000);
+  const from = Date.now();
+  const saw = await lookInBrowsers({ cwd: dir, folder: dir, browsers: here.slice(0, 1), signal: stop.signal });
+  assert.ok(Date.now() - from < 25000);
+  assert.equal(saw.browsers[0].tested, false);
 });
 
 test('the page cannot answer for the engine, and a page that hangs ends', { skip, timeout: 120000 }, async (t) => {
@@ -105,9 +182,10 @@ test('the page cannot answer for the engine, and a page that hangs ends', { skip
   assert.equal(looks[0].steps[0].saw.style.font_size, '16px');
   const dir = temp(t);
   fs.writeFileSync(path.join(dir, 'index.html'), page('', 'for(;;){}'));
-  const saw = await lookInBrowsers({ cwd: dir, folder: dir, browsers: here, limitMs: 12000 });
+  const saw = await lookInBrowsers({ cwd: dir, folder: dir, browsers: here.slice(0, 1), looks: [{ name: 'one', steps: [{ do: 'page' }] }], limitMs: 12000 });
   assert.equal(saw.browsers[0].tested, false);
   assert.match(saw.text, /NOT TESTED/);
+  assert.doesNotMatch(saw.text, /opened, and/);
 });
 
 // ---- The way of the evidence to the reviewer
@@ -134,6 +212,14 @@ test('the reviewer gets what the browsers showed, may ask once for more, and get
   assert.match(fs.readFileSync(path.join(repo, 'docs/hallward/reviews', review), 'utf8'), /Chrome 1, נפתח; Firefox לא נבדק/);
   assert.match(e.runner.calls.find((c) => c.step === 'package-check').brief, /FIRST SEEN/);
   assert.doesNotMatch(e.runner.calls.find((c) => c.step === 'code-review').brief, /FIRST SEEN/);
+});
+
+test('the record says tested only when the first look and the asked one both came to their end', async (t) => {
+  const browsers = { problemWith, lookInBrowsers: async ({ looks }) => ({ browsers: [{ name: 'Chrome', version: '1', tested: !looks, partly: false, why: looks ? 'gone' : null }], text: 'x' }) };
+  const { e, v } = await flow(t, { qa: [() => ({ look: ASKED })] }, browsers);
+  assert.equal(v.state, 'live');
+  const reviews = path.join(e.company.paths(e.id).repo, 'docs/hallward/reviews');
+  assert.match(fs.readFileSync(path.join(reviews, fs.readdirSync(reviews).find((n) => n.endsWith('-qa.md'))), 'utf8'), /Chrome נבדק רק בחלקו/);
 });
 
 test('an act that is not on the list is refused, and the reviewer is told why', async (t) => {

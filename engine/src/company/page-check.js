@@ -2,7 +2,7 @@
 // The product, opened in the browsers of this computer, for the one who checks it (docs/adr/0056).
 //
 //   problemWith(looks) -> null, or what is wrong with them
-//   await lookInBrowsers({ cwd, looks, folder, evidenceFile }) -> { browsers, text }
+//   await lookInBrowsers({ cwd, looks, folder, evidenceFile, signal }) -> { browsers, text }
 //
 // A role never drives the browser. It writes `looks`, which are data with a closed list of acts, and the
 // engine carries them out. No text of a role is ever run as a program, here or in the page.
@@ -12,7 +12,7 @@
 // only from the unit's own folder, and there is no way out to any network, this computer's included.
 //
 // What is told is only what was seen. A browser that is not here, or did not start, is said to be not
-// tested. Nothing here says "passed": that is for the reviewer.
+// tested, and one that stopped on the way is said to be tested only in part. Nothing here says "passed": that is for the reviewer.
 
 const fs = require('node:fs');
 const os = require('node:os');
@@ -62,7 +62,7 @@ function problemWith(looks) {
     if (one.zoom !== undefined && !(typeof one.zoom === 'number' && one.zoom >= 0.5 && one.zoom <= 4)) return '"zoom" is a number from 0.5 to 4';
     if (!Array.isArray(one.steps) || !one.steps.length || one.steps.length > MOST.steps) return `every look has 1 to ${MOST.steps} "steps"`;
     for (const s of one.steps) {
-      if (!isObject(s) || !Object.hasOwn(ACTS, String(s.do))) return `a step is one of: ${Object.keys(ACTS).join(', ')}`;
+      if (!isObject(s) || typeof s.do !== 'string' || !Object.hasOwn(ACTS, s.do)) return `a step is one of: ${Object.keys(ACTS).join(', ')}`;
       const extra = Object.keys(s).find((k) => k !== 'do' && !ACTS[s.do].includes(k));
       if (extra !== undefined) return `the step "${s.do}" has no "${extra.slice(0, 40)}"`;
       if (ACTS[s.do].includes('on') && !(plain(s.on, 200) && s.on.trim())) return `the step "${s.do}" needs "on", a CSS selector`;
@@ -101,7 +101,7 @@ function readPage() {
   const outside = [...document.body.querySelectorAll('*')].filter((e) => { if (!seen(e)) return false; const b = e.getBoundingClientRect(); return b.left < -1 || b.right > root.clientWidth + 1; }).slice(0, 10).map(name);
   const sizes = [...new Set([...document.body.querySelectorAll('*')].filter((e) => seen(e) && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()))).map((e) => getComputedStyle(e).fontSize))].sort((a, b) => parseFloat(a) - parseFloat(b));
   return {
-    title: document.title, lang: root.lang, dir: root.dir, online: navigator.onLine, width: root.clientWidth, content_width: root.scrollWidth, scrolls_sideways: root.scrollWidth > root.clientWidth,
+    title: document.title.slice(0, 200), lang: root.lang.slice(0, 40), dir: root.dir.slice(0, 40), online: navigator.onLine, width: root.clientWidth, content_width: root.scrollWidth, scrolls_sideways: root.scrollWidth > root.clientWidth,
     reaches_outside: outside, text_sizes: sizes, moving_now: document.getAnimations().filter((a) => a.playState === 'running').length, has_focus: name(document.activeElement), controls, text: document.body.innerText.slice(0, 3000),
   };
 }
@@ -144,32 +144,61 @@ function talkTo(child, ended) {
 
 async function oneLook({ talk, root, look, picture }) {
   const seen = { name: look.name, page: look.page ?? 'index.html', scripts: look.scripts === false ? 'off' : 'on', steps: [], requests: [], refused: [], script_errors: [] };
-  const { targetId } = await talk.send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await talk.send('Target.attachToTarget', { targetId, flatten: true });
+  let targetId = null;
+  let sessionId = null;
+  // The page, and every frame of it that the browser keeps in a process of its own.
+  const ours = new Set();
+  const closed = new Set();
   const page = (method, params) => talk.send(method, params, sessionId);
   let frame = null;
-  const allowed = (url) => { try { const file = real(fileURLToPath(url)); return within(root, file) && !path.relative(root, file).split(path.sep).includes('.git'); } catch { return false; } };
-  const short = (url) => { try { const rel = path.relative(root, fileURLToPath(url)); return rel.startsWith('..') || path.isAbsolute(rel) ? 'a file outside the product' : rel.split(path.sep).join('/'); } catch { return String(url).slice(0, 200); } };
+  // The address is judged as words first. Only a place inside the product is ever looked up on the disk: to look up
+  // the name of another computer (file://name/...) would already be to call it.
+  const allowed = (url) => { try { if (new URL(url).host !== '' || !within(root, path.resolve(fileURLToPath(url)))) return false; const file = real(fileURLToPath(url)); return within(root, file) && !path.relative(root, file).split(path.sep).includes('.git'); } catch { return false; } };
+  const short = (url) => { try { if (new URL(url).host !== '' && /^file:/i.test(url)) return 'a file outside the product'; const rel = path.relative(root, fileURLToPath(url)); return rel.startsWith('..') || path.isAbsolute(rel) ? 'a file outside the product' : rel.split(path.sep).join('/'); } catch { return String(url).slice(0, 200); } };
   const quiet = (sent) => { sent.catch(() => {}); };
+  // A frame or a worker with a process of its own waits until its requests go through the same hands.
+  const FETCH = { patterns: [{ urlPattern: '*' }] };
+  const HOLD = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
   const off = talk.on((m) => {
-    // A page that opens another page gets it closed.
-    if (m.method === 'Target.targetCreated' && m.params.targetInfo.openerId === targetId) { quiet(talk.send('Target.closeTarget', { targetId: m.params.targetInfo.targetId })); seen.refused.push('another window'); }
-    if (m.sessionId !== sessionId) return;
+    // The first tab of this look is the engine's own: it is asked for before any page of it is loaded.
+    if (m.method === 'Target.attachedToTarget' && m.sessionId === undefined && sessionId === null && m.params.targetInfo.type === 'page') { sessionId = m.params.sessionId; ours.add(sessionId); return; }
+    if (m.method === 'Target.attachedToTarget' && m.params.targetInfo.targetId !== targetId) {
+      const child = m.params.sessionId;
+      // A window that the page opens is held before it loads anything, told to close, and only then let go, since
+      // the page that opened it waits for it. The other order lets it reach a file of another computer first.
+      if (!ours.has(m.sessionId) || m.params.targetInfo.type === 'page') {
+        const { targetId: other } = m.params.targetInfo;
+        if (!closed.has(other)) { closed.add(other); seen.refused.push('another window'); }
+        quiet(talk.send('Target.closeTarget', { targetId: other }));
+        quiet(talk.send('Runtime.runIfWaitingForDebugger', {}, child));
+        return;
+      }
+      const worker = /worker/.test(m.params.targetInfo.type);
+      ours.add(child);
+      quiet(Promise.all([talk.send('Fetch.enable', FETCH, child).catch((error) => { if (!worker) throw error; }), talk.send('Target.setAutoAttach', HOLD, child).catch((error) => { if (!worker) throw error; })])
+        .then(() => talk.send('Runtime.runIfWaitingForDebugger', {}, child)));
+    }
+    if (m.method === 'Fetch.requestPaused' && !ours.has(m.sessionId)) { quiet(talk.send('Fetch.failRequest', { requestId: m.params.requestId, errorReason: 'BlockedByClient' }, m.sessionId)); return; }
+    if (!ours.has(m.sessionId)) return;
     if (m.method === 'Fetch.requestPaused') {
       const { requestId, request } = m.params;
       const ok = /^file:/i.test(request.url) && allowed(request.url);
       if (seen.requests.length + seen.refused.length < 100) (ok ? seen.requests : seen.refused).push(short(request.url));
-      quiet(page(ok ? 'Fetch.continueRequest' : 'Fetch.failRequest', ok ? { requestId } : { requestId, errorReason: 'BlockedByClient' }));
+      quiet(talk.send(ok ? 'Fetch.continueRequest' : 'Fetch.failRequest', ok ? { requestId } : { requestId, errorReason: 'BlockedByClient' }, m.sessionId));
     }
     if (m.method === 'Page.javascriptDialogOpening') quiet(page('Page.handleJavaScriptDialog', { accept: false }));
     if (m.method === 'Runtime.exceptionThrown' && seen.script_errors.length < 10) seen.script_errors.push(String(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).split('\n')[0].slice(0, 300));
   });
   try {
+    ({ targetId } = await talk.send('Target.createTarget', { url: 'about:blank' }));
+    if (sessionId === null) throw new Error('the browser gave no tab');
     const zoom = look.zoom ?? 1;
     const [width, height] = [look.width ?? 1000, look.height ?? 800];
     await page('Page.enable');
     await page('Runtime.enable');
-    await page('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+    await page('Fetch.enable', FETCH);
+    await page('Target.setAutoAttach', HOLD);
+    await page('Runtime.runIfWaitingForDebugger');
     await page('Network.enable');
     await page('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     // Zoom as a browser does it: fewer and larger points in the same window.
@@ -241,7 +270,7 @@ async function oneLook({ talk, root, look, picture }) {
     }
   } catch (error) { seen.stopped = error.message; } finally {
     off();
-    await Promise.race([talk.send('Target.closeTarget', { targetId }).catch(() => {}), pause(2000)]);
+    if (targetId !== null) await Promise.race([talk.send('Target.closeTarget', { targetId }).catch(() => {}), pause(2000)]);
   }
   return seen;
 }
@@ -257,21 +286,26 @@ function sweep() {
   } catch { /* the next check tries again */ }
 }
 
-async function inOne({ browser, root, looks, folder, limitMs, start }) {
-  const about = { name: browser.name, version: null, tested: false, why: null, looks: [] };
+async function inOne({ browser, root, looks, folder, limitMs, start, signal }) {
+  const about = { name: browser.name, version: null, tested: false, partly: false, why: null, looks: [] };
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), PROFILE));
   let child = null;
   let ended = null;
   let timer = null;
+  let stop = () => {};
   let n = 0;
   try {
     child = start({ browser, profile, avoid: [root] });
     ended = new Promise((resolve) => { child.once('exit', resolve); child.once('error', resolve); });
     const talk = talkTo(child, ended);
     timer = setTimeout(() => talk.end(`the check took longer than ${Math.round(limitMs / 1000)} seconds and was stopped`), limitMs);
+    stop = () => talk.end('the check was stopped');
+    signal?.addEventListener('abort', stop, { once: true });
+    if (signal?.aborted) stop();
     about.version = String((await talk.send('Browser.getVersion')).product).split('/').pop();
     await talk.send('Browser.setDownloadBehavior', { behavior: 'deny' });
-    await talk.send('Target.setDiscoverTargets', { discover: true });
+    // A tab that nobody here asked for stops at its start, before it loads anything.
+    await talk.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
     const picture = (data) => {
       n += 1;
       const file = `${browser.id}-${n}.png`;
@@ -280,13 +314,16 @@ async function inOne({ browser, root, looks, folder, limitMs, start }) {
       return `kept as ${file}`;
     };
     for (const look of looks) about.looks.push(await oneLook({ talk, root, look, picture }));
-    // A browser that opened no page at all was not a test of anything.
-    about.tested = about.looks.some((l) => l.steps.length > 0);
-    if (!about.tested) about.why = about.looks[0]?.stopped ?? 'no page was opened';
+    // Tested means that every look came to its end. Something read before a stop is a test in part.
+    const cut = about.looks.find((l) => l.stopped !== undefined);
+    about.tested = cut === undefined;
+    about.partly = !about.tested && about.looks.some((l) => l.steps.some((s) => s.saw !== undefined));
+    if (cut) about.why = cut.stopped;
     talk.send('Browser.close').catch(() => {});
     await Promise.race([ended, pause(3000)]);
   } catch (error) { about.why = error.message; } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
     // Only the program that was started here is ever stopped.
     if (child && child.exitCode === null && child.signalCode === null) { try { child.kill(); } catch { /* it has ended */ } await Promise.race([ended, pause(5000)]); }
     for (let i = 0; i < 40 && fs.existsSync(profile); i += 1) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch { await pause(250); } }
@@ -297,34 +334,39 @@ async function inOne({ browser, root, looks, folder, limitMs, start }) {
 // What the reviewer reads. A browser that saw the same as one before it says so in a line.
 function inWords(browsers) {
   const lines = ['The engine opened the page by its file address, as a double click does, in a browser without a window and with no network. Nobody pressed a real double click.'];
+  // How each browser fared comes first and whole, so that no long page can push it out.
+  for (const b of browsers) {
+    if (b.tested) lines.push(`${b.name} ${b.version}: opened, and every look came to its end.`);
+    else lines.push(`${b.name}: ${b.partly ? 'TESTED ONLY IN PART. What is not listed below as read was not tested' : 'NOT TESTED'}. ${String(b.why).slice(0, 300)}.`);
+  }
   const known = [];
   for (const b of browsers) {
-    if (!b.tested) { lines.push(`${b.name}: NOT TESTED. ${b.why}.`); continue; }
+    if (!b.tested && !b.partly) continue;
     const saw = JSON.stringify(b.looks.map((l) => ({ ...l, steps: l.steps.map((s) => (s.do === 'picture' ? { do: 'picture' } : s)) })), null, 1);
     const same = known.find((k) => k.saw === saw);
-    lines.push(`${b.name} ${b.version}: opened. ${same ? `Everything read there was the same as in ${same.name}.` : `What was read there:\n${saw}`}`);
+    const most = MOST.text / 2;
+    lines.push(same ? `Everything read in ${b.name} was the same as in ${same.name}.` : `What was read in ${b.name}:\n${saw.length > most ? `${saw.slice(0, most)}\nThe rest was cut: too long.` : saw}`);
     known.push({ name: b.name, saw });
   }
-  const text = lines.join('\n\n');
-  return text.length > MOST.text ? `${text.slice(0, MOST.text)}\nThe rest was cut: too long.` : text;
+  return lines.join('\n\n');
 }
 
-async function lookInBrowsers({ cwd, looks = FIRST, folder, evidenceFile = null, limitMs = LIMIT_MS, browsers = findBrowsers(), start = startBrowser }) {
+async function lookInBrowsers({ cwd, looks = FIRST, folder, evidenceFile = null, limitMs = LIMIT_MS, browsers = findBrowsers(), start = startBrowser, signal = null }) {
   const wrong = problemWith(looks);
   if (wrong) throw new Error(wrong);
   const root = real(cwd);
   sweep();
   const seen = [];
   for (const browser of browsers) {
-    if (browser.file === null || !browser.driven) seen.push({ name: browser.name, version: null, tested: false, why: browser.file === null ? 'It was not found on this computer' : 'It is on this computer, but this version of the engine cannot steer it', looks: [] });
-    else seen.push(await inOne({ browser, root, looks, folder, limitMs, start }));
+    if (browser.file === null || !browser.driven) seen.push({ name: browser.name, version: null, tested: false, partly: false, why: browser.file === null ? 'It was not found on this computer' : 'It is on this computer, but this version of the engine cannot steer it', looks: [] });
+    else seen.push(await inOne({ browser, root, looks, folder, limitMs, start, signal }));
   }
   const text = inWords(seen);
   if (evidenceFile !== null) {
     fs.mkdirSync(path.dirname(evidenceFile), { recursive: true });
     fs.writeFileSync(evidenceFile, `Run by the engine: ${new Date().toISOString()}\n\n${text}\n`);
   }
-  return { browsers: seen.map(({ name, version, tested, why }) => ({ name, version, tested, why })), text };
+  return { browsers: seen.map(({ name, version, tested, partly, why }) => ({ name, version, tested, partly, why })), text };
 }
 
 module.exports = { lookInBrowsers, problemWith, FIRST, EXAMPLE, ACTS, KEYS, MOST };

@@ -109,7 +109,7 @@ function reviewPage(f, action, result) {
     `# ${he ? 'בדיקה' : 'Check'}: ${action.step}`, `${he ? 'תוצאה' : 'Result'}: ${result.passed ? (he ? 'עבר' : 'passed') : (he ? 'לא עבר' : 'did not pass')}`, result.summary ?? '',
     (result.findings ?? []).map((x) => `- ${he ? 'חומרה' : 'severity'} ${x.severity}: ${line(x.text)}${x.where ? ` (${line(x.where)})` : ''}`).join('\n'),
     (result.parts ?? []).map((p) => `- ${he ? 'חלק' : 'part'} ${p.n}: ${p.ok ? (he ? 'כן' : 'yes') : (he ? 'לא' : 'no')}. ${line(p.evidence)}`).join('\n'),
-    result.looked ? `${he ? 'דפדפנים' : 'Browsers'}: ${result.looked.map((b) => `${b.name} ${b.tested ? `${b.version}, ${he ? 'נפתח' : 'opened'}` : (he ? 'לא נבדק' : 'not tested')}`).join('; ')}` : '',
+    result.looked ? `${he ? 'דפדפנים' : 'Browsers'}: ${result.looked.map((b) => `${b.name} ${b.tested ? `${b.version}, ${he ? 'נפתח' : 'opened'}` : b.partly ? (he ? 'נבדק רק בחלקו' : 'tested only in part') : (he ? 'לא נבדק' : 'not tested')}`).join('; ')}` : '',
     result.tests ? `${he ? 'בדיקות אוטומטיות' : 'Automatic tests'}: ${result.tests.passed} ${he ? 'עברו' : 'passed'}, ${result.tests.failed} ${he ? 'נכשלו' : 'failed'}` : '',
   ];
   return rows.filter(Boolean).join('\n\n');

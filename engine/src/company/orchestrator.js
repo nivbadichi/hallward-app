@@ -73,6 +73,11 @@ function putBack(dir, kept) {
 }
 
 const isSite = (project) => ['websites', 'web-apps'].includes(project.playbook);
+// The first look and the asked one, as one word for each browser: tested only when both came to their end.
+const bothLooks = (first, last) => (!first ? last : last.map((b) => {
+  const a = first.find((x) => x.name === b.name) ?? b;
+  return { ...b, version: b.version ?? a.version, tested: a.tested && b.tested, partly: !(a.tested && b.tested) && (a.tested || a.partly || b.tested || b.partly), why: b.why ?? a.why };
+}));
 // Two calls that are one run: what they took is added up, and the later one says the rest.
 const together = (first, last) => {
   const sum = (k) => (Number.isFinite(first.usage?.[k]) || Number.isFinite(last.usage?.[k]) ? (first.usage?.[k] ?? 0) + (last.usage?.[k] ?? 0) : null);
@@ -269,8 +274,8 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     let out;
     const look = async (looks) => {
       try {
-        const saw = await browsers.lookInBrowsers({ cwd: dir, ...(looks ? { looks } : {}), folder: path.join(evidence, `${runId}-pictures${looks ? '-asked' : ''}`), evidenceFile: path.join(evidence, `${runId}-browsers${looks ? '-asked' : ''}.txt`) });
-        work.looked = saw.browsers;
+        const saw = await browsers.lookInBrowsers({ cwd: dir, signal: stopper.signal, ...(looks ? { looks } : {}), folder: path.join(evidence, `${runId}-pictures${looks ? '-asked' : ''}`), evidenceFile: path.join(evidence, `${runId}-browsers${looks ? '-asked' : ''}.txt`) });
+        work.looked = bothLooks(work.looked, saw.browsers);
         return saw.text;
       } catch (error) { return `The page could not be opened in any browser, so nothing was tested there: ${error.message}`; }
     };

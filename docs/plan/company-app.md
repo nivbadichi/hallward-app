@@ -140,9 +140,9 @@ intake and qualification (AM; G0 recorded by the engine) -> bundled questions to
 
 ## 13. Status (2026-12-28)
 
-A second project with real Claude, a tip calculator, went from the opening to the building of its first unit, and went on after its window ended and after a deliberate stop in the middle of a run. The reviewer then refused the unit three times, since two of its criteria speak of a running page and the engine had only the output of Node's tests to show. The engine now opens the page in a browser for the reviewer (ADR-0056). With that, Chrome and Edge passed and one refusal is left, a fair one: the requirements name Firefox, which was not on that computer. No product of a real project has been finished yet.
+Projects with real Claude reach the building of their units, and go on after the window ends or the engine is stopped. The reviewer of a page now sees it in a browser (ADR-0056). No product of a real project has been finished yet.
 
-Left: that project to its end; an independent review of `page-check.js`; Firefox, which the engine cannot steer; a real installer.
+Left: a real project to its end; Firefox, which the engine cannot steer; a real installer.
 
 ### 2026-12-27, 13:50
 
