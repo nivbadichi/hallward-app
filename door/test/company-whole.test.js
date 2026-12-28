@@ -28,7 +28,7 @@ test('a project goes from the opening form to an opened result through the door 
   const runner = standInRunRole({});
   const opened = await openDoor({
     company: { base, townsDir: path.join(base, '..', 'towns'), claude: 'nobody', plan: true }, token, ownerKey: { n, e }, port: 0,
-    makeCompany: (given) => openCompanyDoor({ ...given, seams: { runRole: runner.runRole, git: standInGit(), tests: standInTests() } }),
+    makeCompany: (given) => openCompanyDoor({ ...given, seams: { runRole: runner.runRole, git: standInGit(), tests: standInTests(), browsers: null } }),
   });
   assert.equal(opened.ok, true, JSON.stringify(opened.refused));
   const { door } = opened;

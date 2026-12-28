@@ -4,6 +4,12 @@ What changed in HallWard, newest first. Versions are listed once a release is ma
 
 ## Unreleased
 
+### Added: the reviewer sees the page in a browser
+
+- Before a page is judged, the engine opens it by its file address in the Chrome and Edge of the computer, with no window and no network,
+  and hands the reviewer what was read. The reviewer may ask once for more, from a closed list of acts. A browser that is missing is
+  written as not tested ([ADR-0056](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md)).
+
 ### Changed: the documents speak of the company
 
 - The README, PRODUCT.md, DESIGN.md, both quick starts, the tour and the door's guide now describe the company app

@@ -273,7 +273,17 @@ function readAnswer(step, answer) {
   }
 }
 
+// A reviewer of a page may first ask the engine to look at it in a browser (page-check.js). Returns what it
+// asked for, or null when the answer is not such a question. Whether the looks are sound is asked there.
+function looksAsked(answer) {
+  const block = lastBlock(answer);
+  if (block === null) return null;
+  let value;
+  try { value = JSON.parse(block); } catch { return null; }
+  return isObject(value) && value.look !== undefined && value.passed === undefined ? value.look : null;
+}
+
 const exampleOf = (step) => shapeOf(step).example;
 const isReview = (step) => shapeOf(step) === review || stepOf(step).id === 'package-check';
 
-module.exports = { readAnswer, exampleOf, isReview, safePath, words, LIMITS };
+module.exports = { readAnswer, looksAsked, exampleOf, isReview, safePath, words, LIMITS };

@@ -45,7 +45,8 @@ function openCompanyDoor({ base, townsDir = null, claude = 'claude', say = () =>
   const readUsage = seams.readUsage || runRole.readUsage || (async () => null);
   const orchestrator = createOrchestrator({
     company, roles, processes, runRole, readUsage,
-    git: seams.git || require('./project-git'), tests: seams.tests || require('./project-tests'), web: seams.web || require('./web-read'), now, say,
+    git: seams.git || require('./project-git'), tests: seams.tests || require('./project-tests'), web: seams.web || require('./web-read'),
+    browsers: seams.browsers !== undefined ? seams.browsers : require('./page-check'), now, say,
   });
   // Without git nothing can be built, and that is said before a project starts and not in the middle of one.
   if (!seams.git) {

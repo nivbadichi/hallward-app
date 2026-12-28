@@ -1,5 +1,6 @@
 'use strict';
-// The one file of the company that starts programs (docs/adr/0053): git, and Node's own test runner.
+// The one file of the company that starts programs (docs/adr/0053): git, Node's own test runner, and a
+// browser of this computer for page-check.js (docs/adr/0056).
 // Claude is started by ../body-claude.js and by nothing here.
 //
 //   await runProgram({ kind: 'git' | 'node-test', args, cwd, limitMs, maxBytes, avoid })
@@ -139,4 +140,36 @@ function runProgram({ kind, args, cwd, limitMs = 60000, maxBytes = 4 * 1024 * 10
   });
 }
 
-module.exports = { runProgram, findProgram };
+// ---- A browser, for page-check.js alone
+// The browsers a page is tried in, where Windows keeps them. `driven` says whether the engine can steer it.
+const BROWSERS = [
+  { id: 'chrome', name: 'Chrome', driven: true, at: ['Google', 'Chrome', 'Application', 'chrome.exe'] },
+  { id: 'edge', name: 'Edge', driven: true, at: ['Microsoft', 'Edge', 'Application', 'msedge.exe'] },
+  { id: 'firefox', name: 'Firefox', driven: false, at: ['Mozilla Firefox', 'firefox.exe'] },
+];
+function findBrowsers() {
+  const tops = windows ? ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].map((n) => process.env[n]).filter((p) => p && path.isAbsolute(p)) : [];
+  return BROWSERS.map(({ id, name, driven, at }) => ({ id, name, driven, file: tops.map((top) => path.join(top, ...at)).find((file) => { try { return fs.statSync(file).isFile(); } catch { return false; } }) ?? null }));
+}
+// Every flag is written here and none comes from a caller. No flag may ever weaken the browser's own sandbox.
+// No name can be looked up and the only way out is a proxy that cannot be found, so nothing is reached.
+const browserFlags = (profile) => [
+  '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${profile}`,
+  '--proxy-server=http://nowhere.invalid:9', '--proxy-bypass-list=<-loopback>', '--host-resolver-rules=MAP * ~NOTFOUND',
+  '--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--webrtc-ip-handling-policy=disable_non_proxied_udp', '--dns-prefetch-disable',
+  '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-default-apps', '--disable-sync',
+  '--disable-background-networking', '--disable-component-update', '--disable-domain-reliability', '--disable-breakpad', '--metrics-recording-only', '--no-pings',
+  '--deny-permission-prompts', '--disable-notifications', '--mute-audio', '--no-service-autorun', '--password-store=basic', 'about:blank',
+];
+// Returns the child, with the pipe of the browser at stdio 3 and 4. Whoever asked for it stops it.
+function startBrowser({ browser, profile, avoid = [] }) {
+  const known = findBrowsers().find((b) => b.id === browser?.id && b.driven && b.file !== null);
+  if (!known || avoid.some((folder) => within(folder, known.file))) throw new Error('a browser the engine does not start');
+  const keep = ['SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'LOCALAPPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMDATA'];
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => keep.includes(name.toUpperCase())));
+  const child = spawn(known.file, browserFlags(profile), { cwd: profile, env, shell: false, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  child.on('error', () => {});
+  return child;
+}
+
+module.exports = { runProgram, findProgram, findBrowsers, startBrowser, browserFlags };

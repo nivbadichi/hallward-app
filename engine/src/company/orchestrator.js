@@ -5,16 +5,17 @@
 // the same result. So the program may be killed at any moment; the next start reads the records and
 // goes on, and what is lost is at most the one run that was at work.
 //
-//   createOrchestrator({ company, roles, processes, runRole, git, tests, web, readUsage, now, say, parallel })
+//   createOrchestrator({ company, roles, processes, runRole, git, tests, web, browsers, readUsage, now, say, parallel })
 //     -> { wake(), stop(), settled() }
 //
 // `web` ({ readSite }, web-read.js) reads the sites a client points at; without it none is read.
+// `browsers` ({ lookInBrowsers, problemWith }, page-check.js) opens the product for its reviewer; without it no page is opened.
 
 const fs = require('node:fs');
 const path = require('node:path');
 const machine = require('./machine');
 const { briefFor } = require('./briefs');
-const { readAnswer, words } = require('./shapes');
+const { readAnswer, looksAsked, words } = require('./shapes');
 const { quoteForResearch, cleanRecord, searchTermsAllowed, copiedFrom } = require('./references');
 const { readDesign } = require('./design-read');
 const { skillsFor } = require('./roles');
@@ -28,6 +29,8 @@ const MOST_OUTPUT = 20000;
 const HALL = ['docs', 'hallward'];
 const NOT_PRODUCT = new Set(['.git', '.gitattributes', '.gitignore', 'docs', 'test']);
 const MOST_FOUND = 3;
+// The steps that judge a page as a user meets it.
+const LOOKING = new Set(['qa', 'package-check']);
 const DOC_OF = { prd: 'prd.md', closing: 'closure-report.md' };
 
 class Refused extends Error {}
@@ -70,10 +73,16 @@ function putBack(dir, kept) {
 }
 
 const isSite = (project) => ['websites', 'web-apps'].includes(project.playbook);
+// Two calls that are one run: what they took is added up, and the later one says the rest.
+const together = (first, last) => {
+  const sum = (k) => (Number.isFinite(first.usage?.[k]) || Number.isFinite(last.usage?.[k]) ? (first.usage?.[k] ?? 0) + (last.usage?.[k] ?? 0) : null);
+  const kinds = ['input', 'output', 'cacheRead', 'cacheWrite', 'turns', 'costEstimateUsd'].filter((k) => first.usage?.[k] !== undefined || last.usage?.[k] !== undefined);
+  return { ...last, usage: { ...(last.usage ?? {}), reading: last.usage?.reading ?? first.usage?.reading ?? null, ...Object.fromEntries(kinds.map((k) => [k, sum(k)])) } };
+};
 const plainAssumption = ({ id, text, scope_changing: scope }) => ({ id, text, scope_changing: scope });
 const testWord = (ran) => ({ ok: ran.ok === true && ran.passed > 0, passed: ran.passed, failed: ran.failed, output: String(ran.output ?? '').slice(-MOST_OUTPUT) });
 
-function createOrchestrator({ company: c, roles, processes, runRole, git, tests, web = null, readUsage = runRole.readUsage ?? (async () => null), now = Date.now, say = () => {}, parallel = 1 }) {
+function createOrchestrator({ company: c, roles, processes, runRole, git, tests, web = null, browsers = null, readUsage = runRole.readUsage ?? (async () => null), now = Date.now, say = () => {}, parallel = 1 }) {
   let stopped = false;
   let loop = null;
   let again = false;
@@ -258,13 +267,33 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     const stopper = new AbortController();
     atWork.set(id, stopper);
     let out;
-    try {
-      out = await runRole({
+    const look = async (looks) => {
+      try {
+        const saw = await browsers.lookInBrowsers({ cwd: dir, ...(looks ? { looks } : {}), folder: path.join(evidence, `${runId}-pictures${looks ? '-asked' : ''}`), evidenceFile: path.join(evidence, `${runId}-browsers${looks ? '-asked' : ''}.txt`) });
+        work.looked = saw.browsers;
+        return saw.text;
+      } catch (error) { return `The page could not be opened in any browser, so nothing was tested there: ${error.message}`; }
+    };
+    const askRole = (more) => runRole({
         role: a.role, mode: a.step === 'tests' ? 'tests' : a.mode, cwd: dir, readable: unit ? [repo] : [], model: how.model, maxTurns: how.maxTurns, maxMinutes: how.maxMinutes,
         signal: stopper.signal, runDir: c.runDir(runId), ...(person ? { person } : {}),
-        brief: briefFor({ facts: f, step, lock: f.lock, role, skills: skillsFor(roles, a.role), docs: f.docs, unit, feedback: a.feedback, ...work }),
+        brief: briefFor({ facts: f, step, lock: f.lock, role, skills: skillsFor(roles, a.role), docs: f.docs, unit, feedback: a.feedback, ...work, ...more }),
         definition: { description: `${role.title_en} of the company`, prompt: 'You carry out one task of one project. Your role, the task, the material and the shape of the answer are in the message you get. Follow that message only.' },
       });
+    let wrongLooks = null;
+    try {
+      const looking = browsers !== null && LOOKING.has(a.step) && isSite(f.project) && fs.existsSync(path.join(dir, 'index.html'));
+      const seen = looking ? await look(null) : null;
+      out = await askRole({ seen, mayLook: looking });
+      const asked = looking && out.ok && !stopper.signal.aborted ? looksAsked(out.text) : null;
+      if (asked !== null) {
+        wrongLooks = browsers.problemWith(asked);
+        if (wrongLooks === null) {
+          const more = await look(asked);
+          // Once more with what was read, and never a third time.
+          if (!stopper.signal.aborted) out = together(out, await askRole({ seen: `${seen}\n\nWhat you asked to see:\n\n${more}` }));
+        }
+      }
     } finally { atWork.delete(id); }
 
     const reading = out.usage?.reading;
@@ -284,6 +313,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     }
     if (stopper.signal.aborted) return end({ status: 'interrupted', error: 'stopped' });
     if (!out.ok) return end({ status: 'failed', error: out.why ?? 'the run ended without an answer' });
+    if (wrongLooks !== null) return end({ status: 'failed', error: `The answer could not be used: ${wrongLooks}` });
     const answer = readAnswer(step, out.text);
     if (!answer.ok) return end({ status: 'failed', error: `The answer could not be used: ${answer.why}` });
 
@@ -387,7 +417,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       default:
     }
     if (typeof value.passed === 'boolean') {
-      const result = { ...value };
+      const result = { ...value, ...(work.looked ? { looked: work.looked } : {}) };
       if (a.step === 'package-check') Object.assign(result, { tests: work.tests, passed: value.passed && work.tests.ok });
       put(`reviews/${unit ? `${unit.id}-` : ''}${a.step}.md`, reviewPage(f, a, result));
       if (unit) {
