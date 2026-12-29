@@ -4,6 +4,9 @@
 !door/
 !app/design/arena.src.html
 !scripts/check-company.mjs
+!scripts/build-company.mjs
+!docs/handbook/
+!skills/
 engine/node_modules/
 **/.env
 **/token.txt

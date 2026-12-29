@@ -16,7 +16,7 @@ What changed in HallWard, newest first. What each version up to 0.3.1 held is on
 
 ### Fixed: the tests in the container run again
 
-- The image was missing a script that the engine's check calls, so nothing was tested there. CI now runs the container too.
+- The image was missing Git and files that the company's tests read, so nothing was tested there. CI now runs the container too.
 
 ### Fixed: a page check left empty tiles in Alt+Tab
 
