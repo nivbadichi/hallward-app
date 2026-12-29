@@ -67,7 +67,9 @@ function check(job, { src = GUARDED, withinMs = 400000, temp = null, onStart = n
       clearTimeout(late);
       let res = null;
       try { res = JSON.parse(fs.readFileSync(given.out, 'utf8')); } catch { /* told by the caller */ }
-      done({ code, signal, res, said: clean(said), ms: Date.now() - from, temp: tempDir, place, given });
+      let beat = '';
+      try { beat = fs.readFileSync(`${given.out}.beat`, 'utf8'); } catch { /* none */ }
+      done({ code, signal, beat, cut: child.killed, res, said: clean(said), ms: Date.now() - from, temp: tempDir, place, given });
     });
   });
 }

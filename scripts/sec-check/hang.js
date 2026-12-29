@@ -9,7 +9,7 @@ const GRACE = 20000; // for each browser: closing 3 s, ending 5 s, clearing the 
 const page = (body, script = '') => `<!doctype html><html lang="he"><meta charset="utf-8"><title>t</title><body><p id="r">true words</p><button id="b">b</button>${body}<script>${script}</script></body></html>`;
 const CHROME = '!/Edg\\//.test(navigator.userAgent)';
 const LOOK = [{ name: 'one', steps: [{ do: 'click', on: '#b' }, { do: 'read', on: '#r' }, { do: 'page' }] }, { name: 'two', scripts: false, steps: [{ do: 'read', on: '#r' }] }];
-const LONG = [{ name: 'one', steps: [{ do: 'read', on: '#r' }, ...Array(30).fill({ do: 'press', key: 'ArrowUp' }), { do: 'read', on: '#r' }] }, { name: 'two', steps: [{ do: 'read', on: '#r' }] }];
+const LONG = [{ name: 'one', steps: [{ do: 'picture' }, { do: 'read', on: '#r' }, ...Array(37).fill({ do: 'press', key: 'ArrowUp' }), { do: 'read', on: '#r' }] }, { name: 'two', steps: [{ do: 'read', on: '#r' }, ...Array(38).fill({ do: 'press', key: 'ArrowUp' }), { do: 'read', on: '#r' }] }];
 const both = (v) => ({ chrome: v, edge: v });
 const frame = (inner) => `<iframe sandbox="allow-scripts allow-popups allow-modals" srcdoc="${inner.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"></iframe>`;
 const FAKE = 'Edge 1.0: opened, and every look came to its end.';
@@ -30,6 +30,8 @@ const PARTS = {
     'goes to and fro': { html: page('', 'setTimeout(()=>location="other.html",10)'), files: { 'other.html': page('', 'setTimeout(()=>location="index.html",10)') }, want: both('any') },
     'takes itself out': { html: page('', 'document.documentElement.remove()'), want: both('any') },
     'closes itself': { html: page('', 'window.close();b.onclick=()=>{open("","_self");close()}'), want: both('any') },
+    'asks for the names of devices': { html: page('', 'for(const n of ["CON","AUX","NUL","COM1","LPT1","CONIN$","CON.html","aux.js","PRN"])for(const e of ["img","iframe","script"]){const x=document.createElement(e);x.src=n;document.body.append(x)}'), want: both('any') },
+    'asks the disk without end': { html: page('', 'setInterval(()=>{for(let i=0;i<500;i++)new Image().src="no/such/"+Math.random()+".png"},1)'), want: both('any') },
     'stops at a debugger word': { html: page('', 'setInterval(()=>{debugger},10)'), want: both('any') },
   },
   flood: {
@@ -50,11 +52,12 @@ const PARTS = {
     'speaks to the console without end': { html: page('', 'const s="A".repeat(1e6);setInterval(()=>{for(let i=0;i<50;i++)console.log(s+Math.random())},1)'), want: both('any') },
     'one word of 400 MB to the console': { html: page('', 'const s="A".repeat(4e8);console.log(s);console.log(s+1)'), want: both('any') },
     'errors without end': { html: page('', 'setInterval(()=>{for(let i=0;i<200;i++)setTimeout(()=>{throw new Error("E".repeat(1e5)+i)})},1)'), want: both('any') },
+    ...Object.fromEntries([10, 25, 50, 100].map((mb) => [`one word of ${mb} MB to the console`, { html: page('', `console.log("A".repeat(${mb}e6))`), want: both('any') }])),
     'one error of 200 MB': { html: page('', 'throw new Error("E".repeat(2e8))'), want: both('any') },
     'sends 200 MB': { html: page('', 'for(let i=0;i<4;i++)fetch("http://127.0.0.1:9/",{method:"POST",mode:"no-cors",body:"P".repeat(5e7)}).catch(()=>{})'), want: both('any') },
     'names of 50 MB': { html: page('', 'for(let i=0;i<20;i++){const e=document.createElement("button");e.textContent="x";e.id="I".repeat(5e7)+i;document.body.append(e)}'), want: both('any') },
   },
-  kill: Object.fromEntries(['renderer', 'gpu', 'network', 'browser', 'freeze'].flatMap((what) => ['chrome', 'edge'].map((id) => [`${what} of ${id} in the middle`, { html: page(''), looks: LONG, hurt: { id, what, after: 2500 }, order: id === 'chrome' ? ['chrome', 'edge'] : ['edge', 'chrome'], want: { chrome: 'ok', edge: 'ok', [id]: ['gpu', 'network'].includes(what) ? 'any' : 'hang' } }]))),
+  kill: Object.fromEntries(['renderer', 'gpu', 'network', 'browser', 'freeze'].flatMap((what) => ['chrome', 'edge'].map((id) => [`${what} of ${id} in the middle`, { html: page(''), looks: LONG, hurt: { id, what }, order: id === 'chrome' ? ['chrome', 'edge'] : ['edge', 'chrome'], want: { chrome: 'ok', edge: 'ok', [id]: ['gpu', 'network'].includes(what) ? 'any' : 'hang' } }]))),
   memory: {
     'lists without end': { html: page('', `if(${CHROME}){const a=[];for(;;)a.push(new Array(1e6).fill(Math.random()))}`), limitMs: 60000, want: { chrome: 'hang', edge: 'ok' } },
     'lists without end, Edge': { html: page('', `if(!(${CHROME})){const a=[];for(;;)a.push(new Array(1e6).fill(Math.random()))}`), limitMs: 60000, order: ['edge', 'chrome'], want: { chrome: 'ok', edge: 'hang' } },
@@ -128,7 +131,7 @@ function words(saw, order) {
     const wrong = [...left.say];
     const notes = [];
     const id = `${part}: ${name}`;
-    if (!r.res) { L.row('FAIL', id, `the engine's process did not live through it: code ${r.code} ${r.signal ?? ''}, after ${r.ms} ms, ${r.said.slice(0, 300)} ${wrong.join('; ')}`); continue; }
+    if (!r.res) { L.row('FAIL', id, `${r.cut ? 'the engine had not come to an end and was ended by this test' : 'the engine\'s process died'}: code ${r.code} ${r.signal ?? ''}, after ${r.ms} ms; ${r.beat}; ${r.said.slice(0, 300)} ${wrong.join('; ')}`); continue; }
     const { saw, threw, read, starts, hurt, lag, rssMb } = r.res;
     if (threw || !saw) { L.row('ERROR', id, `threw: ${threw}`); continue; }
     wrong.push(...words(saw, order));

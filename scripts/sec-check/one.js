@@ -13,6 +13,9 @@ let lag = 0;
 let rss = 0;
 let last = Date.now();
 setInterval(() => { const now = Date.now(); lag = Math.max(lag, now - last - 50); last = now; rss = Math.max(rss, process.memoryUsage().rss); }, 50).unref();
+// Signs of life, for the case that this process never comes to its end.
+let beat = 0;
+setInterval(() => { beat = Date.now() - from; try { fs.writeFileSync(`${job.out}.beat`, `last sign of life at ${beat} ms, memory ${Math.round(rss / 1048576)} MB, longest silence ${lag} ms, browsers started ${plain(starts.map((s) => [s.id, s.at, s.ended?.at ?? 'runs']))}`); } catch { /* the next one */ } }, 500).unref();
 // What was read, whole, before it is cut for the reader.
 const raws = [];
 const plain = JSON.stringify;
@@ -29,7 +32,7 @@ const start = (given) => {
   starts.push({ id: given.browser.id, at: Date.now() - from, pid: child.pid });
   child.once('exit', (code, signal) => { starts.find((s) => s.pid === child.pid).ended = { at: Date.now() - from, code, signal }; });
   if (job.told) fs.writeFileSync(job.told, plain(starts));
-  if (job.hurt && job.hurt.id === given.browser.id) setTimeout(() => act(job.hurt.what, child.pid), job.hurt.after);
+  if (job.hurt && job.hurt.id === given.browser.id) { const open = setInterval(() => { if (!fs.existsSync(path.join(job.folder, `${given.browser.id}-1.png`))) return; clearInterval(open); act(job.hurt.what, child.pid); }, 50); }
   return child;
 };
 let aborted = job.abortAfter < 0 ? -1 : null;
