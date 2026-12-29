@@ -6,6 +6,8 @@
 !scripts/check-company.mjs
 !scripts/build-company.mjs
 !docs/handbook/
+!docs/quick-start.md
+!docs/quick-start.he.md
 !skills/
 !agents/
 engine/node_modules/

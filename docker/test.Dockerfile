@@ -22,6 +22,7 @@ COPY --chown=node:node app/design/arena.src.html /work/app/design/arena.src.html
 
 # What the company's tests compare it with: the handbook it is made from, the agents, the skills, and the scripts that make and read it.
 COPY --chown=node:node docs/handbook/ /work/docs/handbook/
+COPY --chown=node:node docs/quick-start.md docs/quick-start.he.md /work/docs/
 COPY --chown=node:node skills/ /work/skills/
 COPY --chown=node:node agents/ /work/agents/
 COPY --chown=node:node scripts/check-company.mjs scripts/build-company.mjs /work/scripts/
