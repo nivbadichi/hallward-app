@@ -226,7 +226,14 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
     if (wrong.length) throw new Refused(`these are not points of an example that was read: ${wrong.map((r) => String(r).slice(0, 40)).join(', ')}`);
   }
 
+  // A run can be stopped from its first moment, also while the engine still prepares it.
   async function run(f, a, before) {
+    const { id } = f.project;
+    const stopper = new AbortController();
+    atWork.set(id, stopper);
+    try { return await runWith(f, a, before, stopper); } finally { atWork.delete(id); }
+  }
+  async function runWith(f, a, before, stopper) {
     const { id } = f.project;
     const { repo, evidence } = c.paths(id);
     const step = f.lock?.stages.flatMap((s) => s.steps).find((s) => s.id === a.step) ?? { id: a.step, role: a.role, mode: a.mode };
@@ -264,13 +271,14 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         work.diff = await git.diffOf({ dir });
         work.tests = machine.lastDone(machine.normal(f), 'build', unit.id)?.result.tests ?? null;
       }
+      if (stopper.signal.aborted) return undefined;
       write(() => c.setUnit(unit.id, { status: a.mode === 'review' ? 'review' : 'building', rounds: Math.max(unit.rounds, a.rounds ?? 0) }));
     }
     if (a.step === 'package-check') work.tests = testWord(await tests.runTests({ cwd: repo, evidenceFile: path.join(evidence, 'main.txt') }));
+    // Nothing was asked of a role yet, so nothing is written: the step is made anew when the work goes on.
+    if (stopper.signal.aborted) return undefined;
 
     const runId = write(() => c.startRun({ project: id, unit: a.unit, stage: a.stage, step: a.step, role: a.role, mode: a.mode }));
-    const stopper = new AbortController();
-    atWork.set(id, stopper);
     let out;
     const look = async (looks) => {
       try {
@@ -286,10 +294,11 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
         definition: { description: `${role.title_en} of the company`, prompt: 'You carry out one task of one project. Your role, the task, the material and the shape of the answer are in the message you get. Follow that message only.' },
       });
     let wrongLooks = null;
-    try {
+    const cutOff = { ok: false, text: '', why: 'stopped' };
+    {
       const looking = browsers !== null && LOOKING.has(a.step) && isSite(f.project) && fs.existsSync(path.join(dir, 'index.html'));
       const seen = looking ? await look(null) : null;
-      out = await askRole({ seen, mayLook: looking });
+      out = stopper.signal.aborted ? cutOff : await askRole({ seen, mayLook: looking });
       const asked = looking && out.ok && !stopper.signal.aborted ? looksAsked(out.text) : null;
       if (asked !== null) {
         wrongLooks = browsers.problemWith(asked);
@@ -299,7 +308,7 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
           if (!stopper.signal.aborted) out = together(out, await askRole({ seen: `${seen}\n\nWhat you asked to see:\n\n${more}` }));
         }
       }
-    } finally { atWork.delete(id); }
+    }
 
     const reading = out.usage?.reading;
     const base = { session: out.session ?? null, model: how.model, usage: { ...(out.usage ?? {}), session_share_pct: shareOf(before.session, reading?.session) } };
@@ -585,7 +594,8 @@ function createOrchestrator({ company: c, roles, processes, runRole, git, tests,
       try {
         // Usage is asked only before a run is about to start.
         if (action.do === 'run') { use = await usage(id); action = machine.next(f, { usage: use }); }
-        if (stopped) return null;
+        // Held or closed while the usage was read.
+        if (stopped || !['active', 'waiting'].includes(c.facts(id).project.state)) return null;
         record(f, action);
         if (action.do === 'done') return null;
         if (action.do === 'wait') {

@@ -24,6 +24,10 @@ const { safePath } = require('./shapes');
 const LIMIT_MS = 120000;
 const LOAD_MS = 8000;
 const MOST = Object.freeze({ looks: 12, steps: 40, text: 60000 });
+// What the engine takes from a page: one message (a picture of the largest size fits in it), and requests in one look.
+const MOST_MESSAGE = 64 * 1024 * 1024;
+const MOST_REQUESTS = 2000;
+const STOPPED = 'the check was stopped';
 const PROFILE = 'hw-check-';
 const KEYS = {
   Tab: [9, 'Tab'], 'Shift+Tab': [9, 'Tab', 8], Enter: [13, 'Enter', 0, '\r'], Space: [32, ' ', 0, ' '], Backspace: [8, 'Backspace'], Delete: [46, 'Delete'], Escape: [27, 'Escape'],
@@ -112,27 +116,45 @@ function talkTo(child, ended) {
   const waiting = new Map();
   const listeners = [];
   let next = 0;
-  let rest = Buffer.alloc(0);
+  let parts = [];
+  let size = 0;
   let over = null;
-  const end = (why) => { over ??= new Error(why); for (const { reject } of waiting.values()) reject(over); waiting.clear(); };
+  let isOver;
+  const gone = new Promise((resolve) => { isOver = resolve; });
+  const end = (why) => { over ??= new Error(why); isOver(); for (const { reject } of waiting.values()) reject(over); waiting.clear(); };
   toBrowser.on('error', () => end('the browser ended'));
   fromBrowser.on('error', () => end('the browser ended'));
   ended.then(() => end('the browser ended'));
+  const hear = (whole) => {
+    let m = null;
+    try { m = JSON.parse(whole.toString('utf8')); } catch { /* not a message */ }
+    if (m?.id && waiting.has(m.id)) {
+      const { resolve, reject } = waiting.get(m.id);
+      waiting.delete(m.id);
+      if (m.error) reject(new Error(m.error.message)); else resolve(m.result);
+    } else if (m?.method) for (const listener of [...listeners]) listener(m);
+  };
+  // The page decides how much comes here. Each piece is searched once, a message has a largest size, and between two
+  // pieces the engine does its other work: otherwise a page could keep the limit of time and a stop from being heard.
   fromBrowser.on('data', (chunk) => {
-    rest = Buffer.concat([rest, chunk]);
-    for (let at = rest.indexOf(0); at >= 0; at = rest.indexOf(0)) {
-      let m = null;
-      try { m = JSON.parse(rest.subarray(0, at).toString('utf8')); } catch { /* not a message */ }
-      rest = rest.subarray(at + 1);
-      if (m?.id && waiting.has(m.id)) {
-        const { resolve, reject } = waiting.get(m.id);
-        waiting.delete(m.id);
-        if (m.error) reject(new Error(m.error.message)); else resolve(m.result);
-      } else if (m?.method) for (const listener of [...listeners]) listener(m);
+    fromBrowser.pause();
+    let from = 0;
+    for (let at = chunk.indexOf(0); at >= 0 && !over; at = chunk.indexOf(0, from)) {
+      parts.push(chunk.subarray(from, at));
+      from = at + 1;
+      const whole = parts.length === 1 ? parts[0] : Buffer.concat(parts);
+      parts = [];
+      size = 0;
+      hear(whole);
     }
+    parts.push(chunk.subarray(from));
+    size += chunk.length - from;
+    if (size > MOST_MESSAGE) end('the page sent more at once than the engine takes');
+    // Once it is over nothing more is read, and the browser waits until it is ended.
+    if (over) parts = []; else setImmediate(() => fromBrowser.resume());
   });
   return {
-    end, on: (listener) => { listeners.push(listener); return () => listeners.splice(listeners.indexOf(listener), 1); },
+    end, gone, on: (listener) => { listeners.push(listener); return () => listeners.splice(listeners.indexOf(listener), 1); },
     send: (method, params = {}, sessionId = undefined) => new Promise((resolve, reject) => {
       if (over) { reject(over); return; }
       next += 1;
@@ -151,6 +173,7 @@ async function oneLook({ talk, root, look, picture }) {
   const closed = new Set();
   const page = (method, params) => talk.send(method, params, sessionId);
   let frame = null;
+  let asked = 0;
   // The address is judged as words first. Only a place inside the product is ever looked up on the disk: to look up
   // the name of another computer (file://name/...) would already be to call it.
   const allowed = (url) => { try { if (new URL(url).host !== '' || !within(root, path.resolve(fileURLToPath(url)))) return false; const file = real(fileURLToPath(url)); return within(root, file) && !path.relative(root, file).split(path.sep).includes('.git'); } catch { return false; } };
@@ -159,7 +182,8 @@ async function oneLook({ talk, root, look, picture }) {
   // A frame or a worker with a process of its own waits until its requests go through the same hands.
   const FETCH = { patterns: [{ urlPattern: '*' }] };
   const HOLD = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
-  const off = talk.on((m) => {
+  // This goes on until the browser has ended: a page may still ask for something while it is being left.
+  talk.on((m) => {
     // The first tab of this look is the engine's own: it is asked for before any page of it is loaded.
     if (m.method === 'Target.attachedToTarget' && m.sessionId === undefined && sessionId === null && m.params.targetInfo.type === 'page') { sessionId = m.params.sessionId; ours.add(sessionId); return; }
     if (m.method === 'Target.attachedToTarget' && m.params.targetInfo.targetId !== targetId) {
@@ -182,6 +206,8 @@ async function oneLook({ talk, root, look, picture }) {
     if (!ours.has(m.sessionId)) return;
     if (m.method === 'Fetch.requestPaused') {
       const { requestId, request } = m.params;
+      asked += 1;
+      if (asked > MOST_REQUESTS) { talk.end(`the page asked for more than ${MOST_REQUESTS} files`); return; }
       const ok = /^file:/i.test(request.url) && allowed(request.url);
       if (seen.requests.length + seen.refused.length < 100) (ok ? seen.requests : seen.refused).push(short(request.url));
       quiet(talk.send(ok ? 'Fetch.continueRequest' : 'Fetch.failRequest', ok ? { requestId } : { requestId, errorReason: 'BlockedByClient' }, m.sessionId));
@@ -212,7 +238,7 @@ async function oneLook({ talk, root, look, picture }) {
       const loaded = new Promise((resolve) => { undo = talk.on((m) => { if (m.sessionId === sessionId && m.method === 'Page.loadEventFired') resolve(true); }); });
       const went = await start();
       if (went?.errorText) throw new Error(`the page did not open: ${went.errorText}`);
-      if (!await Promise.race([loaded, pause(LOAD_MS)])) seen.steps.push({ note: `the page had not finished loading after ${LOAD_MS / 1000} seconds` });
+      if (!await Promise.race([loaded, pause(LOAD_MS), talk.gone.then(() => true)])) seen.steps.push({ note: `the page had not finished loading after ${LOAD_MS / 1000} seconds` });
       undo();
       await pause(300);
       frame = (await page('Page.getFrameTree')).frameTree.frame.id;
@@ -268,10 +294,7 @@ async function oneLook({ talk, root, look, picture }) {
       if (!['page', 'read', 'picture'].includes(step.do)) await pause(120);
       seen.steps.push({ ...step, saw });
     }
-  } catch (error) { seen.stopped = error.message; } finally {
-    off();
-    if (targetId !== null) await Promise.race([talk.send('Target.closeTarget', { targetId }).catch(() => {}), pause(2000)]);
-  }
+  } catch (error) { seen.stopped = error.message; }
   return seen;
 }
 
@@ -286,48 +309,60 @@ function sweep() {
   } catch { /* the next check tries again */ }
 }
 
-async function inOne({ browser, root, looks, folder, limitMs, start, signal }) {
-  const about = { name: browser.name, version: null, tested: false, partly: false, why: null, looks: [] };
+// One look, in a browser started for it alone. The page is never closed politely: a page that is told to go gets a last
+// word, and closing its tab takes away the hands that hold its requests. So the browser is ended by force.
+async function inBrowser({ browser, root, look, start, picture, about, halt }) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), PROFILE));
   let child = null;
   let ended = null;
-  let timer = null;
-  let stop = () => {};
-  let n = 0;
   try {
     child = start({ browser, profile, avoid: [root] });
     ended = new Promise((resolve) => { child.once('exit', resolve); child.once('error', resolve); });
     const talk = talkTo(child, ended);
-    timer = setTimeout(() => talk.end(`the check took longer than ${Math.round(limitMs / 1000)} seconds and was stopped`), limitMs);
-    stop = () => talk.end('the check was stopped');
-    signal?.addEventListener('abort', stop, { once: true });
-    if (signal?.aborted) stop();
+    halt.now = talk.end;
     about.version = String((await talk.send('Browser.getVersion')).product).split('/').pop();
     await talk.send('Browser.setDownloadBehavior', { behavior: 'deny' });
     // A tab that nobody here asked for stops at its start, before it loads anything.
     await talk.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
-    const picture = (data) => {
-      n += 1;
-      const file = `${browser.id}-${n}.png`;
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(path.join(folder, file), Buffer.from(data, 'base64'));
-      return `kept as ${file}`;
-    };
-    for (const look of looks) about.looks.push(await oneLook({ talk, root, look, picture }));
-    // Tested means that every look came to its end. Something read before a stop is a test in part.
-    const cut = about.looks.find((l) => l.stopped !== undefined);
-    about.tested = cut === undefined;
-    about.partly = !about.tested && about.looks.some((l) => l.steps.some((s) => s.saw !== undefined));
-    if (cut) about.why = cut.stopped;
-    talk.send('Browser.close').catch(() => {});
-    await Promise.race([ended, pause(3000)]);
-  } catch (error) { about.why = error.message; } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', stop);
+    return await oneLook({ talk, root, look, picture });
+  } catch (error) { return notMade(look, error.message); } finally {
+    halt.now = null;
     // Only the program that was started here is ever stopped.
     if (child && child.exitCode === null && child.signalCode === null) { try { child.kill(); } catch { /* it has ended */ } await Promise.race([ended, pause(5000)]); }
+    for (const n of [3, 4]) child?.stdio?.[n]?.destroy();
     for (let i = 0; i < 40 && fs.existsSync(profile); i += 1) { try { fs.rmSync(profile, { recursive: true, force: true }); } catch { await pause(250); } }
   }
+}
+const notMade = (look, stopped) => ({ name: look.name, page: look.page ?? 'index.html', scripts: look.scripts === false ? 'off' : 'on', steps: [], stopped });
+
+async function inOne({ browser, root, looks, folder, limitMs, start, signal }) {
+  const about = { name: browser.name, version: null, tested: false, partly: false, why: null, looks: [] };
+  // Why nothing more is opened, and the way to end the look that is open now.
+  const halt = { why: null, now: null };
+  const stopAll = (why) => { halt.why ??= why; halt.now?.(halt.why); };
+  const stop = () => stopAll(STOPPED);
+  const timer = setTimeout(() => stopAll(`the check took longer than ${Math.round(limitMs / 1000)} seconds and was stopped`), limitMs);
+  signal?.addEventListener('abort', stop, { once: true });
+  let n = 0;
+  const picture = (data) => {
+    n += 1;
+    const file = `${browser.id}-${n}.png`;
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, file), Buffer.from(data, 'base64'));
+    return `kept as ${file}`;
+  };
+  try {
+    if (signal?.aborted) stop();
+    for (const look of looks) about.looks.push(halt.why === null ? await inBrowser({ browser, root, look, start, picture, about, halt }) : notMade(look, halt.why));
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
+  }
+  // Tested means that every look came to its end. Something read before a stop is a test in part.
+  const cut = about.looks.find((l) => l.stopped !== undefined);
+  about.tested = cut === undefined;
+  about.partly = !about.tested && about.looks.some((l) => l.steps.some((s) => s.saw !== undefined));
+  if (cut) about.why = cut.stopped;
   return about;
 }
 
