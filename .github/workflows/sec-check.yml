@@ -27,9 +27,24 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - reach.js net chrome "^(img|far-img|dns-single|window-img)$"
-          - reach.js unc edge "^(by-iframe|form-plain|window-img)$"
-          - reach.js files chrome "^(js-dotdot|frame-dotdot|nav-c)$"
+          - reach.js net chrome
+          - reach.js net edge
+          - reach.js unc chrome
+          - reach.js unc edge
+          - reach.js files chrome
+          - reach.js files edge
+          - hang.js hang
+          - hang.js flood
+          - hang.js pipe
+          - hang.js kill
+          - hang.js memory
+          - hang.js usual
+          - hang.js normal
+          - hang.js text
+          - orch.js hold
+          - orch.js stop
+          - fuzz.js
+          - box.js
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -40,6 +55,10 @@ jobs:
       - name: The browsers of this machine
         shell: powershell
         run: ./scripts/sec-check/versions.ps1
+      # Windows can give a file a second, short name (GIT~1): turned on here, so that this way in is tried too.
+      - name: Short names on
+        shell: powershell
+        run: fsutil behavior set disable8dot3 0
       - name: The attacks
         shell: bash
         working-directory: scripts/sec-check

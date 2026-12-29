@@ -129,7 +129,8 @@ async function variant(which, src, list) {
     if (error === null) {
       const nav = l.p.nav || (group === 'net' && NAVS.test(l.p.id));
       const press = s.steps.filter((t) => t.do === 'click');
-      if (press.some((t, n) => t.saw !== 'done' && (n === 0 || l.p.clicks))) error = `the press was not done: ${press[0].saw}`;
+      // A page that left by itself was pressed too late; that it tried is told by what was refused.
+      if (nav) { if (press.some((t) => t.saw !== 'done') && !s.refused.length && !how.length && which === 'guarded') error = 'the page neither went away nor was pressed'; } else if (press.some((t) => t.saw !== 'done')) error = `the press was not done: ${press[0].saw}`;
       else if (!nav && l.p.scripts !== false && page?.lang !== 'ran') error = `the script of the page did not run (title "${page?.title}")`;
       else if (!nav && l.p.scripts !== false && press.length && page?.dir !== 'ltr') error = 'the press did not arrive';
     }
