@@ -1,0 +1,46 @@
+name: Security check of the page check (temporary)
+
+# Attacks on the engine's own browser check, on a throwaway machine. Removed when the check is done.
+on:
+  push:
+    branches: [NivBadichi/cool-rubin-0b87e0]
+    paths:
+      - scripts/sec-check/**
+      - .github/workflows/sec-check.yml
+      - engine/src/company/page-check.js
+      - engine/src/company/programs.js
+      - engine/src/company/orchestrator.js
+
+concurrency:
+  group: sec-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  attack:
+    name: ${{ matrix.run }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - reach.js net chrome "^(img|far-img|dns-single|window-img)$"
+          - reach.js unc edge "^(by-iframe|form-plain|window-img)$"
+          - reach.js files chrome "^(js-dotdot|frame-dotdot|nav-c)$"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24.22.3
+      - name: The browsers of this machine
+        shell: powershell
+        run: ./scripts/sec-check/versions.ps1
+      - name: The attacks
+        shell: bash
+        working-directory: scripts/sec-check
+        run: node ${{ matrix.run }}
