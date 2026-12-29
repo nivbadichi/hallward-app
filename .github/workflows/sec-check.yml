@@ -41,6 +41,7 @@ jobs:
           - hang.js usual
           - hang.js normal
           - hang.js text
+          - hang.js ends
           - orch.js hold
           - orch.js stop
           - fuzz.js

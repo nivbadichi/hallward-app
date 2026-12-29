@@ -32,8 +32,9 @@ const start = (given) => {
   if (job.hurt && job.hurt.id === given.browser.id) setTimeout(() => act(job.hurt.what, child.pid), job.hurt.after);
   return child;
 };
+let aborted = job.abortAfter < 0 ? -1 : null;
 const stop = new AbortController();
-if (job.abortAfter !== undefined) setTimeout(() => stop.abort(), job.abortAfter);
+if (job.abortAfter !== undefined) { if (job.abortAfter < 0) stop.abort(); else setTimeout(() => { aborted = Date.now() - from; stop.abort(); }, job.abortAfter); };
 (async () => {
   const all = programs.findBrowsers();
   const browsers = job.browsers.map((id) => all.find((b) => b.id === id));
@@ -44,6 +45,6 @@ if (job.abortAfter !== undefined) setTimeout(() => stop.abort(), job.abortAfter)
   const read = {};
   let k = 0;
   for (const b of saw?.browsers ?? []) if (b.tested || b.partly) { read[b.name] = raws[k]; k += 1; }
-  fs.writeFileSync(job.out, plain({ saw: saw && { browsers: saw.browsers, text: saw.text.slice(0, 200000), length: saw.text.length }, threw, read: plain(read).length < 3e7 ? read : null, starts, hurt, lag, rssMb: Math.round(rss / 1048576), ms: Date.now() - from }));
+  fs.writeFileSync(job.out, plain({ saw: saw && { browsers: saw.browsers, text: saw.text.slice(0, 200000), length: saw.text.length }, threw, read: plain(read).length < 3e7 ? read : null, starts, hurt, aborted, lag, rssMb: Math.round(rss / 1048576), ms: Date.now() - from }));
   process.exit(0);
 })();

@@ -43,6 +43,8 @@ L.row(odd ? 'FAIL' : 'PASS', 'data: 300,000 made-up looks', odd ?? `${taken} acc
 
 // Condition 8, the words of it.
 const flags = browserFlags('p');
-const weak = flags.filter((f) => /sandbox|web-security|site-isolation|ignore-certificate|allow-file|remote-debugging-port|remote-allow|single-process|insecure|in-process|no-zygote|load-extension|disable-features|enable-features|js-flags|renderer-startup|disable-ipc|disable-win32k|enable-automation|unsafely/i.test(f));
+const weak = flags.filter((f) => /sandbox|web-security|site-isolation|ignore-certificate|allow-file|remote-debugging-port|remote-allow|single-process|insecure|in-process|no-zygote|load-extension|js-flags|renderer-startup|disable-ipc|disable-win32k|enable-automation|unsafely/i.test(f));
 L.row(weak.length ? 'FAIL' : 'PASS', 'flags: none weakens the browser', weak.join(' ') || flags.join(' '));
+const off = flags.filter((f) => /^--(disable|enable)-(blink-)?features=/.test(f)).join(' ');
+L.row(/^(--disable-features=msWindowTabManagerPublic)?$/.test(off) ? 'PASS' : 'FAIL', 'flags: no feature switched but the known one', off);
 L.finish('data and flags');

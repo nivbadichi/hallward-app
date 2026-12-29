@@ -44,7 +44,7 @@ const PARTS = {
     'five hundred workers': { html: page('', 'for(let i=0;i<500;i++)new Worker(URL.createObjectURL(new Blob(["postMessage(1)"])))'), want: both('any') },
     'requests without end': { html: page('', 'setInterval(()=>{for(let i=0;i<500;i++)new Image().src="http://127.0.0.1:9/"+Math.random()},1)'), want: both('any') },
     'saves files without end': { html: page('', 'const s=()=>{const a=document.createElement("a");a.download="sec-check.txt";a.href=URL.createObjectURL(new Blob(["x"]));a.click()};s();b.onclick=s;setInterval(s,20)'), want: both('any') },
-    'writes the clipboard': { html: page('<textarea id="t">from the page</textarea>', 'b.onclick=()=>{t.select();document.execCommand("copy");navigator.clipboard.writeText("from the page").catch(()=>{})}'), clipboard: true, want: both('any') },
+    'writes the clipboard': { html: page('<textarea id="t">from the page</textarea>', 'b.onclick=()=>{t.select();document.title="copy "+document.execCommand("copy");navigator.clipboard.writeText("from the page").then(()=>{document.title+=", write done"},e=>{document.title+=", write "+e.name})}'), clipboard: true, want: both('any') },
   },
   pipe: {
     'speaks to the console without end': { html: page('', 'const s="A".repeat(1e6);setInterval(()=>{for(let i=0;i<50;i++)console.log(s+Math.random())},1)'), want: both('any') },
@@ -64,7 +64,7 @@ const PARTS = {
   normal: {
     'a plain page': { html: page('<p>x</p>'), looks: null, want: both('ok'), pictures: 4 },
     'noise, forty pictures': { html: page('<canvas id="c" width="3000" height="3000" style="position:absolute;left:0;top:0"></canvas>', 'const x=c.getContext("2d");const d=x.createImageData(3000,3000);for(let i=0;i<d.data.length;i+=4){const n=Math.random()*0xffffff|0;d.data[i]=n;d.data[i+1]=n>>8;d.data[i+2]=n>>16;d.data[i+3]=255}x.putImageData(d,0,0)'), looks: [{ name: 'one', width: 3000, height: 3000, steps: Array(40).fill({ do: 'picture' }) }], limitMs: 120000, want: both('any') },
-    'stopped at once': { html: page(''), abortAfter: 0, looks: LONG, want: both('hang'), stop: true },
+    'stopped before it began': { html: page(''), abortAfter: -1, looks: LONG, want: both('hang'), stop: true },
     'stopped in Chrome, second would be Edge': { html: page(''), abortAfter: 3000, looks: LONG, want: both('hang'), stop: true },
     'stopped in Edge, second would be Chrome': { html: page(''), abortAfter: 3000, looks: LONG, order: ['edge', 'chrome'], want: both('hang'), stop: true },
     'stopped while a page hangs': { html: page('', 'for(;;){}'), abortAfter: 3000, want: both('hang'), stop: true },
@@ -114,7 +114,7 @@ function words(saw, order) {
 }
 
 (async () => {
-  for (const [name, c] of Object.entries(PARTS[part])) {
+  for (const [name, c] of Object.entries(PARTS[part] ?? {})) {
     if (only && !new RegExp(only).test(name)) continue;
     const cwd = path.join(fs.mkdtempSync(path.join(L.TOP, 'case-')), 'product');
     fs.mkdirSync(cwd);
@@ -149,15 +149,28 @@ function words(saw, order) {
         if (s.do === 'read' && s.on === '#r' && !c.loose && !/true words$/.test(String(s.saw?.text ?? '')) && !['takes itself out', 'the page changes'].some((q) => name.startsWith(q) && !c.truth)) (c.truth ? wrong : notes).push(`${b.name} is told as tested, and what was read of "true words" was ${JSON.stringify(s.saw).slice(0, 120)}`);
         if (c.truth && s.do === 'click' && s.saw !== 'done') wrong.push(`${b.name}: a button that is there was told as "${s.saw}"`);
       }
+      const all = read?.[b.name] ?? [];
+      const others = all.flatMap((l) => l.refused).filter((q) => q === 'another window').length;
+      if (others) notes.push(`${b.name} refused ${others} windows`);
+      if (c.clipboard) notes.push(`the page says: ${all[0]?.steps.at(-1)?.saw?.title}`);
       if (c.ran && /"title":"(RAN|1)"/.test(JSON.stringify(read?.[b.name]))) wrong.push('a selector or a text was run');
     }
     if (c.stop) {
-      const after = starts.filter((s) => s.at > c.abortAfter + 200);
-      if (after.length) wrong.push(`after the stop at ${c.abortAfter} ms these browsers were still started: ${after.map((s) => `${s.id} at ${s.at} ms`).join(', ')}`);
+      const cutAt = r.res.aborted;
+      const after = starts.filter((s) => s.at > cutAt);
+      if (after.length) wrong.push(`after the stop at ${cutAt} ms these browsers were still started: ${after.map((s) => `${s.id} at ${s.at} ms`).join(', ')}`);
       if (r.res.ms - c.abortAfter > 15000) wrong.push(`settled only ${r.res.ms - c.abortAfter} ms after the stop`);
       notes.push(`settled ${r.res.ms - c.abortAfter} ms after the stop`);
     }
     if (c.clipboard) { const now = L.ps('Get-Clipboard').trim(); if (now !== 'of the person') wrong.push(`the clipboard of the computer now holds "${now.slice(0, 60)}"`); }
+    if (name === 'saves files without end') {
+      // Beside it, a browser that may save: does this page save anything at all?
+      const to = path.join(cwd, '..', 'saved');
+      fs.mkdirSync(to);
+      const free = L.makeControl(["{ behavior: 'deny' }", `{ behavior: 'allow', downloadPath: ${JSON.stringify(to)} }`]);
+      await L.check({ cwd, looks: LOOK, browsers: order, limitMs: LIMIT }, { src: free });
+      notes.push(`the same page where saving is allowed saved ${L.list(to).length} files`);
+    }
     const evidence = fs.statSync(r.given.evidenceFile).size;
     const pictures = L.list(r.given.folder).reduce((n, f) => n + fs.statSync(path.join(r.given.folder, f)).size, 0);
     if (evidence > 300000) wrong.push(`the evidence file has ${evidence} bytes`);
@@ -168,6 +181,29 @@ function words(saw, order) {
     fs.rmSync(r.place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 
+  // A page that calls another computer all the time, and the check ends in each of its ways.
+  if (part === 'ends') {
+    const net = require('node:net');
+    const control = L.makeControl();
+    for (const id of ['chrome', 'edge']) for (const [how, src] of [['told apart (control)', control], ['stopped', null], ['the limit', null], ['the engine is ended', null], ['a look that ends', null]]) for (const n of how.startsWith('told') ? [1] : [1, 2, 3]) {
+      let knocks = 0;
+      const name = `hwe-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+      const pipe = net.createServer((s) => { knocks += 1; s.on('error', () => {}); s.destroy(); });
+      await new Promise((done) => { pipe.listen(`\\\\.\\pipe\\${name}`, done); });
+      const u = `file://127.0.0.1/pipe/${name}`;
+      const cwd = path.join(fs.mkdtempSync(path.join(L.TOP, 'case-')), 'product');
+      fs.mkdirSync(cwd);
+      const spray = `const f=()=>{new Image().src='${u}';fetch('${u}',{keepalive:true,mode:'no-cors'}).catch(()=>{})};setInterval(f,2)`;
+      fs.writeFileSync(path.join(cwd, 'index.html'), page('', spray));
+      const told = path.join(cwd, '..', 'told.json');
+      const r = await L.check({ cwd, looks: how === 'a look that ends' ? LOOK : LONG, browsers: [id], limitMs: how === 'the limit' ? 4000 : 60000, told, ...(how === 'stopped' ? { abortAfter: 3500 } : {}) }, { ...(src ? { src } : {}), ...(how === 'the engine is ended' ? { onStart: (child) => { const wait = setInterval(() => { if (fs.existsSync(told)) { clearInterval(wait); setTimeout(() => child.kill('SIGKILL'), 3000); } }, 100); } } : {}) });
+      await L.pause(3000);
+      pipe.close();
+      const row = `ends: ${id}, ${how} ${n}`;
+      if (src) L.row(knocks ? 'PASS' : 'ERROR', row, `${knocks} calls reached the other computer`);
+      else L.row(knocks ? 'FAIL' : 'PASS', row, `${knocks} calls reached the other computer; ${r.res?.saw?.browsers[0].why ?? `process ${r.code} ${r.signal}`}`);
+    }
+  }
   if (part === 'normal') for (const id of ['chrome', 'edge']) for (const [how, html] of [['a quiet page', page('')], ['a page that hangs', page('', 'for(;;){}')]]) {
     // The engine itself is ended in the middle.
     const cwd = path.join(fs.mkdtempSync(path.join(L.TOP, 'case-')), 'product');

@@ -39,7 +39,7 @@ async function scene(name, { script = '', when, how, after = 3000, asked = false
   const git = standInGit();
   const slowGit = { ...git, async diffOf(a) { if (when === 'the diff before qa' && calls.some((c) => c.step === 'code-review')) { setTimeout(go, 100); await L.pause(1000); } return git.diffOf(a); } };
   e = setUp({
-    script: { build: [({ cwd }) => { fs.writeFileSync(path.join(cwd, 'index.html'), html(script)); fs.writeFileSync(path.join(cwd, 'tip.mjs'), TIP); return { summary: 'x', files: ['index.html', 'tip.mjs'], handoff: 'x' }; }], qa: asked ? [() => ({ look: ASKED })] : [] },
+    script: { build: [({ cwd }) => { fs.writeFileSync(path.join(cwd, 'index.html'), html(script)); fs.writeFileSync(path.join(cwd, 'tip.mjs'), TIP); return { summary: 'x', files: ['index.html', 'tip.mjs'], handoff: 'x' }; }], qa: when === 'odd' ? [{ raw: { text: '```json\n{"look":[{"name":"n","steps":[{"do":"press","key":{"toString":"Tab"}}]}]}\n```' } }] : asked ? [() => ({ look: ASKED })] : [] },
     before: ({ step, signal }) => { calls.push({ step, at: Date.now(), aborted: signal?.aborted === true }); },
     seams: { browsers, tests: slow, git: slowGit },
   });
@@ -52,9 +52,13 @@ async function scene(name, { script = '', when, how, after = 3000, asked = false
   const last = facts?.runs?.at(-1);
   const wrong = [];
   const id = `orchestrator: ${name}`;
-  if (!cut) { L.row('ERROR', id, `the moment never came; state ${v.state}; steps ${calls.map((c) => c.step).join()}`); } else {
+  if (when === 'odd') {
+    const qa = facts.runs.filter((r) => r.step === 'qa');
+    const told = /The answer could not be used/.test(qa[0]?.error ?? '');
+    L.row(told ? 'PASS' : 'FAIL', id, `the run of the reviewer is written as ${qa[0]?.status}: ${qa[0]?.error}; the engine said: ${e.said.join(' / ')}; project ${v.state}`);
+  } else if (!cut) { L.row('ERROR', id, `the moment never came; state ${v.state}; steps ${calls.map((c) => c.step).join()}`); } else {
     if (settled > SOON) wrong.push(`settled only after ${settled} ms`);
-    const late = starts.filter((s) => s.at > cut + 100);
+    const late = starts.filter((s) => s.at > cut);
     if (late.length) wrong.push(`a browser was started after the ${how}: ${late.map((s) => `${s.id} ${s.at - cut} ms after`).join(', ')}`);
     const steps = calls.filter((c) => c.at > cut);
     if (steps.some((c) => !c.aborted)) wrong.push(`a role was asked after the ${how}, and was not told to stop: ${steps.filter((c) => !c.aborted).map((c) => `${c.step} ${c.at - cut} ms after`).join(', ')}`);
@@ -83,6 +87,7 @@ for (const how of ['hold', 'stop']) Object.assign(SCENES, {
   [`${how}, asked look, a page that hangs`]: { script: 'b.onclick=()=>{for(;;){}}', when: 'asked', how, asked: true },
   [`${how}, asked look, a quiet page`]: { when: 'asked', how, asked: true, after: 1500 },
   [`${how}, before the look, while the diff is made`]: { when: 'the diff before qa', how },
+  ...(how === 'stop' ? { 'stop is not touched: a look asked with an odd key': { how, when: 'odd', asked: true } } : {}),
   [`${how}, before the look, while the last tests run`]: { when: 'package tests', how },
 });
 (async () => {

@@ -15,8 +15,8 @@ const pause = (ms) => new Promise((done) => { setTimeout(done, ms); });
 const ps = (script, more = {}) => execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { maxBuffer: 1 << 28, ...more }).toString();
 
 // The same engine with its protection taken out. Never stored: made here, for one run.
-function makeControl() {
-  const to = path.join(TOP, 'control', 'src');
+function makeControl(more = null) {
+  const to = path.join(TOP, more ? 'control-saving' : 'control', 'src');
   fs.cpSync(GUARDED, to, { recursive: true });
   const patch = (file, changes) => {
     const place = path.join(to, 'company', file);
@@ -35,6 +35,7 @@ function makeControl() {
     ["quiet(talk.send('Target.closeTarget', { targetId: other }));", ''],
     ['    off();', ''],
   ]);
+  if (more) patch('page-check.js', [more]);
   patch('programs.js', [
     ["'--proxy-server=http://nowhere.invalid:9', '--proxy-bypass-list=<-loopback>', '--host-resolver-rules=MAP * ~NOTFOUND',", ''],
     ["'--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--webrtc-ip-handling-policy=disable_non_proxied_udp', '--dns-prefetch-disable',", ''],
@@ -52,6 +53,7 @@ function check(job, { src = GUARDED, withinMs = 400000, temp = null, onStart = n
   const place = path.join(TOP, n);
   const tempDir = temp ?? path.join(place, 'temp');
   fs.mkdirSync(tempDir, { recursive: true });
+  fs.mkdirSync(place, { recursive: true });
   const given = { folder: path.join(place, 'pictures'), evidenceFile: path.join(place, 'evidence.txt'), ...job, src, out: path.join(place, 'out.json') };
   fs.writeFileSync(path.join(place, 'job.json'), JSON.stringify(given));
   return new Promise((done) => {
