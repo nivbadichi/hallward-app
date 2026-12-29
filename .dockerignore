@@ -3,6 +3,7 @@
 !engine/
 !door/
 !app/design/arena.src.html
+!scripts/check-company.mjs
 engine/node_modules/
 **/.env
 **/token.txt

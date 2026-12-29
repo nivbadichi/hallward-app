@@ -1,8 +1,22 @@
 # Changelog
 
-What changed in HallWard, newest first. Versions are listed once a release is made.
+What changed in HallWard, newest first. What each version up to 0.3.1 held is on the
+[releases page](https://github.com/nivbadichi/hallward-app/releases); from the next one on it is listed here too.
 
 ## Unreleased
+
+### Added: the app is a company with projects
+
+- You open a project and say what you need. The company asks, writes a specification, builds after your approval, reviews its own work and
+  releases the result to a folder. It replaces the town of agents in the app ([ADR-0052](docs/adr/0052-the-app-is-a-company-with-projects.md),
+  [ADR-0054](docs/adr/0054-the-window-opens-the-company.md)).
+- The roles that build write only inside their own project, and the engine runs the tests and Git
+  ([ADR-0053](docs/adr/0053-building-roles-write-source-inside-their-own-project.md)).
+- Public sites given as examples are read by the engine before the questions ([ADR-0055](docs/adr/0055-the-company-reads-public-sites-before-it-asks.md)).
+
+### Fixed: the tests in the container run again
+
+- The image was missing a script that the engine's check calls, so nothing was tested there. CI now runs the container too.
 
 ### Added: the reviewer sees the page in a browser
 

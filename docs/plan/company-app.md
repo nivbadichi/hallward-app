@@ -1,6 +1,6 @@
 # The app becomes the company: technical plan
 
-2026-12-27. Status: in build on `feat/company-app`. The handbook (`docs/handbook`) is the source of truth; this plan says how the app carries it out.
+2026-12-27. Status: in build, not released. Where it stands now is in section 13. The handbook (`docs/handbook`) is the source of truth; this plan says how the app carries it out.
 
 ## 1. Shape
 

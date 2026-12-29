@@ -19,7 +19,7 @@ This describes the company version, which is not released yet. The download page
 |---|---|
 | We didn't find Claude on this computer | Install Claude Code, then press **Check again** |
 | We found Claude, but it isn't signed in | Sign in inside Claude, then press **Check again** |
-| The first project goes on hold after three tries | Check that Git is installed, open HallWard again, press **Continue the project** |
+| Starting a project is refused because Git is missing | Install Git, open HallWard again and press **Start the project** |
 | Usage has reached the line | Wait for the reset, or raise the line in **Usage** (50% to 95%) |
 
 Keep HallWard open while you want work to go on. It continues from where it stopped the next time you open it.

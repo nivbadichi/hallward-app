@@ -6,7 +6,7 @@ HallWard is early and small. Issues are welcome. For anything larger than a smal
 
 - What HallWard is and is not: [PRODUCT.md](PRODUCT.md). How it looks: [DESIGN.md](DESIGN.md).
 - Why things are the way they are: [the decision records](docs/adr/). The plan and what is left: [the plan](docs/plan/company-app.md).
-- You need Node 24, Git, Docker for the tests and, for the Windows app, Rust 1.100. The engine and the door have no packages to install.
+- You need Node 24, Git, Docker for the tests and, for the Windows app, Rust 1.100 and Microsoft's C++ Build Tools. The engine and the door have no packages to install.
 
 ## The rules of the code
 
@@ -24,8 +24,8 @@ A fix comes with a test that fails without it.
 | What | How |
 |---|---|
 | Engine and door | `sh scripts/test-in-container.sh`, with Docker running ([why not directly on Windows](docs/adr/0005-tests-run-in-a-sealed-container.md)) |
-| The page in a real browser | `node --test engine/test/company/page-check.test.js` on Windows with Chrome or Edge. This one file is the exception to the rule above; in the container its browser tests are skipped |
-| The Windows app | `cargo test --locked` in `app/shell` |
+| The page in a real browser | `node --test engine/test/company/page-check.test.js` on Windows with Chrome or Edge. It starts the Chrome and Edge installed on your computer, without a window. This one file is the exception to the rule above; in the container its browser tests are skipped |
+| The Windows app | `node app/company/build.mjs`, then `cargo test --locked` in `app/shell` |
 | Scripts and documents | the commands of the job "Gate script" in [the CI file](.github/workflows/ci.yml) |
 
 All of these run on every pull request.

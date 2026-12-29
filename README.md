@@ -1,7 +1,8 @@
 # HallWard
 
 A software company that runs on your own computer. You open a project and say what you need. The company asks questions,
-writes a specification, builds after you approve it, checks its own work and hands you the result. Douglas is the one who
+writes a specification, builds after you approve it, checks its own work and hands you the result. It is for people who need
+small software made and do not write code. Douglas is the one who
 speaks with you; everyone else is a role.
 
 > **Early.** The company app in this repository is not released yet. The [download page](https://github.com/nivbadichi/hallward-app/releases/latest)
@@ -18,6 +19,7 @@ speaks with you; everyone else is a role.
 - Claude Code, installed and signed in to your own Claude plan. All work runs through it.
 - Git. HallWard does not install it.
 - Chrome or Edge, so that the company can try a page it built. Without them it says that the page was not tested in a browser.
+  Firefox is never tested.
 
 The installer carries its own Node. It is not signed, so Windows may warn about an unknown publisher: choose More info,
 then Run anyway.
@@ -43,11 +45,14 @@ It is made first for small web projects. Larger ones follow the same steps.
 | `engine/src/company/` | The company: projects, stages, approvals, roles, the build |
 | `engine/`, `app/design/` | Also hold the previous version, a town of agents, replaced by [ADR-0052](docs/adr/0052-the-app-is-a-company-with-projects.md) ([guide](engine/README.md)) |
 | `docs/handbook/` | How the company works, in Hebrew. The roles and the process are compiled from it |
-| `docs/adr/` | Why things are the way they are |
+| `docs/adr/` | Why things are the way they are ([list](docs/adr/README.md)) |
+| `docs/plan/`, `docs/history/` | The plan and where it stands; what came before |
+| `agents/`, `skills/` | The roles as files for Claude Code, made from the handbook |
+| `scripts/`, `docker/` | The checks of the repository and the sealed container for the tests |
 
 ## Build it on Windows
 
-You need Rust 1.100 and Node 24. From the repository root, build the page, then the app:
+You need Rust 1.100, Microsoft's C++ Build Tools and Node 24. From the repository root, build the page, then the app:
 
     node app/company/build.mjs
     cd app/shell
@@ -58,12 +63,13 @@ You need Rust 1.100 and Node 24. From the repository root, build the page, then 
 ## Run the tests
 
 With Docker running: `sh scripts/test-in-container.sh` for the engine and the door (never run them directly on Windows),
-and `cargo test --locked` in `app/shell` for the app. The one exception, and the rules of a change, are in [CONTRIBUTING.md](CONTRIBUTING.md).
+and `cargo test --locked` in `app/shell` for the app, after `node app/company/build.mjs` was run once. The one exception, and the rules of a change, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Privacy and use of Claude
 
 Your projects stay on your computer. What the company reads is sent to Claude under your own account, and the sites you
-attach are visited from your computer. One general web search may be made when there is no example to read.
+attach are visited from your computer. When there is no example to read, up to three general web searches may be made, and up to
+three sites found are visited the same way.
 
 HallWard counts no money. It watches how much of your Claude plan is used and starts nothing new above the line you set.
 The limits on what the company's runs may do are rules in the program, not a wall around it.

@@ -19,6 +19,9 @@ COPY --chown=node:node door/ /work/door/
 # The door's page-logic test reads the page's own source, at app/design/arena.src.html beside the door. Only that one file enters.
 COPY --chown=node:node app/design/arena.src.html /work/app/design/arena.src.html
 
+# The engine's check reads the company's files with this one script.
+COPY --chown=node:node scripts/check-company.mjs /work/scripts/check-company.mjs
+
 # The image itself is read-only when it runs. The tests need to write beside the code (one of them
 # marks its stand-in program as runnable), so they work on a scratch copy that is thrown away.
 # Order: the engine's suite, then the check command on the sample town, then the
@@ -26,4 +29,4 @@ COPY --chown=node:node app/design/arena.src.html /work/app/design/arena.src.html
 # Last, the tour: every command that manages a town, typed once on a throwaway copy of the sample town,
 # then the trigger, event and job commands on a throwaway data folder. Then the door's suite: the door
 # listens on 127.0.0.1 only, which works with no network.
-CMD ["sh", "-c", "cp -r /work/engine /work/door /work/app /tmp/ && cd /tmp/engine && npm run check && npm test && npm run check-town && npm run compile-town && npm run compile-town && npm run tour && cd /tmp/door && npm run check && npm test"]
+CMD ["sh", "-c", "cp -r /work/engine /work/door /work/app /work/scripts /tmp/ && cd /tmp/engine && npm run check && npm test && npm run check-town && npm run compile-town && npm run compile-town && npm run tour && cd /tmp/door && npm run check && npm test"]

@@ -51,6 +51,16 @@ jobs:
       # The data folders of the tests are made under the system's temporary folder, outside the checkout.
       - run: npm test
 
+  container:
+    name: The tests in the sealed container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # The same command that CONTRIBUTING.md gives, so that it cannot stop working unseen.
+      - run: sh scripts/test-in-container.sh
+
   gates:
     name: Gate script (Node)
     runs-on: ubuntu-latest
@@ -83,8 +93,8 @@ jobs:
         with:
           node-version: 24.22.3
       # These tests skip themselves where there is no browser, so its presence is checked first.
-      - name: A browser is here
-        run: node -e "if (!require('./engine/src/company/programs').findBrowsers().some((b) => b.driven && b.file)) throw new Error('no browser')"
+      - name: Chrome and Edge are here
+        run: node -e "if (!require('./engine/src/company/programs').findBrowsers().filter((b) => b.driven).every((b) => b.file)) throw new Error('Chrome or Edge is missing')"
       - run: node --test engine/test/company/page-check.test.js
 
   shell:

@@ -11,15 +11,16 @@ the previous version and looks different.
 
 ## Before you start
 
-You need three things on a Windows computer:
+You need four things on a Windows computer:
 
 - **HallWard.** Windows may warn about an unknown publisher, because the installer is not signed. Choose More info, then
   Run anyway. Keep the folder the installer suggests.
 - **Claude Code, installed and signed in to your own Claude plan.** HallWard works through it. It never sees your sign-in
   and does not install Claude for you.
+- **Chrome or Edge,** so that a page the company built can be tried in a browser. Without them it is written as not tested.
 - **Git.** The company keeps every version of your project in Git. HallWard does not install it, and the first screen
-  does not check for it. If it is missing, the first project stops and goes on hold after three tries. Install Git, open
-  HallWard again and press **Continue the project**.
+  does not check for it. If it is missing, **Start the project** is refused with a message that says so. Install Git, open
+  HallWard again and start the project. What you wrote is kept.
 
 The first time HallWard opens it takes you through three steps: Claude on this computer, your language and name, and your
 first project. If Claude was not found or is not signed in, fix that and press **Check again**.
@@ -84,7 +85,8 @@ The look of a site is read from its code. HallWard does not take pictures of the
 The company is told not to copy text, pictures or design, and a part that repeats a long run of words from a page it read
 is not accepted.
 
-If you gave no example that could be read, the company may make one general web search, with general words only.
+If you gave no example that could be read, the company may search the web, up to three searches with general words only, and read up to
+three sites it finds.
 
 ## Approvals and the five answers
 
@@ -121,13 +123,13 @@ times, the company stops and asks you or puts the project on hold. It does not g
 
 Projects are built only with what your computer and browser already have. The company does not install packages from the
 internet for them. A website is tried in the Chrome and Edge of your computer, with no window. A browser that is not there is
-written as not tested.
+written as not tested, and so is Firefox, always: the company cannot try a page in it.
 
 ## Getting the result
 
 After the last approval the project says **The product is ready**. A website or browser app opens with **Open the
-product**, in your own browser. Today that button appears only after the last approval, so at the approval of the result
-you decide by the documents and the checks. Other kinds of project are files in the project's folder.
+product**, in your own browser. The same button is there when you are asked to accept the result, so you can
+try it before you decide. Other kinds of project are files in the project's folder.
 
 You receive six things: the product, setup instructions, how to control it, a user guide, maintenance and support, and
 the handover. The written ones are under **Documents**.
@@ -140,8 +142,7 @@ Work uses your own Claude plan. The **Usage** screen shows how much of the last 
 
 - **Where to stop** sets a line from 50% to 95%. It starts at 90%. When usage reaches the line no new work starts. What
   already started finishes. Work goes on by itself when usage resets.
-- If Claude does not say how much was used, HallWard goes on working. The screen says otherwise today; that is a known
-  mistake.
+- If Claude does not say how much was used, HallWard goes on working, and the screen says so.
 - Each project also has a share of a five-hour window, 40%. When it is used up the company asks whether to go on. The
   share cannot be changed in the app yet.
 - **Put the project on hold** stops one project now, also in the middle of a step.
@@ -153,9 +154,9 @@ HallWard counts no money. What your plan costs is between you and Claude.
 On the project page, under **Talk with Douglas**, choose **Request a change** and write it. Before you are asked to accept
 the result, the company asks about each change: **Add it now** or **Leave it for another time**.
 
-A change you ask for after the result was accepted is recorded, but nothing acts on it yet. Open a new project for it.
+After the result was accepted a change is refused and not recorded. Open a new project for it.
 
-A plain message to Douglas is kept with the project, but nobody answers it yet. To steer the work use the question
+A plain message to Douglas is kept with the project and given to the roles that work after it, but nobody answers it. To steer the work use the question
 rounds, the approvals or a change request.
 
 ## Backup and restore
@@ -186,8 +187,8 @@ Old towns do not become projects, and this version does not open them.
 
 - **What the company reads goes to Claude,** under your own account: your words, your files, and the project itself. How
   Claude treats it depends on your plan and its settings.
-- **The sites you attach are visited from this computer,** so they see its internet address, as with any visit.
-- **One general web search** may be made if no example could be read. It carries general words. A search holding your
+- **The sites you attach, and up to three that the company finds, are visited from this computer,** so they see its internet address, as with any visit.
+- **A web search,** up to three, may be made if no example could be read. It carries general words. A search holding your
   name, email, phone or address is refused.
 
 HallWard has no server of its own and collects nothing about you. Projects, documents and settings stay on this computer.
@@ -208,7 +209,7 @@ leave out personal details.
 |---|---|
 | We didn't find Claude on this computer | Install Claude Code, then press **Check again** |
 | We found Claude, but it isn't signed in | Sign in inside Claude, then press **Check again** |
-| The project is on hold right after opening, and the same step failed three times | Check that Git is installed, open HallWard again and press **Continue the project** |
+| Starting a project is refused because Git is missing | Install Git, open HallWard again and press **Start the project** |
 | Usage has reached the line | Wait for the reset, or raise the line in **Usage** |
 | No connection to the engine | Close HallWard and open it again |
 
