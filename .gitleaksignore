@@ -1,0 +1,6 @@
+# One made-up value in four tests of the first public commit, read by a separate checker on 2026-12-29: letters and digits in order,
+# sent only to this computer's own address and to stand-ins. Each line is one finding: commit, file, rule, line. Nothing else is excused.
+7d0e9276c4df1fa2e4a0dffe8781c93f022cadb2:door/test/plan-way.test.js:generic-api-key:20
+7d0e9276c4df1fa2e4a0dffe8781c93f022cadb2:door/test/real-run.test.js:generic-api-key:21
+7d0e9276c4df1fa2e4a0dffe8781c93f022cadb2:engine/test/own-computer.test.js:generic-api-key:37
+7d0e9276c4df1fa2e4a0dffe8781c93f022cadb2:engine/test/plan-way.test.js:generic-api-key:32
