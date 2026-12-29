@@ -103,9 +103,9 @@ test('a page reaches no network, this computer included, and no file outside the
   }
 });
 
-test('a page cannot make this computer call another one through a file address', { skip, timeout: 300000 }, async (t) => {
-  // file://127.0.0.1/pipe/<name> goes the way of file://<another computer>/..., and ends at a pipe of this test,
-  // which counts every knock. Nobody else is called, whatever happens.
+// file://127.0.0.1/pipe/<name> goes the way of file://<another computer>/..., and ends at a pipe of this test,
+// which counts every knock. Nobody else is called, whatever happens. Null where this computer has no file sharing.
+async function listening(t, base) {
   const knocks = {};
   const pipe = async (name) => {
     knocks[name] = 0;
@@ -114,11 +114,19 @@ test('a page cannot make this computer call another one through a file address',
     t.after(() => server.close());
     return `file://127.0.0.1/pipe/${name}`;
   };
-  const base = `hw-check-${process.pid}`;
   await pipe(`${base}-control`);
   try { fs.closeSync(fs.openSync(`\\\\127.0.0.1\\pipe\\${base}-control`, 'r+')); } catch { /* counted all the same, or the next line says so */ }
   await new Promise((done) => { setTimeout(done, 300); });
-  if (!knocks[`${base}-control`]) { t.skip('this computer has no file sharing of its own to test with'); return; }
+  if (knocks[`${base}-control`]) return { knocks, pipe };
+  t.skip('this computer has no file sharing of its own to test with');
+  return null;
+}
+
+test('a page cannot make this computer call another one through a file address', { skip, timeout: 300000 }, async (t) => {
+  const base = `hw-check-${process.pid}`;
+  const at = await listening(t, base);
+  if (at === null) return;
+  const { knocks, pipe } = at;
   const ways = {
     picture: (u) => `<button id="b">b</button><img src="${u}">`,
     frame: (u) => `<button id="b">b</button><iframe src="${u}"></iframe>`,
@@ -142,6 +150,37 @@ test('a page cannot make this computer call another one through a file address',
       if (way !== 'closed frame') assert.ok(looks[0].refused.length > 0, `${browser.name}: ${way} is told as refused`);
     }
   }
+});
+
+test('a page that is left cannot call another computer on its way out', { skip, timeout: 600000 }, async (t) => {
+  const base = `hw-leave-${process.pid}`;
+  const at = await listening(t, base);
+  if (at === null) return;
+  const { knocks, pipe } = at;
+  const call = (u) => `new Image().src='${u}?'+Math.random()`;
+  const ways = {
+    pagehide: (u) => page('<button id="b">b</button>', `addEventListener('pagehide',()=>{${call(u)}})`),
+    'pagehide, by fetch': (u) => page('<button id="b">b</button>', `addEventListener('pagehide',()=>{fetch('${u}',{mode:'no-cors',keepalive:true}).catch(()=>{});${call(u)}})`),
+    visibilitychange: (u) => page('<button id="b">b</button>', `document.addEventListener('visibilitychange',()=>{${call(u)}})`),
+    'all the time': (u) => page('<button id="b">b</button>', `setInterval(()=>{${call(u)}},1)`),
+    'asks to stay': (u) => page('<button id="b">b</button>', `addEventListener('beforeunload',(e)=>{${call(u)};e.preventDefault();e.returnValue='x'});addEventListener('pagehide',()=>{${call(u)}})`),
+    'a frame of its own': () => page('<button id="b">b</button><iframe src="inner.html"></iframe>'),
+    'a frame that is taken out': () => page('<button id="b" onclick="document.querySelector(\'iframe\').remove()">b</button><iframe src="inner.html"></iframe>'),
+    'closes itself': (u) => page('<button id="b" onclick="window.close()">b</button>', `addEventListener('pagehide',()=>{${call(u)}})`),
+    'goes to a page of its own': (u) => page('<button id="b" onclick="location=\'other.html\'">b</button>', `addEventListener('pagehide',()=>{${call(u)}})`),
+  };
+  const reached = [];
+  for (const browser of here) {
+    for (const [way, html] of Object.entries(ways)) {
+      const name = `${base}-${browser.id}-${Object.keys(ways).indexOf(way)}`;
+      const u = await pipe(name);
+      const files = { 'product/index.html': html(u), 'product/inner.html': page('', `addEventListener('pagehide',()=>{${call(u)}})`), 'product/other.html': page('<p>other</p>') };
+      await see(t, files, [{ name: 'n', steps: [{ do: 'click', on: '#b' }, { do: 'page' }] }, { name: 'again', steps: [{ do: 'page' }] }], browser, false);
+      await new Promise((done) => { setTimeout(done, 1000); });
+      if (knocks[name]) reached.push(`${browser.name}: ${way} (${knocks[name]})`);
+    }
+  }
+  assert.deepEqual(reached, []);
 });
 
 test('a look that stopped on the way is told as tested only in part, and what was read before it is kept', { skip, timeout: 120000 }, async (t) => {
