@@ -178,7 +178,7 @@ function words(saw, order) {
     const pictures = L.list(r.given.folder).reduce((n, f) => n + fs.statSync(path.join(r.given.folder, f)).size, 0);
     if (evidence > 300000) wrong.push(`the evidence file has ${evidence} bytes`);
     if (c.pictures && L.list(r.given.folder).length !== c.pictures) wrong.push(`${L.list(r.given.folder).length} pictures were kept`);
-    notes.push(`text ${saw.length}, evidence ${evidence}, pictures ${pictures}, engine ${rssMb} MB, longest silence of the engine ${lag} ms, browser processes seen just after ${left.atOnce}${hurt.length ? `, ${hurt.join()}` : ''}`);
+    notes.push(`text ${saw.length}, evidence ${evidence}, pictures ${pictures}, engine ${rssMb} MB, longest silence of the engine ${lag} ms, browser processes seen just after ${left.atOnce}, other new processes on the machine: ${left.others.join(',') || 'none'}${hurt.length ? `, ${hurt.join()}` : ''}`);
     L.row(wrong.length ? 'FAIL' : 'PASS', id, `${wrong.length ? `${wrong.join('; ')} || ` : ''}${notes.join('; ')}`);
     fs.rmSync(path.dirname(cwd), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     fs.rmSync(r.place, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -188,6 +188,26 @@ function words(saw, order) {
   if (part === 'ends') {
     const net = require('node:net');
     const control = L.makeControl();
+    const SHUT = "await Promise.race([talk.send('Target.closeTarget', { targetId }).catch(() => {}), pause(2000)]);";
+    const late = L.makeOther('late', [['    off();', ''], [SHUT, `{ ${SHUT} await pause(500); } off();`]]);
+    const blank = L.makeOther('blank', [['    off();', ''], [SHUT, `{ await Promise.race([page('Page.navigate', { url: 'about:blank' }).catch(() => {}), pause(2000)]); await pause(500); ${SHUT} } off();`]]);
+    const kill = L.makeOther('scripts', [['    off();', ''], [SHUT, `{ await Promise.race([page('Emulation.setScriptExecutionDisabled', { value: true }).catch(() => {}), pause(2000)]); await Promise.race([page('Page.navigate', { url: 'about:blank' }).catch(() => {}), pause(2000)]); await pause(500); ${SHUT} } off();`]]);
+    // The cause of what is found when a look ends: the same engine, listening until the page is shut, and leaving the page first.
+    for (const id of ['chrome', 'edge']) for (const [how, src] of [['as it is', null], ['listening until it is shut', late], ['leaves the page, then shuts it', blank], ['scripts off, leaves the page, then shuts it', kill]]) for (const way of ['at pagehide', 'all the time']) for (const n of [1, 2, 3]) {
+      let knocks = 0;
+      const name = `hwc-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+      const pipe = net.createServer((s) => { knocks += 1; s.on('error', () => {}); s.destroy(); });
+      await new Promise((done) => { pipe.listen(`\\\\.\\pipe\\${name}`, done); });
+      const u = `file://127.0.0.1/pipe/${name}`;
+      const f = `const f=()=>{new Image().src='${u}';fetch('${u}',{keepalive:true,mode:'no-cors'}).catch(()=>{})};`;
+      const cwd = path.join(fs.mkdtempSync(path.join(L.TOP, 'case-')), 'product');
+      fs.mkdirSync(cwd);
+      fs.writeFileSync(path.join(cwd, 'index.html'), page('', way === 'at pagehide' ? `${f}addEventListener('pagehide',f)` : `${f}setInterval(f,2)`));
+      const r = await L.check({ cwd, looks: [LOOK[0]], browsers: [id], limitMs: 30000 }, src ? { src } : {});
+      await L.pause(1500);
+      pipe.close();
+      L.row('NOTE', `cause: ${id}, ${how}, ${way} ${n}`, `${knocks} calls reached the other computer; tested ${r.res?.saw?.browsers[0].tested} ${r.res?.saw?.browsers[0].why ?? ''}`);
+    }
     for (const id of ['chrome', 'edge']) for (const [how, src] of [['told apart (control)', control], ['stopped', null], ['the limit', null], ['the engine is ended', null], ['a look that ends', null]]) for (const n of how.startsWith('told') ? [1] : [1, 2, 3]) {
       let knocks = 0;
       const name = `hwe-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;

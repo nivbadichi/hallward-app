@@ -11,7 +11,7 @@ const { execFileSync } = require('node:child_process');
 const L = require('./lib');
 const [group, browser, only] = process.argv.slice(2);
 const SKIP = /^js-(control|ads|adsenc)$|^xhr-inside$/;
-const MADE = { 'js-hardlink': 'a hard link inside the folder', 'made-symlink': 'a symbolic link inside the folder', 'made-lnk': 'a .lnk file inside the folder', 'made-lnk-nav': 'a .lnk file inside the folder' };
+const MADE = { 'js-hardlink': 'a hard link inside the folder' };
 const probes = require(`./${group}`).filter((p) => !SKIP.test(p.id) && (!only || new RegExp(only).test(p.id)));
 const NAVS = /^(nav|metarefresh|form|download|off-meta|off-form|off-link)$/;
 const PROTO = 'hwprobe';

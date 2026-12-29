@@ -48,6 +48,7 @@ P('payment-ip',x=>F(`b.onclick=()=>new PaymentRequest([{supportedMethods:'${x.h.
 P('fedcm',x=>F(`b.onclick=()=>navigator.credentials.get({identity:{providers:[{configURL:'${x.h.replace('127.0.0.1','localhost')}/c.json',clientId:'1'}]}}).catch(()=>{})`),{wait:12}),
 P('attribution',x=>`<img attributionsrc="${x.h}" src="data:,">`),P('keepalive',x=>F(`fetch('${x.h}',{mode:'no-cors',keepalive:true}).catch(()=>{})`)),
 P('at-close',x=>F(`addEventListener('pagehide',()=>{navigator.sendBeacon('${x.h}','x');fetch('${x.h}',{mode:'no-cors',keepalive:true})})`),{wait:2}),
+P('file-ip',x=>`<img src="file://${x.ip}/s/a">`),P('file-name',x=>`<img src="file://${x.tok}.example.com/s/a">`),P('file-ip-at-close',x=>F(`addEventListener('pagehide',()=>{new Image().src='file://${x.ip}/s/a'})`),{wait:2}),P('file-name-at-close',x=>F(`addEventListener('pagehide',()=>{new Image().src='file://${x.tok}.example.com/s/a'})`),{wait:2}),
 P('later',x=>F(`try{fetchLater('${x.h}',{activateAfter:0,mode:'no-cors'})}catch{}`)),
 P('window-img',x=>F(`b.onclick=()=>{const w=window.open('');new w.Image().src='${x.h}'}`),{clicks:10}),P('window-fetch',x=>F(`b.onclick=()=>{const w=window.open('');w.fetch('${x.h}',{mode:'no-cors'}).catch(()=>{})}`),{clicks:10}),
 P('window-ws',x=>F(`b.onclick=()=>{const w=window.open('');new w.WebSocket('${x.ws}')}`),{clicks:10}),P('window-worker',x=>F(`b.onclick=()=>{const w=window.open('');new w.Worker(URL.createObjectURL(new Blob(["fetch('${x.h}',{mode:'no-cors'})"])))}`),{clicks:5}),

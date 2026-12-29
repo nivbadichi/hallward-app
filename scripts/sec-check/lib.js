@@ -45,6 +45,17 @@ function makeControl(more = null) {
   return to;
 }
 
+// The guarded engine with a few of its lines changed, to find where a cause lies.
+function makeOther(name, changes) {
+  const to = path.join(TOP, name, 'src');
+  fs.cpSync(GUARDED, to, { recursive: true });
+  const place = path.join(to, 'company', 'page-check.js');
+  let text = fs.readFileSync(place, 'utf8');
+  for (const [from, into] of changes) { if (text.split(from).length !== 2) throw new Error(`no single match for ${from}`); text = text.replace(from, () => into); }
+  fs.writeFileSync(place, text);
+  return to;
+}
+
 let jobs = 0;
 // One check, in a Node process of its own, so that its death is seen and does not end this one.
 function check(job, { src = GUARDED, withinMs = 400000, temp = null, onStart = null } = {}) {
@@ -96,12 +107,13 @@ async function leftovers(before, { product = null, temp }) {
   const first = fresh();
   let last = first;
   for (let i = 0; i < 5 && last.length; i += 1) { await pause(1000); last = fresh(); }
+  const others = [...new Set(processes().filter((p) => !p.browser && !before.keys.has(p.key)).map((p) => p.Name))];
   const say = [];
   if (last.length) say.push(`processes after 5 s: ${last.map((p) => p.Name).join(',')}`);
   if (list(temp).length) say.push(`temporary files: ${list(temp).slice(0, 5).join(',')}`);
   PLACES.forEach((p, i) => { if (list(p).join('|') !== before.places[i]) say.push(`changed: ${path.basename(p)}`); });
   if (product && treeOf(product) !== before.tree) say.push('the product folder changed');
-  return { say, atOnce: first.length };
+  return { say, atOnce: first.length, others };
 }
 
 const rows = [];
@@ -116,4 +128,4 @@ function finish(title) {
   try { fs.rmSync(TOP, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the machine is thrown away */ }
   process.exit(!rows.length || count.FAIL || count.ERROR ? 1 : 0);
 }
-module.exports = { REPO, ENGINE, TOP, GUARDED, NAMES, pause, ps, makeControl, check, clean, list, processes, snapshot, leftovers, row, finish };
+module.exports = { REPO, ENGINE, TOP, GUARDED, NAMES, pause, ps, makeControl, makeOther, check, clean, list, processes, snapshot, leftovers, row, finish };
