@@ -9,7 +9,8 @@ speaks with you; everyone else is a role.
 > still offers the previous version, 0.3.1, which works differently. To try the company app, build it from source.
 >
 > **Not proven yet:** no product has been built from the first question to the delivery with real Claude. Real projects have
-> reached the building of their parts; the rest of the way was tested only with stand-ins. Where it stands:
+> reached the building of their parts; the rest of the way was tested only with stand-ins. The check of a page in a browser has
+> [open security faults](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md#what-the-second-attack-found-open). Where it stands:
 > [the plan](docs/plan/company-app.md#13-status-2026-12-28).
 
 - Quick start: [English](docs/quick-start.md), [Hebrew](docs/quick-start.he.md)

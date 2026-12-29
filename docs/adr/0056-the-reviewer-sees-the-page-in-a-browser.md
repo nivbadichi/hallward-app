@@ -1,6 +1,6 @@
 # ADR-0056: The reviewer sees the page in a browser
 
-**Status:** Accepted, in build. Attacked once by a checker who did not write it; what was found is mended (see the end).
+**Status:** Accepted, in build, **not safe enough to release**. A second attack by a checker who did not write it found faults that are still open (see the end). Points 3 and 4 below say what is meant to hold, not what has been proven.
 **Date:** 2026-12-28
 **Deciders:** the owner's word that the engine must be able to produce this evidence and that the bar is not lowered; the design is the lead's
 
@@ -41,3 +41,19 @@ The name of that feature is not documented by Microsoft and may change; the test
 ## What the first attack found
 
 A page could make the computer call another one through a file address (`file://name/...`), by a picture and by a new window; a browser that hung was written as opened; a very long title could push the words about the other browsers out of the text. Each is mended and has a test. Service workers, and files or network from inside a new window, were tried and prove nothing, since they failed without the protection too.
+
+## What the second attack found: open
+
+On 2026-12-29 a checker who did not write the code attacked it again on GitHub's Windows machine, against a control without the protection, with
+Chrome 159 and Edge 159. The answer was **not clean**. Nothing below is mended yet:
+
+- **Network.** Web addresses were held wherever the control could reach them. A page can still make the computer call another one through a file address.
+- **Files.** Nothing outside the product's folder was read, except through a hard link inside it. Links inside the folder can lead to a call to another computer.
+- **Hanging.** A page can keep the whole engine busy, so that the limit of time comes late or, in the worst cases, had not come after three minutes.
+- **Size.** The words stay short and true, but the pictures of one check have no limit of size.
+- **Stop.** A stop or a hold of the project does not always keep the next browser from starting, and a stop at one moment of the check is lost.
+- **Left behind.** After the engine is killed the profile stays until a later check, as said above. In one run of four a temporary folder of the browser stayed too.
+- **Data.** Two odd shapes of a request are not refused cleanly. None of them ran as a program.
+
+The browser's own sandbox was on and held. Some ways could not be judged, because they did not work without the protection either; starting another
+program from a page is one of them. Until this is mended and attacked again, the check should open only pages whose maker is trusted.

@@ -28,6 +28,11 @@ What changed in HallWard, newest first. What each version up to 0.3.1 held is on
   and hands the reviewer what was read. The reviewer may ask once for more, from a closed list of acts. A browser that is missing is
   written as not tested ([ADR-0056](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md)).
 
+### Known and open: the page check is not safe enough yet
+
+- A second security check of the browser part, by a checker who did not write it, was not clean. What is open is listed in
+  [ADR-0056](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md#what-the-second-attack-found-open).
+
 ### Added: CONTRIBUTING and SECURITY
 
 - How to propose a change and how to report a security problem. CI also runs the browser tests on Windows, where the browsers are.

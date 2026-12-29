@@ -24,4 +24,5 @@ Fixes are made on `main`. Older releases are not mended. The company app has not
   [the window and the door](docs/adr/0054-the-window-opens-the-company.md),
   [reading public sites](docs/adr/0055-the-company-reads-public-sites-before-it-asks.md),
   [the page in a browser](docs/adr/0056-the-reviewer-sees-the-page-in-a-browser.md).
+- The check of a page in a browser has known open faults, listed at the end of its page above. It is not in a release.
 - The installer is not signed.
