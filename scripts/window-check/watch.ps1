@@ -23,26 +23,28 @@ Start-Sleep 5; $seen = @([Views]::Shell() | Where-Object { $_.title -eq 'CONTROL
 $c.WaitForExit(20000) | Out-Null; Start-Sleep 2; $after = @([Views]::Shell() | Where-Object { $_.title -eq 'CONTROL-WINDOW' -or -not $_.alive }).Count
 "CONTROL seen in the switcher: $seen, left after closing: $after"
 if ($seen -ne 1) { 'THE CONTROL WAS NOT SEEN: nothing below proves anything'; exit 5 }
-$bad = 0
+# On this throwaway machine only: Alt+Tab draws the tabs too, as it does on many computers, so that the pictures can show them.
+Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' MultiTaskingAltTabFilter 0 -Type DWord
 $node = (Get-Command node).Source
+foreach ($way in 'after','before') { $bad = 0
 foreach ($s in 'plain','popups','selfpopup','dialogs','hang','stop','many','killed') {
   $before = @{}; [Views]::Shell() | ForEach-Object { $before[(Key $_)] = 1 }; $wins = @{}; [Views]::Windows() | ForEach-Object { $wins[(Key $_)] = 1 }
-  $log = "$env:RUNNER_TEMP\$s.txt"; $title = "WC-$s"
-  $p = Start-Process $node -ArgumentList "`"$PSScriptRoot\look.js`"", $s, $title -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+  $log = "$env:RUNNER_TEMP\$s.txt"; $title = "WC-$way-$s"
+  $p = Start-Process $node -ArgumentList "`"$PSScriptRoot\look.js`"", $s, $title, $way -PassThru -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err"
   $views = @{}; $shown = @{}; $n = 0; $end = (Get-Date).AddSeconds(150)
   while (-not $p.HasExited -and (Get-Date) -lt $end) { $n++
     [Views]::Shell() | Where-Object { -not $before[(Key $_)] } | ForEach-Object { $views[(Say $_)] = 1 + $views[(Say $_)] }
     [Views]::Windows() | Where-Object { -not $wins[(Key $_)] -and $_.visible } | ForEach-Object { $k = "class=$($_.cls) title='$($_.title)'"; $shown[$k] = 1 + $shown[$k] }
-    if ($n -eq 25) { Shot "$s-during" }
+    if ($n -eq 25) { Shot "$way-$s-during" }
     Start-Sleep -Milliseconds 60 }
   if (-not $p.HasExited) { $p.Kill(); '  did not end in time' }
   Start-Sleep 6
-  $left = @([Views]::Shell() | Where-Object { -not $before[(Key $_)] }); Shot "$s-after"
+  $left = @([Views]::Shell() | Where-Object { -not $before[(Key $_)] }); Shot "$way-$s-after"
   $procs = @(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'hw-check-' -and $_.Name -match 'chrome|msedge' }).Count
-  "== $s ($n readings): $(Get-Content $log, "$log.err" -EA SilentlyContinue)"
+  "== $way $s ($n readings): $(Get-Content $log, "$log.err" -EA SilentlyContinue)"
   "  entries of the shell while it ran: $($views.Count)"; $views.GetEnumerator() | ForEach-Object { "    $($_.Value)x $($_.Key)" }
   "  visible windows while it ran: $($shown.Count)"; $shown.GetEnumerator() | ForEach-Object { "    $($_.Value)x $($_.Key)" }
   "  entries left after it: $($left.Count), browser processes left: $procs"; $left | ForEach-Object { "    $(Say $_)" }
   if ($views.Count -or $left.Count -or $shown.Count) { $bad++ }
 }
-"SCENARIOS WITH ANY ENTRY OR VISIBLE WINDOW: $bad"
+"SCENARIOS WITH ANY ENTRY OR VISIBLE WINDOW, $way the fix: $bad" }

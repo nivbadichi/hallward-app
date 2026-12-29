@@ -159,6 +159,8 @@ const browserFlags = (profile) => [
   '--disable-quic', '--force-webrtc-ip-handling-policy=disable_non_proxied_udp', '--webrtc-ip-handling-policy=disable_non_proxied_udp', '--dns-prefetch-disable',
   '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-default-apps', '--disable-sync',
   '--disable-background-networking', '--disable-component-update', '--disable-domain-reliability', '--disable-breakpad', '--metrics-recording-only', '--no-pings',
+  // Edge hands its tabs to Windows for Alt+Tab, without a window too, and they stay there after it has ended.
+  '--disable-features=msWindowTabManagerPublic',
   '--deny-permission-prompts', '--disable-notifications', '--mute-audio', '--no-service-autorun', '--password-store=basic', 'about:blank',
 ];
 // Returns the child, with the pipe of the browser at stdio 3 and 4. Whoever asked for it stops it.

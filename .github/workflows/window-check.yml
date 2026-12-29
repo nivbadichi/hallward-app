@@ -4,7 +4,7 @@ name: Window check (temporary)
 on:
   push:
     branches: [NivBadichi/cool-rubin-0b87e0]
-    paths: [scripts/window-check/**, .github/workflows/window-check.yml]
+    paths: [engine/src/company/programs.js, scripts/window-check/**, .github/workflows/window-check.yml]
 
 concurrency:
   group: window-check
