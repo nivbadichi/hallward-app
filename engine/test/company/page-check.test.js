@@ -3,6 +3,7 @@
 // Chrome or Edge is installed; the rest run everywhere.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const net = require('node:net');
@@ -41,7 +42,7 @@ test('a look is data with a closed list of acts, and anything else is refused', 
 test('no flag weakens the browser, and only a browser of the list is started', (t) => {
   const given = browserFlags('p').join(' ');
   assert.doesNotMatch(given, /no-sandbox|disable-web-security|disable-site-isolation|ignore-certificate|allow-file-access|remote-debugging-port|single-process|disable-setuid|allow-running-insecure/);
-  for (const needed of ['--headless=new', '--remote-debugging-pipe', '--proxy-bypass-list=<-loopback>', 'MAP * ~NOTFOUND', 'disable_non_proxied_udp', '--disable-quic']) assert.ok(given.includes(needed), needed);
+  for (const needed of ['--headless=new', '--remote-debugging-pipe', '--proxy-bypass-list=<-loopback>', 'MAP * ~NOTFOUND', 'disable_non_proxied_udp', '--disable-quic', '--disable-features=msWindowTabManagerPublic']) assert.ok(given.includes(needed), needed);
   const dir = temp(t);
   for (const browser of [{ id: 'node', file: process.execPath }, { id: 'firefox' }, null]) assert.throws(() => startBrowser({ browser, profile: dir }), /does not start/);
 });
@@ -186,6 +187,33 @@ test('the page cannot answer for the engine, and a page that hangs ends', { skip
   assert.equal(saw.browsers[0].tested, false);
   assert.match(saw.text, /NOT TESTED/);
   assert.doesNotMatch(saw.text, /opened, and/);
+});
+
+// Edge hands its tabs to Windows for Alt+Tab, also when it has no window, and they stayed there after it had ended.
+// The control, a look without the flag that stops it, leaves such entries until Explorer starts again: it is made on
+// GitHub's throwaway machine alone.
+test('nothing of a look is left in Alt+Tab, however it ended', { skip, timeout: 180000 }, async (t) => {
+  const onGitHub = process.env.GITHUB_ACTIONS === 'true';
+  const inAltTab = () => {
+    const lines = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'alt-tab.ps1')], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim().split(/\r?\n/);
+    assert.equal(lines[0], 'the shell answers');
+    return lines.slice(1);
+  };
+  let before;
+  try { before = inAltTab(); } catch (error) { if (onGitHub) throw error; t.skip('Windows does not tell here what is in Alt+Tab'); return; }
+  const title = `hw-alt-tab-${process.pid}`;
+  const cwd = temp(t);
+  fs.writeFileSync(path.join(cwd, 'index.html'), page('<button id="b">b</button>', 'document.getElementById("b").onclick=()=>{for(;;){}};').replace('<title>t<', `<title>${title}<`));
+  const read = { name: 'reads', steps: [{ do: 'page' }] };
+  const hangs = { name: 'hangs', steps: [{ do: 'click', on: '#b' }, { do: 'page' }] };
+  const ours = async () => { await new Promise((done) => { setTimeout(done, 3000); }); return inAltTab().filter((line) => !before.includes(line) && (line.includes('TabProxyWindow') || line.includes(title))); };
+  await lookInBrowsers({ cwd, folder: temp(t), browsers: here, looks: [read, read] });
+  await lookInBrowsers({ cwd, folder: temp(t), browsers: here, looks: [read, hangs], limitMs: 8000 });
+  assert.deepEqual(await ours(), []);
+  if (!onGitHub) return;
+  const start = ({ browser, profile }) => spawn(browser.file, browserFlags(profile).filter((f) => !f.includes('msWindowTabManagerPublic')), { cwd: profile, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  await lookInBrowsers({ cwd, folder: temp(t), browsers: here.filter((b) => b.id === 'edge'), looks: [read, hangs], limitMs: 8000, start });
+  assert.notDeepEqual(await ours(), [], 'without the flag the entries are seen; if not, this test proves nothing any more');
 });
 
 // ---- The way of the evidence to the reviewer

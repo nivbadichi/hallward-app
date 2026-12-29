@@ -18,6 +18,10 @@ What changed in HallWard, newest first. What each version up to 0.3.1 held is on
 
 - The image was missing a script that the engine's check calls, so nothing was tested there. CI now runs the container too.
 
+### Fixed: a page check left empty tiles in Alt+Tab
+
+- Edge gave Windows an entry for each page it tried, and the entries stayed after it had closed. It no longer does.
+
 ### Added: the reviewer sees the page in a browser
 
 - Before a page is judged, the engine opens it by its file address in the Chrome and Edge of the computer, with no window and no network,

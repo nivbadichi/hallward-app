@@ -1,5 +1,6 @@
 # What Windows itself holds for Alt+Tab: the shell's own list of application views, not a list of windows.
-# A window that has ended can stay in it, and EnumWindows never shows that. Reads only. Dot-source it, then: Get-Views
+# A window that has ended can stay in it, and EnumWindows never shows that. Reads only.
+# Undocumented interfaces of Windows; when they do not answer the script fails, and the test says so. One line for each entry: window, class, title.
 Add-Type @'
 using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
 [ComImport, Guid("6D5140C1-7436-11CE-8034-00AA006009FA"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -19,11 +20,12 @@ public class View { public long hwnd; public string title; public string cls; pu
 public static class Views {
  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n); [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
- delegate bool P(IntPtr h, IntPtr l); [DllImport("user32.dll")] static extern bool EnumWindows(P p, IntPtr l);
+
  static View Of(IntPtr h){ var v=new View{hwnd=h.ToInt64(),alive=IsWindow(h),visible=IsWindowVisible(h)}; var s=new StringBuilder(300); GetWindowText(h,s,300); v.title=s.ToString(); var c=new StringBuilder(100); GetClassName(h,c,100); v.cls=c.ToString(); GetWindowThreadProcessId(h,out v.pid); return v; }
  public static List<View> Shell(){ var r=new List<View>(); var sh=(IServiceProvider10)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("C2F03A33-21F5-47FA-B4BB-156362A2F239")));
   var g=typeof(IApplicationViewCollection).GUID; var col=(IApplicationViewCollection)sh.QueryService(ref g, ref g); IObjectArray a; Marshal.ThrowExceptionForHR(col.GetViews(out a)); int n; a.GetCount(out n); var iid=typeof(IApplicationView).GUID;
-  for(int i=0;i<n;i++){ object o; try{ a.GetAt(i, ref iid, out o); }catch{ continue; } var w=(IApplicationView)o; IntPtr h; w.GetThumbnailWindow(out h); var v=Of(h); int sw; v.inSwitcher = w.GetShowInSwitchers(out sw)==0 && sw!=0; string id; w.GetAppUserModelId(out id); v.app=id; r.Add(v); } return r; }
- public static List<View> Windows(){ var r=new List<View>(); EnumWindows((h,l)=>{ r.Add(Of(h)); return true; }, IntPtr.Zero); return r; } }
+  for(int i=0;i<n;i++){ object o; try{ a.GetAt(i, ref iid, out o); }catch{ continue; } var w=(IApplicationView)o; IntPtr h; w.GetThumbnailWindow(out h); var v=Of(h); int sw; v.inSwitcher = w.GetShowInSwitchers(out sw)==0 && sw!=0; string id; w.GetAppUserModelId(out id); v.app=id; r.Add(v); } return r; } }
 '@
-function Get-Views { ,[Views]::Shell() }
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+'the shell answers'
+[Views]::Shell() | Where-Object { $_.inSwitcher } | ForEach-Object { "$($_.hwnd)|$($_.cls)|$($_.title)" }

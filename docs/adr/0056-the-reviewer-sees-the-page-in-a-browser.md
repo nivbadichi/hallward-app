@@ -31,6 +31,13 @@ A unit could be right and still never pass: some criteria speak of a running pag
 - If the engine itself is killed in the middle, the browser ends, but its profile stays until a later check, an hour on or more.
 - A fault in the browser itself is outside what any of this can stop.
 
+## Entries left in Alt+Tab
+
+Edge hands its tabs to Windows for Alt+Tab, also when it runs without a window. The entries belong to Explorer, so they stayed after Edge had
+ended: empty tiles with the title of the page, until Explorer started again. On GitHub's Windows machine every way of ending a check left some,
+and Chrome left none. Edge is now started with the feature `msWindowTabManagerPublic` off, and none is left, also when Edge or the engine is ended by force.
+The name of that feature is not documented by Microsoft and may change; the test compares with a start without the flag, so it fails when the comparison no longer proves anything.
+
 ## What the first attack found
 
 A page could make the computer call another one through a file address (`file://name/...`), by a picture and by a new window; a browser that hung was written as opened; a very long title could push the words about the other browsers out of the text. Each is mended and has a test. Service workers, and files or network from inside a new window, were tried and prove nothing, since they failed without the protection too.
